@@ -51,15 +51,18 @@ Rimwake can be added to the home screen from a supporting browser. After the fir
 
 ## Run and test
 
-Serve the repository root with Python 3 and open [the local game](http://127.0.0.1:8000/).
+To play from a downloaded copy, keep the repository folder together and open `index.html` in a browser. **Play the comeback** starts today's fourth quarter from disk. Shared challenges link to the public game.
+
+For development, serve the repository root with Python 3 and open [the local game](http://127.0.0.1:8000/).
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Use a current Node.js release for tests. After changing any installed game asset, refresh the content-derived cache version before publishing to Pages.
+The hosted game loads the source modules directly. After editing the game, rebuild the local-file script and refresh the offline cache before publishing. Install the development dependencies once with `npm ci`.
 
 ```sh
+npm run build:local
 node scripts/offline-release.js --write
 node --test
 ```

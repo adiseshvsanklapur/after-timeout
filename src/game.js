@@ -1006,6 +1006,11 @@ el("screenCall").addEventListener("click", () => {
 });
 document.addEventListener("click", (event) => {
   const b = event.target.closest("[data-act]");
+  if (b?.matches("a[href]")) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0)
+      return;
+    event.preventDefault();
+  }
   if (b) actions[b.dataset.act]?.();
 });
 document.addEventListener("visibilitychange", () => {
@@ -1045,4 +1050,5 @@ registerGameWorker();
 const route = new URL(location.href).searchParams;
 const linkedDate = route.get("clutch");
 if (linkedDate) clutch(linkedDate === "today" ? undefined : linkedDate, true);
+else if (route.get("mode") === "comeback") actions.playToday();
 else if (route.get("mode") === "shootaround") beginPractice();

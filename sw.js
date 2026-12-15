@@ -2,12 +2,12 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "d02d4b910e97ed39";
+const RELEASE = "2b578287b3f52b5b";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
-  "sha256-MbKgdgSpaQIbPt72ep4LgB9RbB7puEVIMgUBWhepYPY=",
-  "sha256-Xf+X76vGLmHSnq/q6YPvdeZp82e1Vl0gcYjPMrjmM7w=",
+  "sha256-cKxBcoxFRAm/iGtwx3HYZmOXx4mcansZThiMUJqE0b0=",
+  "sha256-dKEoxrkF6+LuilKGEmWwusPckbbxUxGNvbeRD+obSfo=",
   "sha256-RacuJhj+4m+RP4zPeEBUKfQXSfv9YhgT1FqmubkWrJw=",
   "sha256-tsO6RXHVOTkfYRHYyftwro4/bC3muaTp3kBm+XzcTv0=",
   "sha256-fd4wf6iH/GX/WDDPrad6fezF2ujTyBbJ05uj8a8cTtc=",
@@ -15,7 +15,8 @@ const INTEGRITIES = [
   "sha256-t1HyhEgDV+9fCJ0VdVRDmFnIKiKE4m1akx9gRkhb6KQ=",
   "sha256-fPpZ+EJlpjqyRJOqtb7FjQm6bINFg3MwpXYeNCE/Pms=",
   "sha256-dx5DqSH2mSsCvqSUxIucnHYGXr8nULmbUJ5eqU+J5nU=",
-  "sha256-i3exBuDPwZw2jv4J4n5V7UDN7AYAzy1DrDwvjsDr0XM=",
+  "sha256-c+wjEnJIjL2OsZt9KtuFJnPzNYV1kHWLCsIK2ffzwx0=",
+  "sha256-MrA8uT8tYkouUSlU+Rp15b3SVweMQphladfQBOnIL78=",
   "sha256-ywBP91UNuNvrVEN8esfXAzF1XetOl3E+zxh4Epy1F2E=",
   "sha256-oDlx6cxxy+eoybMdLWwjs59GjlcHpp8qfEor9qRAKtg=",
   "sha256-LXTZhPJtMSE8WKlq0kL79L6WWE/3vccYhZURZByNTek=",
@@ -28,8 +29,8 @@ const INTEGRITIES = [
   "sha256-cI9T0CUwzsAfV8PiH/H3fkgl/ACRNaE6jNscSwT8lbo=",
   "sha256-rXFsnVZh6sPFDErXsRmZhSyxFD50nbRPrPZDIvHjGxE=",
   "sha256-/aZivM79ma7WBfjYEND7w8DU6iNdOZg7wKnj33gpPsA=",
-  "sha256-bE2KQvL41Wy/3bfzeoZp4GdqOkT21A2AHpSSx1MwOOQ=",
-  "sha256-UmGsOhWj39NlYao26gJhl7/5S4x7U5YkcF81Fu2yM0Y=",
+  "sha256-hacMXIrS4lRS8MadpXwOjwcz1fddUhilbSdpCSIzmYw=",
+  "sha256-3DzHuD7fcWoLf5EYAB4aQ+LmaQX5o7a7Qd068xf8agY=",
 ];
 const FILES = [
   "index.html",
@@ -41,6 +42,7 @@ const FILES = [
   "media/icon-192.png",
   "media/icon-512.png",
   "media/apple-touch.png",
+  "src/launch.js",
   "src/game.js",
   "src/arena.js",
   "src/court.js",

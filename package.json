@@ -4,7 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:local": "node scripts/build-local.js --write",
+    "check:local": "node scripts/build-local.js",
     "test": "node --test",
     "start": "python3 -m http.server 8000 --bind 127.0.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

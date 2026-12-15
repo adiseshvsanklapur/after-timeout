@@ -6,6 +6,12 @@ const base = "https://player.example/after-timeout/?clutch=2026-12-13&beat=77-79
 const day = "2026-12-15";
 const final = [83, 81];
 const url = `https://player.example/after-timeout/?clutch=${day}&beat=83-81`;
+test("a locally opened game shares a playable public challenge", () => {
+  assert.equal(
+    inviteUrl(day, "file:///some/local/game/index.html?mode=comeback", final),
+    `https://adiseshvsanklapur.github.io/after-timeout/?clutch=${day}&beat=83-81`,
+  );
+});
 test("a friend's final belongs to a fixed date and survives a project subpath", () => {
   assert.equal(inviteUrl(day, base, final), url);
   assert.deepEqual(readChallengeTarget(url, day), final);

@@ -37,7 +37,9 @@ export function compareFinish(score, target) {
 }
 
 export function inviteUrl(dateKey, locationHref, score) {
-  const origin = new URL(locationHref);
+  let origin = new URL(locationHref);
+  if (origin.protocol === "file:")
+    origin = new URL("https://adiseshvsanklapur.github.io/after-timeout/");
   origin.search = "";
   const url = new URL(challengeUrl(dateKey, origin.href));
   if (score != null) {

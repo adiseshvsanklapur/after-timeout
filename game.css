@@ -239,6 +239,7 @@ a {
   padding: 14px 18px 14px 20px;
   min-height: 50px;
   gap: 27px;
+  text-decoration: none;
 }
 .launch span {
   font-size: 1.28rem;

@@ -2,12 +2,33 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
 import { offlineRelease } from "../scripts/offline-release.js";
+import { checkLocalBundle } from "../scripts/build-local.js";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const source = await readFile(new URL("sw.js", root), "utf8");
 const manifest = JSON.parse(await readFile(new URL("manifest.webmanifest", root), "utf8"));
 const scope = "https://site.test/after-timeout/";
+
+test("opening index.html from disk loads a current classic game script", async () => {
+  const html = await readFile(new URL("index.html", root), "utf8");
+  assert.match(html, /<script src="src\/launch\.js"><\/script>/);
+  const launcher = new URL("src/launch.js", root);
+  const loaded = [];
+  vm.runInNewContext(await readFile(launcher, "utf8"), {
+    location: { protocol: "file:" },
+    URL,
+    document: {
+      currentScript: { src: launcher.href },
+      createElement: () => ({}),
+      body: { append: (script) => loaded.push(script) },
+    },
+  });
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0].src, new URL("dist/local-game.js", root).href);
+  assert.notEqual(loaded[0].type, "module");
+  assert.ok(await checkLocalBundle(), "Rebuild the local game with npm run build:local.");
+});
 
 function worker() {
   const handlers = new Map(),
