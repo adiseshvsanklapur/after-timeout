@@ -2,7 +2,7 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "24304a8c187d5528";
+const RELEASE = "0dc8081e9d53de03";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
@@ -17,10 +17,10 @@ const INTEGRITIES = [
   "sha256-fPpZ+EJlpjqyRJOqtb7FjQm6bINFg3MwpXYeNCE/Pms=",
   "sha256-dx5DqSH2mSsCvqSUxIucnHYGXr8nULmbUJ5eqU+J5nU=",
   "sha256-c+wjEnJIjL2OsZt9KtuFJnPzNYV1kHWLCsIK2ffzwx0=",
-  "sha256-vwHWXOuXpLj2UT0rwgD4isX8Qw3O3J6wjkTSJLGlUtI=",
+  "sha256-blOeZN5XNS6yRRk/lIWrVwQgsEJiEZKQPh/9bmq7L44=",
   "sha256-xhANRopcHnYxCgQcz6SRjNN/I/NNYSNdzBIcy1jvgD8=",
   "sha256-320IcKgtV2ScuO/KFdTYJVlhnXVRFqLxA92AfMNQKUA=",
-  "sha256-VD0FLSOeQAObmApwWRVzP1SewCvN3WSwWFZd1WmLREc=",
+  "sha256-ivXOgVqYX7clk+k+sRslbB825LbKmmjkUOlPX2p3pac=",
   "sha256-LVA7dkRrHzMJjVKU+3bUM0jHKGpP8/1MaX7x2aVPOS8=",
   "sha256-oDlx6cxxy+eoybMdLWwjs59GjlcHpp8qfEor9qRAKtg=",
   "sha256-LXTZhPJtMSE8WKlq0kL79L6WWE/3vccYhZURZByNTek=",

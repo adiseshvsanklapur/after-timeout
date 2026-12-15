@@ -54,24 +54,98 @@ function validControl(m) {
   );
 }
 
+const guestQueueLimit = 12;
+const maxControlAge = 650;
+const shotKey = 1 << inputKeys.indexOf("shoot");
+const edgeMask = (1 << edgeKeys.length) - 1;
+
+function sameCatch(a, b) {
+  return a.catchId === b.catchId && a.quarter === b.quarter && a.possession === b.possession;
+}
+
+function isControlEdge(packet, previous) {
+  // Keyboard shots use a down/up pair. Preserve both across a transport stall.
+  return (
+    !!(packet.keys & edgeMask) ||
+    packet.pull?.[0] === "release" ||
+    !!((packet.keys ^ (previous?.keys ?? 0)) & shotKey)
+  );
+}
+
+function enqueueControl(queue, packet, at, edge) {
+  const last = queue.at(-1);
+  if (!edge && last && !last.edge && sameCatch(last.packet, packet)) queue.pop();
+  if (queue.length === guestQueueLimit) {
+    const continuous = queue.findIndex((item) => !item.edge);
+    if (continuous < 0 && !edge) return;
+    queue.splice(continuous < 0 ? 0 : continuous, 1);
+  }
+  queue.push({ packet, at, edge });
+}
+
+export function createGuestSender(send) {
+  let pending = [],
+    previous = null,
+    lastSample = "",
+    sentAt = -Infinity;
+  function clear() {
+    pending = [];
+    previous = null;
+    lastSample = "";
+    sentAt = -Infinity;
+  }
+  return {
+    clear,
+    update(input, view, now) {
+      if (view.phase !== "live") {
+        clear();
+        return;
+      }
+      const packet = guestControl(input, view);
+      if (previous && !sameCatch(previous, packet)) clear();
+      const edge = isControlEdge(packet, previous);
+      previous = packet;
+      // Continuous steering can be sampled afresh on the next paint. A lift
+      // or tap has already been consumed by inputs.poll() and needs a retry.
+      while (pending.length && now - pending[0].at > maxControlAge) pending.shift();
+      if (edge) enqueueControl(pending, packet, now, true);
+      while (pending.length) {
+        const next = pending[0].packet;
+        if (!send(next)) return;
+        lastSample = JSON.stringify(next);
+        sentAt = now;
+        pending.shift();
+      }
+      const sample = JSON.stringify(packet);
+      if ((sample !== lastSample || now - sentAt >= 220) && send(packet)) {
+        lastSample = sample;
+        sentAt = now;
+      }
+    },
+  };
+}
+
 export function createRemoteControls() {
   let queue = [],
     last = null,
+    received = null,
     seen = 0;
   function clear() {
     queue = [];
     last = null;
+    received = null;
   }
   return {
     push(m, now) {
       if (!validControl(m)) return;
-      if (queue.length >= 12) queue.shift();
-      queue.push(m);
+      enqueueControl(queue, m, now, isControlEdge(m, received));
+      received = m;
       seen = now;
     },
     read(state, now) {
-      if (now - seen > 650) clear();
-      const next = queue.shift();
+      if (now - seen > maxControlAge) clear();
+      while (queue.length && now - queue[0].at > maxControlAge) queue.shift();
+      const next = queue.shift()?.packet;
       if (next) last = next;
       if (!last) return {};
       const c = { x: last.x, z: last.z };

@@ -1,7 +1,12 @@
 import { createMatch, pullShotGuide, viewForSide } from "./engine.js";
 import { createFriendLobby } from "./friend-lobby.js";
 import { readFriendOffer } from "./friend-link.js";
-import { createRemoteControls, guestControl, courtPacket, applyCourt } from "./friend-match.js";
+import {
+  createRemoteControls,
+  createGuestSender,
+  courtPacket,
+  applyCourt,
+} from "./friend-match.js";
 import { createArena } from "./arena.js";
 import {
   TEAMS,
@@ -112,7 +117,7 @@ const friendLobby = createFriendLobby({
     room.remoteControls = createRemoteControls();
     room.lastSnapshot = -1;
     room.lastSentEvent = 0;
-    room.lastInputTime = -Infinity;
+    if (room.side === 1) room.guestSender = createGuestSender((packet) => room.link.send(packet));
     startGame({ ...fixture, type: "friend", label: "Head-to-head", multiplayer: true });
     if (document.hidden) pause();
   },
@@ -167,7 +172,7 @@ function setLocalTimeout(value) {
   if (!room || !!room.localPaused === value) return;
   room.localPaused = value;
   room.remoteControls.clear();
-  room.lastInput = null;
+  room.guestSender?.clear();
   clearTimeout(room.pauseRetry);
   function send() {
     if (friend !== room) return;
@@ -181,7 +186,7 @@ function receiveFriend(room, message) {
   if (message.t === "pause" && typeof message.value === "boolean") {
     room.remotePaused = message.value;
     room.remoteControls.clear();
-    room.lastInput = null;
+    room.guestSender?.clear();
     inputs.clear();
     screenRequested = false;
     el("friendWait").hidden = !message.value;
@@ -209,19 +214,7 @@ function sendCourt(now) {
   return sent;
 }
 function sendGuestControls(input, now) {
-  const packet = guestControl(input, match.state);
-  const sample = JSON.stringify(packet);
-  if (
-    sample !== friend.lastInput ||
-    now - friend.lastInputTime >= 220 ||
-    packet.keys & 63 ||
-    packet.pull?.[0] === "release"
-  ) {
-    if (friend.link.send(packet)) {
-      friend.lastInput = sample;
-      friend.lastInputTime = now;
-    }
-  }
+  friend.guestSender.update(input, match.state, now);
 }
 function setSound() {
   audio.setEnabled(sound);

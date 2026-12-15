@@ -5,6 +5,7 @@ import { TEAMS } from "../src/franchise.js";
 import {
   createRemoteControls,
   guestControl,
+  createGuestSender,
   courtPacket,
   applyCourt,
 } from "../src/friend-match.js";
@@ -80,4 +81,77 @@ test("network controls consume one pass per press and expire old gathers", () =>
   assert.deepEqual(controls.read(s, 850), {});
   controls.push({ ...packet, keys: 999 }, 900);
   assert.deepEqual(controls.read(s, 901), {});
+});
+
+test("a stalled guest retries taps and lifts exactly once and preserves keyboard charging edges", () => {
+  const view = viewForSide(createMatch(fixture).state, 1);
+  const sent = [];
+  let writable = false;
+  const guest = createGuestSender((packet) => {
+    if (writable) sent.push(packet);
+    return writable;
+  });
+  const idle = { x: 0, z: 0 };
+  guest.update({ ...idle, pullShot: { phase: "release", power: 0.42, aim: 0 } }, view, 10);
+  guest.update({ ...idle, pass: true }, view, 20);
+  guest.update({ ...idle, shoot: true }, view, 30);
+  guest.update(idle, view, 40);
+  assert.deepEqual(sent, []);
+  writable = true;
+  guest.update(idle, view, 55);
+  guest.update(idle, view, 70);
+  assert.deepEqual(
+    sent.map((p) => [p.pull?.[0], p.keys]),
+    [
+      ["release", 0],
+      [undefined, 1],
+      [undefined, 64],
+      [undefined, 0],
+    ],
+  );
+  const remote = createRemoteControls(),
+    state = createMatch(fixture).state;
+  for (const p of sent) remote.push(p, 55);
+  assert.equal(remote.read(state, 60).pullShot.phase, "release");
+  assert.ok(remote.read(state, 75).pass);
+  assert.ok(remote.read(state, 90).shoot);
+  assert.equal(remote.read(state, 105).shoot, false);
+});
+
+test("guest drops blocked actions after a catch change, a pause, a dead ball or a prolonged outage", () => {
+  const view = viewForSide(createMatch(fixture).state, 1);
+  const idle = { x: 0, z: 0 },
+    pass = { ...idle, pass: true };
+  for (const reason of ["new catch", "pause", "dead ball", "expired"]) {
+    const sent = [];
+    let writable = false;
+    const guest = createGuestSender((packet) => {
+      if (writable) sent.push(packet);
+      return writable;
+    });
+    guest.update(pass, view, 10);
+    if (reason === "pause") guest.clear();
+    if (reason === "dead ball") guest.update(idle, { ...view, phase: "inbound" }, 20);
+    const current = reason === "new catch" ? { ...view, catchId: view.catchId + 1 } : view;
+    writable = true;
+    guest.update(idle, current, reason === "expired" ? 1000 : 40);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].keys, 0);
+    assert.equal(sent[0].catchId, current.catchId);
+  }
+});
+
+test("bursts of delayed steering samples cannot evict a pass or shot release from the host queue", () => {
+  const state = createMatch(fixture).state,
+    view = viewForSide(state, 1),
+    remote = createRemoteControls();
+  const packet = (input) => guestControl({ x: 0, z: 0, ...input }, view);
+  remote.push(packet({ pass: true }), 10);
+  for (let i = 0; i < 30; i++) remote.push(packet({ x: i / 30 }), 11);
+  remote.push(packet({ pullShot: { phase: "release", power: 0.74, aim: 0 } }), 12);
+  for (let i = 0; i < 30; i++) remote.push(packet({ z: -i / 30 }), 15);
+  const decoded = Array.from({ length: 5 }, (_, i) => remote.read(state, 20 + 17 * i));
+  assert.equal(decoded.filter((c) => c.pass).length, 1);
+  assert.equal(decoded.filter((c) => c.pullShot?.phase === "release").length, 1);
+  assert.equal(decoded.at(-1).x, 29 / 30);
 });
