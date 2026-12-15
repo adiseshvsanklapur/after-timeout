@@ -1,0 +1,56 @@
+# Rimwake · Portrait controls revamp
+
+## What a possession should feel like
+
+The left thumb takes the guard into space. The right thumb starts on the ball grip, draws back to the range of the shot, and releases toward the basket. A defender can still close that space. Holding a completed draw for another half second does not add power. On the next trip the same guard can sell the drive, flick a pass to the wing or hit the rolling big.
+
+The original phone controls borrowed a keyboard timing meter and mapped it to three buttons. This release makes touch the primary way to create a shot. Keep the daily comeback, franchise, offline play and shared score targets as the places to use that skill.
+
+## Control decisions
+
+| Situation | Input | In-game consequence |
+| --- | --- | --- |
+| Create a shot | Start on the shot grip and drag down. Longer range needs a longer draw. Moving the thumb slightly left sends the release right, and vice versa. Lift to shoot. | The athlete gathers. A short trail and endpoint show the current shot line. Draw length, lateral error, range, closing defense and the athlete’s ratings inform the outcome. An obviously short, long or wide shot travels in that direction. |
+| Change your mind | Slide back to the starting point before lifting. A tap or an upward gesture on the offensive grip also leaves the ball in hand. | No field-goal attempt. A pass, loss of possession, pause, browser interruption or canceled pointer clears the pending draw. |
+| Get a teammate the ball | Tap Pass for the existing situational pass. Flick from Pass toward a teammate for a directional pass independent of the movement stick. | Keep driving with the left thumb while sending the ball to a wing with the right. A neutral pass during the roll still finds the screener. |
+| Attack space | Move with the stick, push to its outer edge to sprint, or use Drive for a short burst. Screen calls the existing high pick-and-roll once per quarter. | Speed, stamina, defensive position and the open passing lane still matter. |
+| Defend | Switch the controlled player, tap Steal for a reach, or tap the grip to contest a shot. A reach and a jump are separate commitments with a recovery period. | The offense and defense labels change with possession. A shot being drawn before a turnover cannot become a contest or a shot for the new handler. |
+| Play from a computer | Use the same draw gesture with a pointer on the court or with the grip. Keyboard movement, directional passing and the existing timed key shot remain available. | A visitor can try the main mechanic in a desktop browser. Saved keyboard matches retain their input meaning. |
+
+## Screen, feedback and reach
+
+1. Give desktop play a centered, upright court. Use the phone's full height in portrait. Keep a compact layout for landscape and short windows, with a visible hoop and reachable gesture controls.
+2. Set the grip far enough above the safe-area edge for a full draw. Scale travel in CSS pixels using the available space. Place the nearby Pass and Drive actions outside the downward drag path. Mirror thumb placement in the existing handedness setting, preserving the meaning of left/right aim.
+3. Keep the defender, shooting hand and rim visible while drawing. Put a target notch on the grip, and draw one trajectory guide on the court. Reveal it only during a gather. Use shape and text alongside color, including concise feedback on a miss.
+4. Use pointer capture for each thumb independently. Resolve the up event using its actual final position. Own each draw with the original ball handler and process its release once at the simulation tick boundary. Keep the frame cadence cap and stop rendering when paused.
+5. Offer Shootaround from the home screen. Reuse the live shot code at three recognizable distances. Repeat the attempt quickly, see makes and attempts, and move between spots by choice. Keep practice separate from league records and friend results.
+
+## Build sequence
+
+- **Input and shot model.** Implement the draw, cancel, aim and release states; calibrated close, midrange and deep draws; pressure and ratings; directional flight on misses. The simulation consumes numbers independent of screen resolution, frame rate or dwell time.
+- **Court and controls.** Connect the shared shot prediction to player pose, visual guide and thumb grip. Move desktop into the portrait composition, add flick passing, and test screen-relative input on both ends.
+- **Practice and first possession.** Put a real ball in the user's hands as soon as they enter practice. Teach the draw on the first possession, then use short feedback from the actual attempt. Keep practice optional.
+- **Persistence and release.** Extend checkpoint input history to carry analog draw and release. Continue decoding earlier world-space input tapes. Refresh the offline cache, real gameplay preview, README and public website together.
+
+## Release checks
+
+| Question | Check |
+| --- | --- |
+| Does it feel like pulling a shot? | A longer draw changes its flight, a left/right pull changes the line, and holding the same vector longer gives the same shooting quality. A dead-zone release produces no attempt. Check a layup, jumper and three. |
+| Can two thumbs act independently? | Use native browser touch input to move and draw at once, release the shooting thumb first, and keep moving. Flick a pass across the movement direction. Test pause, canceled pointer, swapped thumb layout, rotation and change of possession. |
+| Does the portrait layout survive real play? | Inspect the hoop, dribbler, trajectory, shot grip and release space in a narrow phone, landscape phone and normal desktop window. Aim toward each edge. Check that practice can be left without committing a result. |
+| Can a returning player trust a save? | Resume an actual old career tape and an interrupted new analog-shot tape. Compare score, clock, ball state and next events; run full game and friend challenge regression checks. |
+| Does the published game work? | Check GitHub Pages, load the live page in a fresh browser, take an actual drag shot, and reopen the installed shell offline. |
+
+## Implementation and verification
+
+Version 0.3 uses the same shot model in Shootaround, Quick game, Daily comeback and Franchise. Shootaround opens directly from the [practice link](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround).
+
+- At a 390 × 844 viewport in Chrome, a centered 32 px pull made the close shot, 45 px made the elbow jumper and 60 px made the wing three. A deliberately short wing attempt missed. Returning to the grip before lifting kept the session at three makes in four attempts. Those distances describe this viewport and grip size.
+- Two simultaneous browser touch contacts moved the ball handler and drew a shot. A directional pass across the movement direction changed the receiver. Mirrored controls worked with the shooting grip on the left. Rotating to 844 × 390 mid-draw canceled the attempt and the next landscape shot registered once. A desktop visitor could shoot by dragging directly on the upright court.
+- An older franchise resumed at its saved score, quarter and clock. A four-quarter game advanced the season. A completed daily challenge exported its dated scorecard and produced a reply link with the new score.
+- The repository's 56 automated checks passed, including directional misses, shot ownership after a pass, releases between simulation ticks, distinct defensive actions, replay compatibility and offline shell integrity. The [gameplay clip](media/gameplay.webp) records a browser touch gesture in Shootaround.
+
+## First physical-phone playtest
+
+Physical-device comfort and first-time discovery still need a playtest. Give six first-time players the phone without explaining the gesture. Watch their first three attempts. Record whether they discover the downward draw, whether the hand hits a screen edge, whether they understand short versus wide, and whether they can hit the intended passing lane while moving. Try both hands and at least one smaller iPhone and one midrange Android. If fewer than five can shoot unaided, tune the grip position and onboarding before adding another gesture. Count how many voluntarily retry the comeback or send a score to a friend.

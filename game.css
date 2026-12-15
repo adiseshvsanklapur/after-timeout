@@ -407,15 +407,36 @@ body.inGame {
 .inGame .mast {
   display: none;
 }
+.inGame #arenaView {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, min(69dvh, 610px)) minmax(158px, 195px);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(22px, 4.8vw, 75px);
+  padding-inline: 16px;
+  background: radial-gradient(ellipse at 45% 45%, #24372f, #101a18 70%);
+}
 #stage.playing {
   position: relative;
-  height: calc(100vh - 64px);
-  height: calc(100dvh - 64px);
+  height: calc(100vh - 22px);
+  height: calc(100dvh - 22px);
+  overflow: hidden;
+  border-radius: 15px;
+  background: #101b18;
+  isolation: isolate;
+  box-shadow: 0 9px 50px #0006;
 }
 .playing #courtWindow {
   height: 100%;
   border: 0;
   border-radius: 0;
+}
+.playing #arena {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .playing #arenaCredit {
   display: none;
@@ -558,13 +579,23 @@ body.inGame {
   background: white;
 }
 #benchStrip {
-  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 23px;
+  padding: 4px;
+  color: #edf3eb;
+}
+.benchBrand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: #111b19;
-  padding: 5px 4vw;
+  gap: 8px;
+  letter-spacing: -0.06em;
+  font-size: 1.5rem;
+  font-weight: 750;
+}
+.benchBrand img {
+  border-radius: 24%;
 }
 .athlete {
   display: flex;
@@ -589,10 +620,19 @@ body.inGame {
   font-size: 0.63rem;
 }
 .desktopHelp {
-  display: flex;
-  gap: 1.25rem;
-  color: #d3dfd5;
+  display: grid;
+  gap: 11px;
+  color: #c7dace;
   font-size: 0.78rem;
+}
+.desktopHelp > span {
+  display: grid;
+  grid-template-columns: 47px 1fr;
+  align-items: center;
+  gap: 9px;
+}
+.desktopHelp kbd {
+  justify-self: start;
 }
 .desktopHelp b {
   font-weight: 500;
@@ -608,7 +648,315 @@ kbd {
   color: inherit;
 }
 #touchControls {
+  --draw-travel: 88px;
+  --grip-size: 64px;
+  position: absolute;
+  z-index: 3;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(32px, env(safe-area-inset-left));
+  right: max(32px, env(safe-area-inset-right));
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#touchControls.leftHanded,
+.leftHanded .rightTools {
+  flex-direction: row-reverse;
+}
+.inPractice #stick,
+.inPractice .desktopHelp > span:not(:first-child) {
   display: none;
+}
+.inPractice #touchControls {
+  justify-content: flex-end;
+}
+#touchControls .stick,
+#touchControls button {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.stick {
+  position: relative;
+  width: clamp(74px, 19vw, 90px);
+  aspect-ratio: 1;
+  border: 1px solid #d0e7d3aa;
+  border-radius: 50%;
+  background: radial-gradient(#15261ecc, #22342aa8);
+  box-shadow: 0 2px 12px #0003;
+  margin-bottom: 8px;
+}
+.stick span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 41%;
+  height: 41%;
+  transform: translate(-50%, -50%);
+  background: #e1f4e4bf;
+  border-radius: 50%;
+}
+.rightTools {
+  display: flex;
+  align-items: end;
+  gap: 9px;
+}
+.playKeys {
+  display: grid;
+  align-content: end;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.playKeys button {
+  width: 52px;
+  height: 45px;
+  line-height: 1;
+  border: 1px solid #acbfb2;
+  border-radius: 16px;
+  color: white;
+  background: #15251fe6;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.playKeys button:active {
+  background: #395a49;
+}
+.shotStation {
+  position: relative;
+  width: var(--grip-size);
+  height: calc(var(--grip-size) + var(--draw-travel) + 5px);
+}
+.shotGrip {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--grip-size);
+  height: var(--grip-size);
+  padding: 4px 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  border: 2px solid #f0f9e8;
+  border-radius: 50%;
+  color: #142820;
+  background: var(--mint);
+  box-shadow: 0 3px 12px #06170d50;
+  font-size: 0.71rem;
+  font-weight: 750;
+}
+.ballGlyph {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent 44%, currentColor 45% 53%, transparent 54%);
+  transform: rotate(-26deg);
+  overflow: hidden;
+  position: relative;
+}
+.ballGlyph:before,
+.ballGlyph:after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.ballGlyph:before {
+  top: -9px;
+}
+.ballGlyph:after {
+  bottom: -9px;
+}
+.drawRail {
+  position: absolute;
+  left: calc(50% - 3px);
+  top: calc(var(--grip-size) / 2);
+  height: var(--draw-travel);
+  width: 6px;
+  border-radius: 9px;
+  background: #162a21ac;
+  border: 1px solid #d0e4ce7d;
+}
+.drawRail i {
+  position: absolute;
+  left: 50%;
+  top: var(--target-pct, 60%);
+  width: 18px;
+  height: 4px;
+  border: 1px solid #244635;
+  border-radius: 5px;
+  background: var(--mint);
+  transform: translate(-50%, -50%);
+}
+#touchControls[data-drawing="true"] .drawRail {
+  opacity: 0.15;
+}
+#touchControls[data-drawing="true"] .shotGrip {
+  background: #294e3bcc;
+  color: white;
+  border-style: dashed;
+}
+#touchControls[data-defense="true"] .drawRail {
+  display: none;
+}
+#touchControls[data-defense="true"] .shotStation {
+  height: calc(var(--grip-size) + 20px);
+}
+#touchTrace {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: #fff4d1;
+  contain: layout style;
+  --target-pct: 60%;
+}
+#touchTrace[data-aligned="true"] {
+  color: #adffca;
+}
+.traceAxis {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  height: var(--travel);
+  border-left: 2px dashed #f7fff4b5;
+}
+.traceTarget {
+  position: absolute;
+  top: var(--target-y);
+  left: -11px;
+  height: 5px;
+  width: 22px;
+  background: #adffca;
+  border: 1px solid #234935;
+  box-shadow: 0 0 0 1px #fff7;
+  border-radius: 5px;
+  transform: translateY(-50%);
+}
+.traceString {
+  position: absolute;
+  top: 0;
+  left: -1.5px;
+  width: 3px;
+  height: var(--line-length);
+  background: currentColor;
+  box-shadow: 0 0 0 1px #233528;
+  border-radius: 4px;
+  transform-origin: 50% 0;
+  transform: rotate(var(--line-rotation));
+}
+.traceThumb {
+  position: absolute;
+  top: var(--drag-y);
+  left: var(--drag-x);
+  width: 20px;
+  height: 20px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: #233328bb;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1.5px #223329;
+}
+#touchTrace[data-kind="pass"] .traceAxis,
+#touchTrace[data-kind="pass"] .traceTarget {
+  display: none;
+}
+#touchTrace[data-kind="pass"] .traceThumb {
+  width: 10px;
+  height: 10px;
+  background: var(--mint);
+}
+.practiceHud {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  pointer-events: auto;
+  background: #12231df5;
+  color: white;
+  border-radius: 10px;
+  border: 1px solid #677e6c;
+  padding: 4px 8px 1px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.practiceTop {
+  display: grid;
+  gap: 1px;
+  padding: 0 5px;
+}
+.practiceTop span {
+  font-size: 0.56rem;
+  font-weight: 650;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #c7dbc9;
+}
+.practiceTop b {
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+.practiceHud select {
+  width: auto;
+  font-size: 0.76rem;
+  font-weight: 700;
+  min-height: 44px;
+  color: #c5f5cf;
+  background: #162a21;
+  border: 0;
+  border-left: 1px solid #53705b;
+  border-radius: 0;
+  margin: 0;
+  padding: 2px 6px;
+}
+.feedback {
+  bottom: calc(164px + env(safe-area-inset-bottom));
+  max-width: 90%;
+  width: max-content;
+  font-size: 0.76rem;
+}
+#meter {
+  bottom: calc(196px + env(safe-area-inset-bottom));
+}
+.practiceLaunch {
+  align-self: stretch;
+  min-height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 0.87rem;
+  font-weight: 680;
+  padding: 9px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.practiceLaunch:hover {
+  border-color: var(--green);
+}
+.practiceLaunch span {
+  font-size: 1rem;
+  color: var(--green);
+}
+.launchRow {
+  align-items: stretch;
+  row-gap: 8px;
+  margin-top: clamp(16px, 2.4vw, 34px);
+}
+.launchRow .launch {
+  margin-top: 0;
+}
+.launchRow small {
+  align-self: center;
 }
 .frontOffice,
 .results {
@@ -922,103 +1270,18 @@ dl.controls dd {
   }
 }
 @media (pointer: coarse), (max-width: 760px) {
+  .inGame #arenaView {
+    display: block;
+    padding: 0;
+    min-height: 100dvh;
+  }
   #stage.playing {
     height: 100vh;
     height: 100dvh;
+    border-radius: 0;
   }
   .inGame #benchStrip {
     display: none;
-  }
-  #touchControls:not([hidden]) {
-    position: fixed;
-    z-index: 3;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    left: max(12px, env(safe-area-inset-left));
-    right: max(12px, env(safe-area-inset-right));
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    pointer-events: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-  #touchControls.leftHanded {
-    flex-direction: row-reverse;
-  }
-  .stick,
-  .touchBtns button {
-    pointer-events: auto;
-    touch-action: none;
-  }
-  .stick {
-    position: relative;
-    width: clamp(78px, 19vw, 98px);
-    aspect-ratio: 1;
-    border: 1px solid #d0e7d3aa;
-    border-radius: 50%;
-    background: radial-gradient(#15261ec2, #22342aab);
-    box-shadow: 0 2px 12px #0003;
-  }
-  .stick span {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 41%;
-    height: 41%;
-    transform: translate(-50%, -50%);
-    background: #e1f4e4bf;
-    border-radius: 50%;
-  }
-  .touchBtns {
-    display: grid;
-    gap: 5px;
-    grid-template-columns: 51px 66px;
-    grid-template-rows: 48px 48px;
-    align-items: center;
-    justify-items: center;
-  }
-  .touchBtns button {
-    width: 49px;
-    height: 47px;
-    border: 1px solid #c0d3c5c9;
-    border-radius: 18px;
-    font-size: 0.74rem;
-    font-weight: 700;
-    background: #1b2d24da;
-    color: #fff;
-  }
-  .touchBtns button:first-child {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .touchBtns button:nth-child(2) {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .touchBtns .touchShoot {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    width: 65px;
-    height: 65px;
-    border-radius: 50%;
-    background: #adffcaeb;
-    color: #112519;
-    font-size: 0.81rem;
-  }
-  .touchBtns button:active {
-    filter: brightness(0.82);
-  }
-  .leftHanded .touchBtns {
-    direction: rtl;
-  }
-  .leftHanded .touchBtns button {
-    direction: ltr;
-  }
-  .feedback {
-    bottom: calc(110px + env(safe-area-inset-bottom));
-    max-width: 85%;
-    min-width: max-content;
-    font-size: 0.74rem;
   }
   .callPlay kbd {
     display: none;
@@ -1106,21 +1369,30 @@ dl.controls dd {
   #meter {
     bottom: 42px;
   }
-  .touchBtns {
-    grid-template-columns: 45px 56px;
-    grid-template-rows: 44px 44px;
-    gap: 2px;
+  #touchControls {
+    --draw-travel: 54px;
+    --grip-size: 50px;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(15px, env(safe-area-inset-right));
+    bottom: max(5px, env(safe-area-inset-bottom));
   }
-  .touchBtns button {
-    width: 44px;
+  .playKeys {
+    gap: 3px;
+  }
+  .playKeys button {
     height: 44px;
   }
-  .touchBtns .touchShoot {
-    width: 55px;
-    height: 55px;
-  }
   .stick {
-    width: 72px;
+    width: 68px;
+  }
+  @media (pointer: coarse), (max-width: 760px) {
+    .playing #courtWindow {
+      width: min(100%, 110dvh);
+      margin: auto;
+    }
+    #stage.playing {
+      background: radial-gradient(ellipse at 50% 56%, #2a3b31, #101a17 77%);
+    }
   }
   dialog {
     padding: 8px 16px 12px;
@@ -1176,7 +1448,7 @@ dl.controls dd {
 }
 .launchRow {
   display: flex;
-  align-items: baseline;
+  align-items: stretch;
   flex-wrap: wrap;
   column-gap: 13px;
   row-gap: 4px;
@@ -1188,4 +1460,36 @@ dl.controls dd {
   font-size: 0.76rem;
   color: var(--green);
   font-weight: 625;
+}
+
+@media (min-width: 761px) and (min-height: 541px) {
+  #stage:not(.playing) {
+    max-width: 1180px;
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 380px);
+    gap: clamp(22px, 6vw, 90px);
+    padding-block: clamp(30px, 5vh, 64px);
+  }
+  #stage:not(.playing) #courtWindow {
+    height: clamp(394px, 61vh, 530px);
+  }
+  .modeGrid {
+    max-width: 1180px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  #stage:not(.playing) #courtWindow {
+    height: clamp(290px, 49dvh, 440px);
+    width: min(100%, 366px);
+    justify-self: center;
+  }
+}
+@media (pointer: coarse) and (min-width: 761px) and (min-height: 541px) {
+  .playing #courtWindow {
+    width: min(100%, 76dvh);
+    margin-inline: auto;
+  }
+}
+.shotGrip:disabled {
+  opacity: 0.54;
+  cursor: default;
 }

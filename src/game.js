@@ -1,4 +1,4 @@
-import { createMatch } from "./engine.js";
+import { createMatch, pullShotGuide } from "./engine.js";
 import { createArena } from "./arena.js";
 import {
   TEAMS,
@@ -44,6 +44,11 @@ const text = (node, value) => {
 const fullname = (t) => t.city + " " + t.name;
 const byId = (id) => TEAMS.find((t) => t.id === id);
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+const practiceSpots = {
+  rim: { x: 10.25, z: 0.65 },
+  elbow: { x: 8.0, z: -2.45 },
+  wing: { x: 5.7, z: 4.3 },
+};
 let storage;
 try {
   storage = window.localStorage;
@@ -88,17 +93,33 @@ let toastTimer = 0,
   feedbackUntil = 0,
   feedbackText = "",
   finalState = null,
-  screenRequested = false;
+  screenRequested = false,
+  matchNumber = 0,
+  practice = null;
 const motion = matchMedia("(prefers-reduced-motion:reduce)"),
   coarse = matchMedia("(pointer:coarse)");
 const inputs = createInputs({
   stick: el("stick"),
   knob: el("stickKnob"),
   touchRoot: el("touchControls"),
+  shotSurface: el("arena"),
+  getShooterId: shooterKey,
   isActive: () => screen === "game" && !modal.open && !document.hidden,
   onPause: () => pause(),
   getPossession: () => match?.state.possession ?? 0,
 });
+function shooterKey() {
+  const s = match?.state;
+  if (
+    screen !== "game" ||
+    s?.phase !== "live" ||
+    s.possession !== 0 ||
+    !s.ball.holder ||
+    s.ball.holder !== s.controlled
+  )
+    return null;
+  return [matchNumber, s.quarter, s.catchId, s.ball.holder].join("/");
+}
 function notify(message) {
   text(el("toast"), message);
   clearTimeout(toastTimer);
@@ -114,6 +135,7 @@ function unlock() {
 }
 function dialog(html, after) {
   inputs.clear();
+  el("touchTrace").hidden = true;
   el("modalBody").innerHTML = html;
   if (!modal.open) modal.showModal();
   after?.();
@@ -134,6 +156,7 @@ el("modalClose").addEventListener("click", close);
 function showScreen(next) {
   screen = next;
   document.body.classList.toggle("inGame", next === "game");
+  document.body.classList.toggle("inPractice", next === "game" && !!practice);
   el("arenaView").hidden = !["hub", "game"].includes(next);
   el("franchiseView").hidden = next !== "office";
   el("resultsView").hidden = next !== "results";
@@ -141,6 +164,7 @@ function showScreen(next) {
   el("cover").hidden = next !== "hub";
   el("hubModes").hidden = next !== "hub";
   for (const id of ["liveHud", "benchStrip", "touchControls"]) el(id).hidden = next !== "game";
+  el("touchTrace").hidden = true;
   document
     .querySelectorAll(".navLink")
     .forEach((b) =>
@@ -171,6 +195,7 @@ function optionList(selected, excluded = "") {
 function hub() {
   close();
   tape = null;
+  practice = null;
   config = { ...dailyFixture(undefined, TEAMS), type: "attract" };
   match = createMatch({ ...config, quarterSeconds: 45 });
   // Open on a developed possession with both sets of players in the frame.
@@ -195,6 +220,8 @@ function startGame(game) {
   close();
   config = { quarterSeconds: 45, ...game };
   match = createMatch(config);
+  matchNumber++;
+  if (game.type !== "practice") practice = null;
   tape = null;
   finalState = null;
   if (game.type === "career") {
@@ -204,13 +231,15 @@ function startGame(game) {
   }
   lastEvent = match.state.lastEvent?.id ?? 0;
   lastBounce = match.state.elapsed;
-  feedbackText = coarse.matches
-    ? "Move upcourt · Hold Shoot, release in mint"
-    : "Move upcourt · Hold K, release in mint";
-  feedbackUntil = match.state.elapsed + 4;
+  feedbackText = "Drag the ball down to the notch, then lift.";
+  feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
   drawRequested = true;
   text(el("modeLabel"), config.label);
+  el("practiceHud").hidden = !practice;
+  el("matchScore").hidden = !!practice;
+  el("screenCall").hidden = !!practice;
+  el("playKeys").hidden = !!practice;
   for (const [i, t] of [config.home, config.away].entries()) {
     const tag = el(i ? "awayTag" : "homeTag");
     text(tag, t.short);
@@ -219,6 +248,34 @@ function startGame(game) {
   }
   drawHud();
   el("arena").focus({ preventScroll: true });
+}
+function beginPractice() {
+  practice = { spot: "rim", makes: 0, attempts: 0, resetAt: null, feedback: "" };
+  el("practiceSpot").value = practice.spot;
+  const { home, away } = dailyFixture(undefined, TEAMS);
+  startGame({
+    type: "practice",
+    label: "Shootaround",
+    home,
+    away,
+    practiceSpot: practiceSpots[practice.spot],
+    seed: randomSeed(),
+  });
+}
+function respot(spot) {
+  if (!practice || !Object.hasOwn(practiceSpots, spot)) return;
+  practice.resetAt = null;
+  practice.spot = spot;
+  config = { ...config, practiceSpot: practiceSpots[spot], seed: randomSeed() };
+  inputs.clear();
+  match = createMatch(config);
+  matchNumber++;
+  lastEvent = match.state.lastEvent?.id ?? 0;
+  lastBounce = match.state.elapsed;
+  feedbackText = practice.feedback || "Drag the ball down to the notch, then lift.";
+  feedbackUntil = match.state.elapsed + 3;
+  drawRequested = true;
+  drawHud();
 }
 function contrast(color) {
   const rgb = color
@@ -431,31 +488,32 @@ function openOffice() {
 function controls() {
   checkpoint();
   const touch = coarse.matches;
-  const rows = touch
-    ? [
-        ["Stick", "Push up toward the hoop. Push to the edge to sprint."],
-        ["Pass", "Aim with the stick, then pass. On defense, switch players."],
-        ["Shoot", "Hold to gather. Release in the mint zone. Tap to contest on defense."],
-        ["Drive", "Burst past a defender. On defense, try for a steal."],
-        [
-          "Screen",
-          "Call a pick-and-roll once per quarter. Let go of the stick and pass as your teammate rolls.",
-        ],
-      ]
-    : [
-        ["WASD / arrows", "Move upcourt and aim a pass."],
-        ["J", "Pass on offense. Switch players on defense."],
-        [
-          "K / Space",
-          "Hold to gather, release in the mint zone to shoot. Tap to contest on defense.",
-        ],
-        ["L / Shift", "L drives or challenges the ball. Hold Shift to sprint."],
-        [
-          "Q",
-          "Call a screen once per quarter. Release movement and pass to hit the rolling teammate.",
-        ],
-        ["P / Esc", "Pause the game."],
-      ];
+  const rows = [
+    [
+      "Pull ↓",
+      "Start on the ball grip. Drag down to the notch, then lift. A deeper shot needs a longer pull.",
+    ],
+    [
+      "Aim",
+      "Pull slightly left to send the ball right, or right to send it left. The dotted arc shows your line.",
+    ],
+    ["Cancel", "Bring your thumb back to its starting point and lift to keep the ball."],
+    [
+      "Pass",
+      "Tap for a situational pass. Flick from Pass toward a teammate to aim separately from your movement.",
+    ],
+    ["Move", "Steer with the stick. Push to the edge to sprint. Drive bursts past a defender."],
+    ["Screen", "Call a pick-and-roll once per quarter. A neutral pass finds the rolling teammate."],
+    ["Defense", "Tap Switch, Steal or Contest as the play develops."],
+  ];
+  if (!touch)
+    rows.push(
+      [
+        "Keyboard",
+        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Hold K or Space for a timed shot.",
+      ],
+      ["Mouse", "Drag back from the court or ball grip. P or Esc pauses."],
+    );
   dialog(
     '<h2>How to play</h2><p>Follow the ring under your player. The camera looks toward the attacking basket.</p><dl class="controls">' +
       rows.map(([key, hint]) => "<dt><kbd>" + key + "</kbd></dt><dd>" + hint + "</dd>").join("") +
@@ -465,19 +523,26 @@ function controls() {
 function pause() {
   if (screen !== "game" || modal.open) return;
   checkpoint();
-  dialog(
-    '<p class="smallCaps">' +
-      escapeHtml(config.label) +
-      "</p><h2>Timeout</h2><p>" +
-      escapeHtml(fullname(config.home)) +
+  const line = practice
+    ? practice.makes + " / " + practice.attempts + " made in this session."
+    : escapeHtml(fullname(config.home)) +
       " " +
       match.state.score[0] +
       " – " +
       match.state.score[1] +
       " " +
-      escapeHtml(fullname(config.away)) +
+      escapeHtml(fullname(config.away));
+  dialog(
+    '<p class="smallCaps">' +
+      escapeHtml(config.label) +
+      "</p><h2>Timeout</h2><p>" +
+      line +
       '</p><div class="buttons"><button class="primary" data-act="resume">Resume →</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
-      (config.type === "career" ? "Save &amp; leave" : "Leave game") +
+      (practice
+        ? "Finish practice"
+        : config.type === "career"
+          ? "Save &amp; leave"
+          : "Leave game") +
       '</button></div><details class="preferences"><summary>Game settings</summary><div class="buttons"><button class="secondary" data-act="camera" id="cameraSetting"></button><button class="secondary" data-act="sound" id="soundSetting"></button>' +
       (coarse.matches
         ? '<button class="secondary" data-act="thumbs" id="thumbSetting"></button>'
@@ -516,6 +581,31 @@ function leaveDialog(target = "hub") {
     },
   );
 }
+function paintTrace(profile) {
+  const trace = el("touchTrace");
+  const pull = inputs.getPullGesture();
+  const pass = inputs.getPassGesture();
+  const g = pull ?? (pass?.armed ? pass : null);
+  el("touchControls").dataset.drawing = String(!!pull);
+  if (!g) {
+    trace.hidden = true;
+    return;
+  }
+  const dx = g.x - g.originX,
+    dy = g.y - g.originY;
+  trace.hidden = false;
+  trace.dataset.kind = pull ? "shot" : "pass";
+  trace.dataset.aligned = String(!!match.state.shotGuide?.aligned);
+  trace.style.transform = "translate(" + g.originX + "px," + g.originY + "px)";
+  trace.style.setProperty("--drag-x", dx + "px");
+  trace.style.setProperty("--drag-y", dy + "px");
+  trace.style.setProperty("--line-length", Math.hypot(dx, dy) + "px");
+  trace.style.setProperty("--line-rotation", -Math.atan2(dx, dy) + "rad");
+  if (pull) {
+    trace.style.setProperty("--travel", g.travel + "px");
+    trace.style.setProperty("--target-y", (profile?.target ?? 0.6) * g.travel + "px");
+  }
+}
 function drawHud() {
   const s = match.state,
     p = s.players.find((p) => p.id === s.controlled);
@@ -528,12 +618,29 @@ function drawHud() {
   text(el("athleteName"), p ? "#" + p.number + " " + p.name : "—");
   const offense = s.possession === 0;
   text(el("passHint"), offense ? "Pass" : "Switch");
-  text(el("shootHint"), offense ? "Hold / release" : "Contest");
-  text(el("driveHint"), offense ? "Drive" : "Challenge");
-  const tb = el("touchControls").querySelectorAll("button");
-  text(tb[0], offense ? "Pass" : "Switch");
-  text(tb[1], offense ? "Drive" : "Steal");
-  text(tb[2], offense ? "Shoot" : "Contest");
+  text(el("shootHint"), offense ? "Drag back & release" : "Tap grip to contest");
+  text(el("driveHint"), offense ? "Drive" : "Steal");
+  text(el("passControl"), offense ? "Pass" : "Switch");
+  const passTitle = offense ? "Tap to pass or flick toward a teammate" : "Switch defender";
+  if (el("passControl").title !== passTitle) el("passControl").title = passTitle;
+  text(el("driveControl"), offense ? "Drive" : "Steal");
+  text(el("gripLabel"), offense ? "Pull ↓" : "Contest");
+  const grip = el("shotGrip");
+  const gripLabel = offense ? "Pull down and release to shoot" : "Contest shot";
+  if (grip.getAttribute("aria-label") !== gripLabel) grip.setAttribute("aria-label", gripLabel);
+  grip.disabled = offense && !shooterKey();
+  el("touchControls").dataset.defense = String(!offense);
+  const profile = p && offense ? pullShotGuide(p) : null;
+  if (profile) {
+    const pct = (profile.target * 100).toFixed(1) + "%";
+    const style = el("touchControls").style;
+    if (style.getPropertyValue("--target-pct") !== pct) style.setProperty("--target-pct", pct);
+  }
+  paintTrace(profile);
+  if (practice) {
+    text(el("practiceLine"), practice.makes + " / " + practice.attempts + " made");
+    el("practiceSpot").disabled = !s.ball.holder && s.phase !== "practiceResult";
+  }
   const call = el("screenCall"),
     stage = s.playCall?.stage ?? "ready";
   call.disabled = !s.playCall?.available;
@@ -542,10 +649,11 @@ function drawHud() {
     el("screenLabel"),
     { setting: "Setting", screen: "Set", roll: "Rolling", used: "Used" }[stage] ?? "Screen",
   );
-  el("meter").hidden = s.shotPower === null;
+  el("meter").hidden = s.shotPower === null || !!s.shotGuide;
   if (s.shotPower !== null)
     el("meter").querySelector(".rail b").style.left = s.shotPower * 100 + "%";
-  text(el("feedback"), s.shotFeedback?.text ?? (s.elapsed < feedbackUntil ? feedbackText : ""));
+  const feedback = s.shotFeedback?.text ?? (s.elapsed < feedbackUntil ? feedbackText : "");
+  text(el("feedback"), s.shotGuide ? "" : feedback);
 }
 function consumeEvents() {
   const s = match.state;
@@ -553,6 +661,18 @@ function consumeEvents() {
     for (const event of s.events) {
       if (event.id <= lastEvent) continue;
       audio.event(event);
+      if (practice) {
+        if (event.type === "shot") {
+          practice.attempts++;
+          practice.feedback = event.release ?? "";
+        }
+        if (event.type === "score" || event.type === "miss") {
+          if (event.type === "score") practice.makes++;
+          const result = event.type === "score" ? "Made" : "Missed";
+          practice.feedback = practice.feedback ? result + " · " + practice.feedback : result;
+          practice.resetAt = s.elapsed + 0.85;
+        }
+      }
       if (
         [
           "score",
@@ -697,24 +817,46 @@ function frame(now) {
   if (!playing && motion.matches && !drawRequested) return;
   accumulator += dt;
   if (accumulator >= STEP) {
+    const owner = playing ? shooterKey() : null;
     let input = playing ? inputs.poll() : { auto: true };
     if (playing && screenRequested) {
       input.screen = true;
       screenRequested = false;
     }
     while (accumulator + 1e-9 >= STEP) {
+      if (input.pullShot && owner !== shooterKey()) input = { ...input, pullShot: undefined };
       const worldInput = playing ? screenToCourt(input, match.state.possession) : input;
       const control = playing && tape ? recordStep(tape, worldInput) : worldInput;
       match.update(STEP, control);
       accumulator -= STEP;
       if (playing && tape && tape.tick % 360 === 0) checkpoint();
       if (match.state.phase === "final") break;
-      if (input.pass || input.action || input.switch || input.screen)
-        input = { ...input, pass: false, action: false, switch: false, screen: false };
+      if (
+        input.pass ||
+        input.action ||
+        input.switch ||
+        input.screen ||
+        input.steal ||
+        input.contest ||
+        input.pullShot?.phase === "release"
+      ) {
+        input = {
+          ...input,
+          pass: false,
+          passAim: undefined,
+          action: false,
+          switch: false,
+          screen: false,
+          steal: false,
+          contest: false,
+          pullShot: input.pullShot?.phase === "aim" ? input.pullShot : undefined,
+        };
+      }
     }
   }
   if (playing) {
     consumeEvents();
+    if (practice?.resetAt != null && match.state.elapsed >= practice.resetAt) respot(practice.spot);
   }
   if (match.state.phase === "final") {
     if (playing) finish();
@@ -740,6 +882,7 @@ function frame(now) {
 const actions = {
   hub: () => (screen === "game" ? leaveDialog() : hub()),
   franchise: office,
+  practice: beginPractice,
   quick: () => quick(),
   matchup,
   daily: () => clutch(),
@@ -770,12 +913,12 @@ const actions = {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (document.documentElement.requestFullscreen)
         await document.documentElement.requestFullscreen();
-      else notify("Rotate your phone for a wider court.");
+      else notify("Fullscreen is unavailable in this view.");
     } catch {
       notify("Fullscreen is unavailable in this view.");
     }
   },
-  quit: () => leaveDialog(config.type === "career" ? "office" : "hub"),
+  quit: () => (practice ? hub() : leaveDialog(config.type === "career" ? "office" : "hub")),
   rematch: () => {
     if (!finalState) return;
     const g = finalState.game;
@@ -798,6 +941,14 @@ const actions = {
     }
   },
 };
+el("practiceSpot").addEventListener("change", () => {
+  if (practice) {
+    practice.feedback = "";
+    respot(el("practiceSpot").value);
+  }
+});
+el("arena").addEventListener("pointerdown", unlock, { once: true });
+el("touchControls").addEventListener("pointerdown", unlock, { once: true });
 el("screenCall").addEventListener("click", () => {
   if (screen === "game" && !modal.open) {
     screenRequested = true;
@@ -837,5 +988,7 @@ setSound();
 refreshPreferences();
 hub();
 registerGameWorker();
-const linkedDate = new URL(location.href).searchParams.get("clutch");
+const route = new URL(location.href).searchParams;
+const linkedDate = route.get("clutch");
 if (linkedDate) clutch(linkedDate === "today" ? undefined : linkedDate, true);
+else if (route.get("mode") === "shootaround") beginPractice();

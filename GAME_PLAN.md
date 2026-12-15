@@ -1,5 +1,7 @@
 # Rimwake · Product and release plan
 
+The current release adds portrait pull-back shooting, flick passing and an open shootaround. Read the [controls revamp plan](CONTROLS.md) for the gesture design and release checks. The plan below records the preceding brand and camera release.
+
 ## Product decision
 
 Rimwake is a phone-first five-on-five basketball game. The name pairs the rim with the trace left by a ball going through the net. The first invitation is a game situation a basketball fan can read in one glance: down three, 45 seconds left, ball in hand. A deeper franchise is available to someone who wants to stay. Launch on the existing web address so a friend with an older link can still play and a returning player keeps their season.

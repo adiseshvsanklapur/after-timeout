@@ -1,3 +1,5 @@
+import { measurePass, measurePull, shotTravel } from "./gesture.js";
+
 const BINDINGS = new Map([
   ["KeyW", "up"],
   ["ArrowUp", "up"],
@@ -11,11 +13,11 @@ const BINDINGS = new Map([
   ["KeyK", "shoot"],
   ["Space", "shoot"],
   ["KeyL", "action"],
-  ["KeyQ", "screen"],
   ["ShiftLeft", "sprint"],
   ["ShiftRight", "sprint"],
   ["KeyP", "pause"],
   ["Escape", "pause"],
+  ["KeyQ", "screen"],
 ]);
 
 function neutral() {
@@ -28,46 +30,70 @@ function neutral() {
     switch: false,
     sprint: false,
     screen: false,
+    contest: false,
+    steal: false,
   };
 }
 
-// The pursuit camera looks along the offense's x axis. Store the resulting
-// world input in career tapes so replay never depends on a camera preference.
+// Tapes store world directions. An aimed pass borrows the movement vector
+// only for the tick on which the engine actually processes a pass.
 export function screenToCourt(input, possession) {
   const forward = possession === 1 ? -1 : 1;
-  return { ...input, x: -input.z * forward || 0, z: input.x * forward || 0 };
+  const { passAim, ...controls } = input;
+  const aim = controls.pass && passAim ? passAim : controls;
+  return { ...controls, x: -aim.z * forward || 0, z: aim.x * forward || 0 };
 }
 
-export function createInputs({ stick, knob, touchRoot, isActive, onPause, getPossession }) {
+export function createInputs({
+  stick,
+  knob,
+  touchRoot,
+  shotSurface,
+  isActive,
+  onPause,
+  getPossession,
+  getShooterId = () => (getPossession() === 0 ? "home" : null),
+}) {
   const document = touchRoot.ownerDocument;
   const win = document.defaultView;
   const controller = new AbortController();
   const heldKeys = new Set();
-  const shotSources = new Set();
+  const keyShots = new Set();
   const pointers = new Map();
+  const grip = touchRoot.querySelector('[data-input="shoot"]');
   let edges = neutral();
-  let tapPending = false;
-  let stickId = null,
+  let keyTap = false,
+    stickId = null,
     stickX = 0,
     stickZ = 0;
+  let drawing = null,
+    passing = null,
+    releasedShot = null,
+    releasedPass = null;
+
   const listen = (target, type, listener) =>
     target.addEventListener(type, listener, { signal: controller.signal, passive: false });
+  const valid = (gesture) => Boolean(gesture && isActive() && getShooterId() === gesture.owner);
 
   function press(action, source) {
-    if (action === "screen") {
-      edges.screen = true;
-    } else if (action === "shoot" && getPossession() !== 1) {
-      shotSources.add(source);
-      tapPending = true;
-    } else if (action === "shoot" || action === "action") {
-      edges.action = true;
+    if (action === "shoot" && getPossession() === 0) {
+      if (drawing) return;
+      keyShots.add(source);
+      keyTap = true;
+    } else if (action === "shoot") {
+      edges.contest = true;
+    } else if (action === "action") {
+      if (getPossession() === 1) edges.steal = true;
+      else edges.action = true;
     } else if (action === "pass") {
       if (getPossession() === 1) edges.switch = true;
       else edges.pass = true;
+    } else if (action === "screen") {
+      edges.screen = true;
     }
   }
 
-  function keydown(e) {
+  listen(win, "keydown", (e) => {
     const action = BINDINGS.get(e.code);
     if (!action || !isActive() || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
     const target = e.target;
@@ -83,13 +109,11 @@ export function createInputs({ stick, knob, touchRoot, isActive, onPause, getPos
     }
     heldKeys.add(e.code);
     press(action, e.code);
-  }
-
-  listen(win, "keydown", keydown);
+  });
   listen(win, "keyup", (e) => {
     if (heldKeys.delete(e.code)) {
       if (isActive()) e.preventDefault();
-      shotSources.delete(e.code);
+      keyShots.delete(e.code);
     }
   });
 
@@ -99,20 +123,31 @@ export function createInputs({ stick, knob, touchRoot, isActive, onPause, getPos
     if (!radius) return;
     const x = (e.clientX - bounds.left - bounds.width / 2) / radius;
     const z = (e.clientY - bounds.top - bounds.height / 2) / radius;
-    const length = Math.hypot(x, z);
-    const scale = Math.max(1, length);
+    const length = Math.hypot(x, z),
+      scale = Math.max(1, length);
     stickX = length < 0.13 ? 0 : x / scale;
     stickZ = length < 0.13 ? 0 : z / scale;
     const travel = radius * 0.78;
     knob.style.transform = `translate(-50%,-50%) translate(${stickX * travel}px,${stickZ * travel}px)`;
   }
 
-  function release(pointerId) {
+  function capture(e, element) {
+    e.preventDefault();
+    pointers.set(e.pointerId, element);
+    try {
+      element.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* Window release remains available. */
+    }
+  }
+
+  function drop(pointerId) {
     const element = pointers.get(pointerId);
     if (!element) return;
     pointers.delete(pointerId);
-    shotSources.delete(pointerId);
-    if (pointerId === stickId) {
+    if (drawing?.id === pointerId) drawing = null;
+    if (passing?.id === pointerId) passing = null;
+    if (stickId === pointerId) {
       stickId = null;
       stickX = stickZ = 0;
       knob.style.transform = "";
@@ -120,54 +155,117 @@ export function createInputs({ stick, knob, touchRoot, isActive, onPause, getPos
     if (element.hasPointerCapture?.(pointerId)) element.releasePointerCapture(pointerId);
   }
 
+  function beginShot(e, element) {
+    const owner = getShooterId();
+    if (owner == null || drawing || passing) return;
+    const preferred = parseFloat(
+      win.getComputedStyle(grip || element).getPropertyValue("--draw-travel"),
+    );
+    const travel = shotTravel(preferred, e.clientY, win.innerHeight);
+    if (travel < 15) return;
+    capture(e, element);
+    keyShots.clear();
+    keyTap = false;
+    drawing = {
+      id: e.pointerId,
+      owner,
+      value: measurePull(e.clientX, e.clientY, e.clientX, e.clientY, travel),
+    };
+  }
+
   listen(touchRoot, "pointerdown", (e) => {
-    if (!isActive() || e.button > 0) return;
+    if (!isActive() || e.button > 0 || pointers.has(e.pointerId)) return;
     const button = e.target.closest?.("[data-input]");
-    const isStick = stick.contains(e.target);
-    if ((!button && !isStick) || (isStick && stickId !== null)) return;
-    e.preventDefault();
-    const element = isStick ? stick : button;
-    pointers.set(e.pointerId, element);
-    // Some assistive input sources do not register a capturable native pointer.
-    try {
-      element.setPointerCapture?.(e.pointerId);
-    } catch {
-      /* Global pointerup still handles release. */
-    }
-    if (isStick) {
+    if (stick.contains(e.target)) {
+      if (stickId !== null) return;
+      capture(e, stick);
       stickId = e.pointerId;
       updateStick(e);
-    } else {
-      press(button.dataset.input, e.pointerId);
+    } else if (button) {
+      const action = button.dataset.input;
+      if (action === "shoot" && getPossession() === 0) {
+        beginShot(e, button);
+      } else if (action === "pass" && getPossession() === 0) {
+        const owner = getShooterId();
+        if (owner == null || passing) return;
+        if (drawing) drop(drawing.id);
+        capture(e, button);
+        passing = {
+          id: e.pointerId,
+          owner,
+          value: measurePass(e.clientX, e.clientY, e.clientX, e.clientY),
+        };
+      } else {
+        capture(e, button);
+        press(action, e.pointerId);
+      }
     }
   });
-  listen(win, "pointermove", (e) => {
-    if (e.pointerId !== stickId) return;
-    e.preventDefault();
-    updateStick(e);
-  });
-  for (const type of ["pointercancel", "pointerup"]) {
-    listen(win, type, (e) => release(e.pointerId));
+
+  if (shotSurface) {
+    listen(shotSurface, "pointerdown", (e) => {
+      if (e.button > 0 || !isActive() || getPossession() !== 0) return;
+      if (e.pointerType === "mouse" || e.pointerType === "pen") beginShot(e, shotSurface);
+    });
+    listen(shotSurface, "lostpointercapture", (e) => drop(e.pointerId));
   }
-  listen(touchRoot, "lostpointercapture", (e) => release(e.pointerId));
+
+  function move(e) {
+    if (e.pointerId === stickId) {
+      updateStick(e);
+    } else if (e.pointerId === drawing?.id) {
+      if (!valid(drawing)) {
+        drop(e.pointerId);
+        return;
+      }
+      const { originX, originY, travel } = drawing.value;
+      drawing.value = measurePull(originX, originY, e.clientX, e.clientY, travel);
+    } else if (e.pointerId === passing?.id) {
+      if (!valid(passing)) {
+        drop(e.pointerId);
+        return;
+      }
+      const { originX, originY } = passing.value;
+      passing.value = measurePass(originX, originY, e.clientX, e.clientY);
+    } else return;
+    e.preventDefault();
+  }
+  listen(win, "pointermove", move);
+  listen(win, "pointerup", (e) => {
+    // A fast flick may arrive wholly between paints, including a final
+    // coordinate only present on pointerup. Queue it until the next sim tick.
+    if (e.pointerId === drawing?.id || e.pointerId === passing?.id) move(e);
+    if (e.pointerId === drawing?.id && valid(drawing) && drawing.value.armed) {
+      const { power, aim } = drawing.value;
+      releasedShot = { owner: drawing.owner, value: { phase: "release", power, aim } };
+    }
+    if (e.pointerId === passing?.id && valid(passing)) {
+      releasedPass = { owner: passing.owner, aim: passing.value.direction };
+    }
+    drop(e.pointerId);
+  });
+  listen(win, "pointercancel", (e) => drop(e.pointerId));
+  listen(touchRoot, "lostpointercapture", (e) => drop(e.pointerId));
   listen(touchRoot, "click", (e) => {
     const button = e.target.closest?.("[data-input]");
-    if (button && e.detail === 0 && isActive()) {
-      // Keyboard activation and speech controls can emit click without pointer events.
-      press(button.dataset.input, "activation");
-      shotSources.delete("activation");
-    }
+    if (!button || e.detail !== 0 || !isActive()) return;
+    // Assistive activation can arrive without a pointer. Keep the keyboard
+    // shot path usable; physical clicks and drags are handled above.
+    press(button.dataset.input, "activation");
+    keyShots.delete("activation");
   });
 
   function clear() {
     heldKeys.clear();
-    shotSources.clear();
-    for (const id of [...pointers.keys()]) release(id);
+    keyShots.clear();
+    for (const id of [...pointers.keys()]) drop(id);
     edges = neutral();
-    tapPending = false;
+    keyTap = false;
+    drawing = passing = releasedShot = releasedPass = null;
   }
 
   listen(win, "blur", clear);
+  listen(win, "resize", clear);
   listen(document, "visibilitychange", () => {
     if (document.hidden) clear();
   });
@@ -177,6 +275,8 @@ export function createInputs({ stick, knob, touchRoot, isActive, onPause, getPos
       clear();
       return neutral();
     }
+    if (drawing && !valid(drawing)) drop(drawing.id);
+    if (passing && !valid(passing)) drop(passing.id);
     const keys = (a, b) => Number(heldKeys.has(a) || heldKeys.has(b));
     const x = keys("KeyD", "ArrowRight") - keys("KeyA", "ArrowLeft") + stickX;
     const z = keys("KeyS", "ArrowDown") - keys("KeyW", "ArrowUp") + stickZ;
@@ -185,20 +285,32 @@ export function createInputs({ stick, knob, touchRoot, isActive, onPause, getPos
       ...edges,
       x: x / scale,
       z: z / scale,
-      shoot: tapPending || shotSources.size > 0,
+      shoot: keyTap || keyShots.size > 0,
       sprint:
         heldKeys.has("ShiftLeft") ||
         heldKeys.has("ShiftRight") ||
         Math.hypot(stickX, stickZ) > 0.88,
     };
+    if (valid(releasedShot)) {
+      result.pullShot = releasedShot.value;
+    } else if (drawing) {
+      const { power, aim } = drawing.value;
+      result.pullShot = { phase: "aim", power, aim };
+    }
+    if (valid(releasedPass)) {
+      result.pass = true;
+      if (releasedPass.aim) result.passAim = releasedPass.aim;
+    }
+    releasedPass = releasedShot = null;
     edges = neutral();
-    tapPending = false;
+    keyTap = false;
     return result;
   }
-
   return {
     poll,
     clear,
+    getPullGesture: () => (valid(drawing) ? drawing.value : null),
+    getPassGesture: () => (valid(passing) ? passing.value : null),
     destroy() {
       clear();
       controller.abort();

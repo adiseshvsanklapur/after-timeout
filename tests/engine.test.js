@@ -248,3 +248,156 @@ test("a made ball travels down through the rim before the next inbound", () => {
   assert.ok(m.state.ball.y < rimHeight);
   assert.equal(m.state.ball.holder, null);
 });
+
+test("pull target and tolerance vary by range and the practice spot stays still", () => {
+  let prev = 0;
+  for (const x of [10.8, 7.5, 4.2, -1]) {
+    const m = fixture({ practiceSpot: { x, z: 0 } });
+    const p = controlled(m);
+    const clocks = [m.state.seconds, m.state.shotClock];
+    const spots = m.state.players.map(({ x, z }) => [x, z]);
+    ticks(m, 1, { pullShot: { phase: "aim", power: 0.5, aim: 0 } });
+    const { target, tolerance, targetY } = m.state.shotGuide;
+    assert.ok(target > prev && tolerance >= 0.055);
+    assert.equal(targetY, 3.05);
+    prev = target;
+    ticks(m, 120, { x: 1, z: 1, sprint: true, pass: true, screen: true });
+    assert.deepEqual([m.state.seconds, m.state.shotClock], clocks);
+    assert.deepEqual(
+      m.state.players.map(({ x, z }) => [x, z]),
+      spots,
+    );
+    assert.equal(m.state.playCall.available, false);
+    assert.equal(m.state.ball.holder, p.id);
+    assert.equal(p.fga, 0);
+    assert.equal(m.state.shotGuide, null);
+  }
+});
+
+function practicePull(x, z, power, aim, hold) {
+  const m = fixture({ practiceSpot: { x, z } });
+  ticks(m, hold, { pullShot: { phase: "aim", power, aim } });
+  const guide = m.state.shotGuide;
+  ticks(m, 1, { pullShot: { phase: "release", power, aim } });
+  const shot = m.state.lastEvent;
+  assert.equal(shot.type, "shot");
+  assert.equal(shot.method, "pull");
+  assert.equal(m.state.shotGuide, null);
+  until(m, (s) => s.phase === "practiceResult", 180);
+  return { m, guide, shot };
+}
+
+test("a consistent pull has the same flight and feedback regardless of hold duration", () => {
+  const short = practicePull(6, 0, 0.59, 0, 2),
+    long = practicePull(6, 0, 0.59, 0, 240);
+  assert.deepEqual(short.guide, long.guide);
+  assert.equal(short.shot.release, "Clean release");
+  assert.equal(short.shot.release, long.shot.release);
+  assert.deepEqual(short.m.state.score, long.m.state.score);
+  assert.deepEqual(short.m.state.score, [2, 0]);
+  const p = controlled(short.m);
+  ticks(short.m, 90, { pullShot: { phase: "release", power: 0.59, aim: 0 } });
+  assert.equal(p.fga, 1);
+  assert.equal(short.m.state.lastEvent.type, "score");
+  assert.equal(short.m.state.ball.holder, null);
+});
+
+test("short, long and lateral pulls miss at their projected positions", () => {
+  const cases = [
+    [0.13, 0, "Short pull"],
+    [0.99, 0, "Long pull"],
+    [0.59, -0.88, "Left of line"],
+    [0.59, 0.88, "Right of line"],
+  ];
+  for (const [power, aim, label] of cases) {
+    const { m, guide, shot } = practicePull(6, 0, power, aim, 8);
+    assert.equal(shot.release, label);
+    assert.equal(m.state.lastEvent.type, "miss");
+    assert.equal(controlled(m).fga, 1);
+    assert.ok(Math.abs(m.state.ball.x - guide.targetX) < 1e-9);
+    assert.ok(Math.abs(m.state.ball.z - guide.targetZ) < 1e-9);
+    if (label === "Short pull") assert.ok(m.state.ball.x < 12);
+    if (label === "Long pull") assert.ok(m.state.ball.x > 12.8);
+    if (aim) assert.equal(Math.sign(m.state.ball.z), Math.sign(aim));
+  }
+});
+
+test("pull release submitted between simulation ticks is consumed exactly once", () => {
+  const m = fixture({ practiceSpot: { x: 6, z: 0 } });
+  m.update(1 / 120, { pullShot: { phase: "release", power: 0.59, aim: 0 } });
+  assert.equal(controlled(m).fga, 0);
+  m.update(1 / 120, {});
+  assert.equal(controlled(m).fga, 1);
+  assert.equal(m.state.lastEvent.method, "pull");
+  assert.equal(m.state.ball.holder, null);
+});
+
+test("a touch draw cannot transfer to a receiver when the ball is passed", () => {
+  const m = fixture(),
+    startCatch = m.state.catchId;
+  const draw = { pullShot: { phase: "aim", power: 0.7, aim: 0 } };
+  ticks(m, 6, draw);
+  ticks(m, 1, { ...draw, pass: true });
+  until(m, (s) => s.catchId > startCatch, 90, draw);
+  assert.equal(m.state.shotGuide, null);
+  ticks(m, 1, { pullShot: { phase: "release", power: 0.7, aim: 0 } });
+  assert.equal(m.state.teamStats[0].fga, 0);
+});
+
+function opponentBall(seed = 42) {
+  const m = fixture({ seed });
+  m.state.shotClock = 0.01;
+  ticks(m, 1);
+  until(m, (s) => s.phase === "live", 90);
+  const defender = controlled(m),
+    holder = m.state.players.find((p) => p.id === m.state.ball.holder);
+  assert.equal(holder.team, 1);
+  defender.x = holder.x;
+  defender.z = holder.z;
+  return { m, defender, holder };
+}
+
+test("an explicit contest cannot steal, and a missed steal commits a grounded reach", () => {
+  let successes = 0,
+    misses = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const { m, holder, defender } = opponentBall(seed);
+    m.update(1 / 120, { contest: true });
+    m.update(1 / 120, {});
+    assert.equal(m.state.ball.holder, holder.id);
+    assert.equal(defender.steals, 0);
+    assert.equal(defender.anim, "block");
+
+    const attempt = opponentBall(seed);
+    ticks(attempt.m, 1, { steal: true });
+    assert.notEqual(attempt.defender.anim, "block");
+    if (attempt.m.state.possession === 0) {
+      assert.equal(attempt.defender.steals, 1);
+      successes++;
+    } else {
+      assert.equal(attempt.defender.anim, "reach");
+      assert.equal(attempt.defender.jump, 0);
+      assert.ok(attempt.defender.cooldown > 0.8);
+      ticks(attempt.m, 1, { contest: true });
+      assert.equal(attempt.defender.anim, "reach");
+      misses++;
+    }
+  }
+  assert.ok(successes > 0 && misses > 0);
+});
+
+test("only the contest can block a nearby shot after the ball leaves the hand", () => {
+  for (const intent of ["steal", "contest"]) {
+    const { m, holder, defender } = opponentBall(7);
+    m.state.shotClock = 1.7;
+    holder.x = -8;
+    holder.z = 0;
+    until(m, (s) => s.lastEvent?.type === "shot", 80);
+    defender.x = holder.x;
+    defender.z = holder.z;
+    ticks(m, 1, { [intent]: true });
+    until(m, (s) => s.events.some((e) => ["score", "miss", "block"].includes(e.type)), 110);
+    assert.equal(defender.blocks, intent === "contest" ? 1 : 0);
+    assert.equal(defender.steals, 0);
+  }
+});

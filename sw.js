@@ -2,29 +2,30 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "5004a85aa27dc4e3";
+const RELEASE = "54e9b43dc8bbd41c";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
-  "sha256-0nwObO79ZRo9QuNEIBWMIv369TfnmFJfuvlbI5RmNOM=",
-  "sha256-b3ICvWcm/LzDRgZKvvewBkYTFD5aaoFnaMHqw/YOJxI=",
+  "sha256-6kAN2NWcSAuZzL7rJrIlgqfHBGI9ImNDLz0kBPJpblo=",
+  "sha256-y7Qkjo2RbxCE1xuF6mAglfnZEVnGLTL+xicWYe2/SpM=",
   "sha256-RacuJhj+4m+RP4zPeEBUKfQXSfv9YhgT1FqmubkWrJw=",
-  "sha256-upKrVskUJ9Y6jC9QMJJXXLVQ3L3vy5zEQ2quT/OvELI=",
+  "sha256-dkRCTBXt97VEMhcgmgurOtszcYwAIzPctyE18jbUjug=",
   "sha256-fd4wf6iH/GX/WDDPrad6fezF2ujTyBbJ05uj8a8cTtc=",
   "sha256-lM9maBQUDw49B4X97byCo92weRzgAB8TxUd/2AQ57SM=",
   "sha256-t1HyhEgDV+9fCJ0VdVRDmFnIKiKE4m1akx9gRkhb6KQ=",
   "sha256-fPpZ+EJlpjqyRJOqtb7FjQm6bINFg3MwpXYeNCE/Pms=",
   "sha256-dx5DqSH2mSsCvqSUxIucnHYGXr8nULmbUJ5eqU+J5nU=",
-  "sha256-/QEsKrRyldRHIy5sj58mWJDR0hO7GQPODWlltZwpnrc=",
-  "sha256-2bleZ9eQpEXi458mETWVYgjnZtwgv7EYnyg9jRTnqm8=",
+  "sha256-73g/JmZsZmaYQMJ99IAr7xWpcYWrqNIdLhiGablHQrI=",
+  "sha256-2c4YNvaXBCDyN77TkRQtCaLzRhYT6gO5YdxGU/tZ6Co=",
   "sha256-PQkHmzsqp5gTVR+dQ4YTQA0hph5lYjmupco5dUqXjNI=",
   "sha256-aVvnqCuiSFxCovI/qsWL1qZtsJrjjFoIcYRYPN1u0oo=",
   "sha256-u9Ji8oyP5lXlMj9pCuxjvyDkHbFodN8uB82MgmuSkWg=",
   "sha256-JfzmV7BPDrTHDsRkUO0f6zENACkrqnXb8N5PtSpGQ7k=",
-  "sha256-m3RQYBlMAFCSxWUbk8q9BGXqlOLbwJeKMSyo+3ikBUc=",
-  "sha256-ChfMvV5+t3rURQMnt7IGzEHwqj6YpbWyv/aLgRaghbU=",
+  "sha256-KRaCu2vwBwuQSERghDYoLpuXvJgzEJegk8ceCb0WMWs=",
+  "sha256-P9/KmCBQ+ifXg3APD3RAj9dqUcxkbqW9l3pHkIWbqJw=",
   "sha256-XNekOo2uaG0lRoXLC83/Vhh1IxkpywSFhZHH6EMQGNE=",
-  "sha256-8gWrPOBRWUPNMwdD4qjRI2kLVwYvX3EQCWpMz8cRPYE=",
+  "sha256-cI9T0CUwzsAfV8PiH/H3fkgl/ACRNaE6jNscSwT8lbo=",
+  "sha256-rXFsnVZh6sPFDErXsRmZhSyxFD50nbRPrPZDIvHjGxE=",
   "sha256-tBj+Ic5/uvaVllvL5XgtkFRop5izPXkfgBuVCrfhbGw=",
   "sha256-bE2KQvL41Wy/3bfzeoZp4GdqOkT21A2AHpSSx1MwOOQ=",
   "sha256-UmGsOhWj39NlYao26gJhl7/5S4x7U5YkcF81Fu2yM0Y=",
@@ -49,6 +50,7 @@ const FILES = [
   "src/engine.js",
   "src/franchise.js",
   "src/inputs.js",
+  "src/gesture.js",
   "src/office.js",
   "src/install.js",
   "src/invite.js",

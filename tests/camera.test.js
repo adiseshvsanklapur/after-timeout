@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCourtCamera, trackPossession } from "../src/arena.js";
+import { createCourtCamera, projectShotGuide, trackPossession } from "../src/arena.js";
 
 test("the downcourt lens keeps the dribbler and attacking rim in frame on either end", () => {
   for (const [w, h] of [
@@ -62,4 +62,27 @@ test("camera eases a pass, holds a shot, and cuts once to the new attacking end"
   const defense = trackPossession(state, shot, 1 / 60);
   assert.equal(defense.direction, -1);
   assert.ok(defense.x > 4 && defense.x < 5);
+});
+
+test("draw guide follows the shooting-hand parabola and ends at the indicated rim-height crossing", () => {
+  for (const dir of [1, -1]) {
+    const P = createCourtCamera(390, 844, { x: 0, z: 3 * dir }, dir);
+    const guide = {
+      releaseX: 0.2 * dir,
+      releaseY: 2.15,
+      releaseZ: 2.9 * dir,
+      targetX: 12.4 * dir,
+      targetY: 3.05,
+      targetZ: 0,
+      arcHeight: 2.8,
+    };
+    const samples = projectShotGuide(P, guide);
+    assert.deepEqual(samples.at(-1), P(guide.targetX, 3.05, guide.targetZ));
+    const alternate = projectShotGuide(P, { ...guide, targetZ: dir });
+    assert.ok(alternate.at(-1).x > samples.at(-1).x);
+    const shorter = projectShotGuide(P, { ...guide, targetX: 8 * dir });
+    assert.ok(shorter.at(-1).y > samples.at(-1).y);
+    const straight = projectShotGuide(P, { ...guide, arcHeight: 0 });
+    assert.ok(samples[3].y < straight[3].y);
+  }
 });

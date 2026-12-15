@@ -539,6 +539,10 @@ function athlete(ctx, P, p, kit, ball, time, power) {
       } else if (p.anim === "pass") {
         elbow = point(0.29, side * 0.23, 1.38);
         hand = point(0.4 + 0.16 * (1 - progress), side * 0.11, 1.42);
+      } else if (p.anim === "reach" && strong) {
+        const lunge = Math.sin(Math.PI * progress);
+        elbow = point(0.12 + 0.2 * lunge, side * 0.32, 1.21 - 0.08 * lunge);
+        hand = point(0.23 + 0.43 * lunge, side * 0.3, 1.03 - 0.12 * lunge);
       } else if (p.anim === "block" || p.anim === "rebound") {
         elbow = point(0.12, side * 0.33, 1.7);
         hand = point(0.24, side * (p.anim === "block" ? 0.33 : 0.18), 1.99);
@@ -723,6 +727,61 @@ function showBall(ctx, P, ball) {
   ctx.stroke();
   ctx.restore();
 }
+
+// Draw a sample of the same parabola the engine uses. The open ring marks
+// the predicted crossing at hoop height; the rim and players can occlude it.
+export function projectShotGuide(P, guide) {
+  const points = [];
+  // Start clear of the shooter's hands; leave space around the endpoint.
+  for (const t of [0.13, 0.22, 0.33, 0.45, 0.58, 0.71, 0.84, 1]) {
+    points.push(
+      P(
+        guide.releaseX + (guide.targetX - guide.releaseX) * t,
+        guide.releaseY + (guide.targetY - guide.releaseY) * t + 4 * guide.arcHeight * t * (1 - t),
+        guide.releaseZ + (guide.targetZ - guide.releaseZ) * t,
+      ),
+    );
+  }
+  return points;
+}
+
+function drawShotGuide(ctx, P, guide) {
+  if (guide.power < 0.045) return;
+  const points = projectShotGuide(P, guide);
+  const end = points.pop();
+  const ink = guide.aligned ? "#adffca" : "#fcf9e7";
+  ctx.save();
+  let last = null;
+  for (const p of points) {
+    if (p.depth < 1 || (last && Math.hypot(last.x - p.x, last.y - p.y) < 7)) continue;
+    const r = clamp(p.scale * 0.052, 1.45, 2.65);
+    ellipse(ctx, p.x, p.y, r + 0.9, r + 0.9, "rgba(18,33,28,.69)");
+    ellipse(ctx, p.x, p.y, r, r, ink);
+    last = p;
+  }
+  if (end.depth > 1) {
+    const rx = clamp(end.scale * 0.32, 5.5, 15);
+    const ry = Math.max(3.4, rx * 0.5);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    // Two open brackets leave the orange rim visible; a joined ring shows
+    // that both direction and distance are within the shot's range.
+    if (guide.aligned) {
+      ctx.ellipse(end.x, end.y, rx, ry, 0, 0, TAU);
+    } else {
+      ctx.ellipse(end.x, end.y, rx, ry, 0, -1.05, 1.05);
+      ctx.moveTo(end.x + Math.cos(Math.PI - 1.05) * rx, end.y + Math.sin(Math.PI - 1.05) * ry);
+      ctx.ellipse(end.x, end.y, rx, ry, 0, Math.PI - 1.05, Math.PI + 1.05);
+    }
+    ctx.lineWidth = 3.7;
+    ctx.strokeStyle = "rgba(18,33,28,.78)";
+    ctx.stroke();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function playCue(ctx, P, p, stage) {
   const foot = P(p.x, 0, p.z),
     head = P(p.x, 2.28, p.z);
@@ -796,8 +855,6 @@ function selection(ctx, P, p, power, attract) {
   ctx.fillText(name, g.x, y + 2);
 }
 
-// Keep the two textures in forward viewing order: the source image's top
-// edge is always the attacking baseline, whichever club has the ball.
 function offscreenTeammates(ctx, P, state, width, height) {
   // A phone can crop both corners. One jersey number per edge is enough
   // to locate a pass target without a radar or a second view of the floor.
@@ -844,6 +901,7 @@ function offscreenTeammates(ctx, P, state, width, height) {
 }
 
 function courtFaces() {
+  // Keep the source image's top edge at the attacking baseline on both ends.
   const forward = createCourtTexture();
   const reverse = document.createElement("canvas");
   reverse.width = forward.width;
@@ -907,6 +965,7 @@ export function createArena(canvas) {
       kitKey = key;
     }
     const players = (state.players || [])
+      .filter((p) => !state.practiceShooterId || p.id === state.practiceShooterId)
       .map((p) => ({ p, pos: P(p.x, 0, p.z) }))
       .filter(
         ({ pos }) =>
@@ -932,7 +991,15 @@ export function createArena(canvas) {
       ellipse(ctx, pos.x, pos.y, s * 0.25 * lightness, s * 0.073 * lightness, "rgba(35,35,27,.24)");
     }
     const selected = players.find((o) => o.p.id === state.controlled)?.p;
-    if (selected) selection(ctx, P, selected, state.shotPower, attract);
+    if (selected) selection(ctx, P, selected, state.shotGuide ? null : state.shotPower, attract);
+    if (
+      state.shotGuide &&
+      !attract &&
+      state.phase === "live" &&
+      state.ball?.holder === state.controlled
+    ) {
+      drawShotGuide(ctx, P, state.shotGuide);
+    }
     const scored = state.lastEvent?.type === "score" ? state.lastEvent : null;
     const age = scored ? time - scored.time : 1;
     const ripple = age >= 0 && age < 0.85 ? Math.sin(age * 26) * Math.exp(-age * 4.3) : 0;
@@ -970,9 +1037,14 @@ export function createArena(canvas) {
       else if (entity.hoop) hoop(ctx, P, dir, ripple);
       else showBall(ctx, P, state.ball);
     }
-    if (!attract && w < h) offscreenTeammates(ctx, P, state, w, h);
+    if (!attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
     const call = state.playCall;
-    if (!attract && state.phase === "live" && ["setting", "screen", "roll"].includes(call?.stage)) {
+    if (
+      !attract &&
+      !state.practiceShooterId &&
+      state.phase === "live" &&
+      ["setting", "screen", "roll"].includes(call?.stage)
+    ) {
       const screener = players.find((o) => o.p.id === call.screenerId)?.p;
       if (screener) playCue(ctx, P, screener, call.stage);
     }

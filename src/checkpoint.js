@@ -3,34 +3,59 @@
 export const STEP = 1 / 60;
 export const CHECKPOINT_KEY = "after-timeout.match.v1";
 const LIMIT = 60 * 60 * 30;
-const flags = ["shoot", "pass", "action", "switch", "sprint", "screen"];
+const flags = ["shoot", "pass", "action", "switch", "sprint", "screen", "contest", "steal"];
 
 export function newTape(fixture, career) {
-  return { v: 1, fixture: fixture.id, revision: career.revision, tick: 0, changes: [] };
+  return { v: 2, fixture: fixture.id, revision: career.revision, tick: 0, changes: [] };
 }
 function encode(input) {
   const quantize = (n) => Math.round(100 * Math.max(-1, Math.min(1, Number(n) || 0)));
-  return [
+  const sample = [
     quantize(input.x),
     quantize(input.z),
     flags.reduce((v, k, i) => v | (input[k] ? 1 << i : 0), 0),
   ];
+  const pull = input.pullShot;
+  if (
+    pull &&
+    (pull.phase === "aim" || pull.phase === "release") &&
+    Number.isFinite(pull.power) &&
+    Number.isFinite(pull.aim)
+  ) {
+    sample.push(
+      pull.phase === "aim" ? 1 : 2,
+      Math.max(0, quantize(pull.power)),
+      quantize(pull.aim),
+    );
+  }
+  return sample;
 }
-function decode(x, z, bits) {
+function decode(x, z, bits, phase, power, aim) {
   const result = { x: x / 100, z: z / 100 };
   flags.forEach((key, i) => {
     result[key] = !!(bits & (1 << i));
   });
+  if (phase)
+    result.pullShot = {
+      phase: phase === 1 ? "aim" : "release",
+      power: power / 100,
+      aim: aim / 100,
+    };
   return result;
 }
 export function recordStep(tape, input) {
-  const [x, z, bits] = encode(input);
+  const sample = encode(input);
   const last = tape.changes.at(-1);
-  if (!last || last[1] !== x || last[2] !== z || last[3] !== bits) {
-    tape.changes.push([tape.tick, x, z, bits]);
+  if (
+    !last ||
+    last.length !== sample.length + 1 ||
+    sample.some((value, i) => value !== last[i + 1])
+  ) {
+    tape.changes.push([tape.tick, ...sample]);
+    if (sample.length > 3 || sample[2] > 63) tape.v = 2;
   }
   tape.tick++;
-  return decode(x, z, bits);
+  return decode(...sample);
 }
 export function readTape(storage, fixture, career) {
   try {
@@ -38,7 +63,7 @@ export function readTape(storage, fixture, career) {
     const tape = JSON.parse(storage.getItem(CHECKPOINT_KEY));
     if (
       !tape ||
-      tape.v !== 1 ||
+      (tape.v !== 1 && tape.v !== 2) ||
       tape.fixture !== fixture.id ||
       tape.revision !== career.revision ||
       !Number.isInteger(tape.tick) ||
@@ -51,15 +76,25 @@ export function readTape(storage, fixture, career) {
       return null;
     let previous = -1;
     for (const row of tape.changes) {
-      if (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isInteger)) return null;
-      const [t, x, z, bits] = row;
+      if (
+        !Array.isArray(row) ||
+        (row.length !== 4 && !(tape.v === 2 && row.length === 7)) ||
+        !row.every(Number.isInteger)
+      )
+        return null;
+      const [t, x, z, bits, phase, power, aim] = row;
+      if (
+        row.length === 7 &&
+        ((phase !== 1 && phase !== 2) || power < 0 || power > 100 || Math.abs(aim) > 100)
+      )
+        return null;
       if (
         t <= previous ||
         t >= tape.tick ||
         Math.abs(x) > 100 ||
         Math.abs(z) > 100 ||
         bits < 0 ||
-        bits > 63
+        bits > (tape.v === 1 ? 63 : 255)
       )
         return null;
       previous = t;
@@ -73,7 +108,11 @@ export function canExtend(saved, tape) {
   if (!saved) return true;
   if (saved.tick > tape.tick) return false;
   for (let i = 0; i < saved.changes.length; i++) {
-    if (!tape.changes[i] || saved.changes[i].some((v, k) => v !== tape.changes[i][k])) return false;
+    if (
+      tape.changes[i]?.length !== saved.changes[i].length ||
+      saved.changes[i].some((v, k) => v !== tape.changes[i][k])
+    )
+      return false;
   }
   const additional = tape.changes[saved.changes.length];
   return !additional || additional[0] >= saved.tick;
@@ -104,7 +143,7 @@ export function restoreMatch(match, tape) {
   for (let t = 0; t < tape.tick; t++) {
     const row = tape.changes[next];
     if (row && row[0] === t) {
-      input = decode(row[1], row[2], row[3]);
+      input = decode(...row.slice(1));
       next++;
     }
     match.update(STEP, input);
