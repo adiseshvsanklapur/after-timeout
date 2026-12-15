@@ -1,0 +1,965 @@
+// The simulation advances in 60 Hz ticks independently of the rendering rate.
+// Court positions are in metres. The home rim on offense is at x = +12.4.
+const TICK = 1 / 60;
+const JUMP_HEIGHTS = { dunk: 0.88, shoot: 0.47, block: 0.83, rebound: 0.54 };
+const RIM_X = 12.4;
+const RIM_HEIGHT = 3.05;
+const SHOT_CLOCK = 24;
+const IDEAL_RELEASE = 0.74;
+const THREE_ARC = 6.75;
+const THREE_CORNER = 6.6;
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const direction = (team) => (team === 0 ? 1 : -1);
+const rim = (team) => ({ x: direction(team) * RIM_X, z: 0 });
+const shotValue = (shooter) =>
+  distance(shooter, rim(shooter.team)) >= THREE_ARC || Math.abs(shooter.z) >= THREE_CORNER ? 3 : 2;
+
+function randomGenerator(seed) {
+  let word = Number(seed) >>> 0 || 0x9e3779b9;
+  return () => {
+    word = (word + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(word ^ (word >>> 15), 1 | word);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function makePlayer(data, team, slot) {
+  const rating = (key) => clamp(Number(data[key]) || 72, 25, 99);
+  return {
+    id: team + ":" + String(data.id ?? slot),
+    rosterId: data.id ?? slot,
+    team,
+    slot,
+    name: data.name || "Player " + (slot + 1),
+    number: data.number ?? slot + 1,
+    shoot: rating("shoot"),
+    finish: rating("finish"),
+    speed: rating("speed"),
+    defense: rating("defense"),
+    x: 0,
+    z: 0,
+    vx: 0,
+    vz: 0,
+    heading: team ? Math.PI : 0,
+    moving: 0,
+    phase: slot * 1.2,
+    jump: 0,
+    anim: "idle",
+    actionTimer: 0,
+    actionDuration: 0,
+    cooldown: 0,
+    burst: 0,
+    stamina: 1,
+    points: 0,
+    rebounds: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fga: 0,
+    fgm: 0,
+    threes: 0,
+  };
+}
+
+const lanes = [
+  { x: 4.4, z: 0 },
+  { x: 10.6, z: -6.8 },
+  { x: 10.4, z: 6.8 },
+  { x: 6.0, z: -3.8 },
+  { x: 9.7, z: 3.4 },
+];
+const surn = (p) => p.name.split(" ").at(-1);
+const makeStats = () => ({
+  points: 0,
+  rebounds: 0,
+  assists: 0,
+  steals: 0,
+  blocks: 0,
+  turnovers: 0,
+  fga: 0,
+  fgm: 0,
+  threes: 0,
+});
+
+export function createMatch({
+  home,
+  away,
+  seed = 1,
+  quarterSeconds = 60,
+  quarters = 4,
+  start = {},
+} = {}) {
+  const random = randomGenerator(seed);
+  const periodLength = Math.max(1, Number(quarterSeconds) || 60);
+  const periodCount = Math.max(1, Math.floor(Number(quarters) || 4));
+  const teams = [home, away];
+  const sides = teams.map((team, index) =>
+    Array.from({ length: 5 }, (_, slot) => makePlayer(team?.players?.[slot] || {}, index, slot)),
+  );
+  const players = sides.flat();
+  const byId = new Map(players.map((p) => [p.id, p]));
+  const score = [
+    Math.max(0, Math.floor(start.homeScore || 0)),
+    Math.max(0, Math.floor(start.awayScore || 0)),
+  ];
+  const state = {
+    seed,
+    players,
+    teams,
+    score,
+    quarter: clamp(Math.floor(start.quarter || 1), 1, periodCount),
+    quarters: periodCount,
+    seconds: clamp(start.seconds ?? periodLength, 0, periodLength),
+    shotClock: SHOT_CLOCK,
+    phase: "live",
+    possession: 0,
+    controlled: sides[0][0].id,
+    ball: { x: 0, y: 1.05, z: 0, holder: null },
+    shotPower: null,
+    shotFeedback: null,
+    elapsed: 0,
+    playCall: { available: true, stage: "ready", screenerId: null, defenderId: null },
+    teamStats: [makeStats(), makeStats()],
+    feed: [],
+    events: [],
+    lastEvent: null,
+  };
+  let flight = null;
+  let phaseTime = 0;
+  let netDrop = 0;
+  let gameClockRunning = true;
+  let eventId = 0;
+  let possessionAge = 0;
+  let ballAge = 0;
+  let aiTimer = 0.5;
+  let chargeTime = 0;
+  let heldCharge = null;
+  let previousShoot = false;
+  let previousAuto = false;
+  let lastPass = null;
+  let nextPossession = 0;
+  let endPending = false;
+  let accumulator = 0;
+  const pendingEdges = { pass: false, action: false, switch: false, screen: false };
+  let calledQuarter = 0;
+  let pick = null;
+
+  function endPick() {
+    pick = null;
+    state.playCall.stage = calledQuarter === state.quarter ? "used" : "ready";
+    state.playCall.screenerId = null;
+    state.playCall.defenderId = null;
+  }
+
+  function requestPick(handler) {
+    if (
+      !handler ||
+      handler.team !== 0 ||
+      handler.id !== state.controlled ||
+      calledQuarter === state.quarter ||
+      state.possession !== 0
+    )
+      return;
+
+    const bigs = sides[0].filter((p) => p.slot >= 3 && p.id !== handler.id);
+    const screener = nearest(bigs, handler);
+    const defender = nearest(sides[1], handler);
+    const towardHandler = handler.z - defender.z;
+    const side =
+      Math.abs(towardHandler) > 0.15 ? Math.sign(towardHandler) : handler.z >= 0 ? 1 : -1;
+    pick = {
+      handler,
+      screener,
+      defender,
+      side,
+      time: 0,
+      contact: false,
+      spot: {
+        x: clamp(defender.x - 0.12, -12.8, 12.8),
+        z: clamp(defender.z + side * 0.62, -6.5, 6.5),
+      },
+    };
+    calledQuarter = state.quarter;
+    Object.assign(state.playCall, {
+      available: false,
+      stage: "setting",
+      screenerId: screener.id,
+      defenderId: defender.id,
+    });
+    event("playcall", surn(screener) + " coming up to screen", 0, screener);
+  }
+
+  function startRoll() {
+    pick.time = 0;
+    state.playCall.stage = "roll";
+    pick.spot = { x: 11.5, z: pick.side * 0.75 };
+    event("roll", surn(pick.screener) + " rolls to the rim", 0, pick.screener);
+  }
+
+  function tickPick() {
+    if (!pick) return;
+    if (flight?.kind === "shot" || flight?.kind === "loose" || state.possession !== 0) {
+      endPick();
+      return;
+    }
+    pick.time += TICK;
+    const stage = state.playCall.stage;
+    if (stage === "setting") {
+      // Keep finding the on-ball defender until the big plants their feet.
+      pick.spot.x = clamp(pick.defender.x - 0.12, -12.8, 12.8);
+      pick.spot.z = clamp(pick.defender.z + pick.side * 0.62, -6.5, 6.5);
+      if (distance(pick.screener, pick.spot) < 0.72) {
+        state.playCall.stage = "screen";
+        pick.time = 0;
+      } else if (pick.time > 3.3) startRoll();
+    } else if (stage === "screen") {
+      if (!pick.contact && distance(pick.screener, pick.defender) < 1.2) {
+        pick.contact = true;
+        event("screen", surn(pick.screener) + " sets the pick", 0, pick.screener);
+      }
+      if (pick.time > 1.3) startRoll();
+    } else if (pick.time > 3.0 || state.ball.holder === pick.screener.id) {
+      endPick();
+    }
+  }
+
+  function screenSlows(p) {
+    return (
+      pick?.defender === p && state.playCall.stage === "screen" && distance(p, pick.screener) < 1.2
+    );
+  }
+
+  function event(type, text, team = null, player = null, extra = {}) {
+    const entry = {
+      id: ++eventId,
+      type,
+      text,
+      team,
+      playerId: player?.id ?? null,
+      time: state.elapsed,
+      ...extra,
+    };
+    state.lastEvent = entry;
+    state.events.push(entry);
+    if (state.events.length > 80) state.events.shift();
+    state.feed.unshift(text);
+    if (state.feed.length > 8) state.feed.pop();
+  }
+
+  function feedback(text, tone = "neutral") {
+    state.shotFeedback = { text, tone, until: state.elapsed + 1.8 };
+  }
+
+  function actionAnim(p, anim, duration) {
+    p.anim = anim;
+    p.actionTimer = duration;
+    p.actionDuration = duration;
+  }
+
+  function stat(player, key, amount = 1) {
+    player[key] += amount;
+    state.teamStats[player.team][key] += amount;
+  }
+
+  function nearest(list, point, exclude) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const p of list) {
+      if (p.id === exclude) continue;
+      const d = distance(p, point);
+      if (d < bestDist) {
+        best = p;
+        bestDist = d;
+      }
+    }
+    return best;
+  }
+
+  function cancelCharge() {
+    heldCharge = null;
+    chargeTime = 0;
+    state.shotPower = null;
+  }
+
+  function setPossession(team, clock = SHOT_CLOCK) {
+    state.possession = team;
+    endPick();
+    possessionAge = 0;
+    state.shotClock = clock;
+    lastPass = null;
+    cancelCharge();
+  }
+
+  function catchBall(p) {
+    flight = null;
+    state.ball.holder = p.id;
+    state.ball.x = p.x;
+    state.ball.z = p.z;
+    state.ball.y = 1.0;
+    netDrop = 0;
+    ballAge = 0;
+    aiTimer = 0.35 + random() * 0.38;
+    if (p.team === 0) state.controlled = p.id;
+    else if (p.slot === 0 && possessionAge === 0) state.controlled = nearest(sides[0], p).id;
+  }
+
+  function stagePossession(team, opening = false) {
+    setPossession(team);
+    const s = direction(team);
+    const offense = opening
+      ? [
+          [-1.5, 0],
+          [1, -5.6],
+          [0.5, 5.7],
+          [3.2, -2.7],
+          [4.1, 2.5],
+        ]
+      : [
+          [-10.3, 0],
+          [-6.7, -4.8],
+          [-6.5, 5.3],
+          [-4.9, -2.0],
+          [-4.0, 2.2],
+        ];
+    const defense = opening
+      ? [
+          [1.7, 0],
+          [3.5, -4.7],
+          [3.6, 4.8],
+          [5.2, -2.0],
+          [6.0, 2.1],
+        ]
+      : [
+          [-1.5, 0],
+          [0.5, -4.0],
+          [0.5, 4.1],
+          [3.2, -1.7],
+          [4.0, 2.0],
+        ];
+    for (const p of players) {
+      const pos = (p.team === team ? offense : defense)[p.slot];
+      p.x = pos[0] * s;
+      p.z = pos[1];
+      p.vx = 0;
+      p.vz = 0;
+      p.moving = 0;
+      p.heading = p.team === team ? (s === 1 ? 0 : Math.PI) : s === 1 ? Math.PI : 0;
+      p.anim = "idle";
+      p.jump = 0;
+      p.actionTimer = 0;
+      p.cooldown = 0;
+      p.burst = 0;
+    }
+    state.controlled = sides[0][0].id;
+    catchBall(sides[team][0]);
+    state.phase = "live";
+    gameClockRunning = true;
+    endPending = false;
+  }
+
+  function inbound(team) {
+    setPossession(team);
+    nextPossession = team;
+    lastPass = null;
+    state.ball.holder = null;
+    flight = null;
+    state.phase = "inbound";
+    phaseTime = 0.83;
+  }
+
+  function finishPeriod() {
+    endPick();
+    endPending = false;
+    gameClockRunning = false;
+    cancelCharge();
+    flight = null;
+    state.ball.holder = null;
+    if (state.quarter >= periodCount && score[0] !== score[1]) {
+      state.phase = "final";
+      const winner = score[0] > score[1] ? 0 : 1;
+      event("final", "Final · " + (teams[winner]?.name || "Team") + " win", winner);
+      return;
+    }
+    state.phase = "period";
+    phaseTime = 1.65;
+    event(
+      "period",
+      state.quarter >= periodCount
+        ? "Tied at the horn · overtime"
+        : "End of quarter " + state.quarter,
+    );
+  }
+
+  function offerBall(shooter, kind, endX, endZ, endY, seconds, arcHeight, extra = {}) {
+    state.ball.holder = null;
+    flight = {
+      kind,
+      sx: state.ball.x,
+      sy: state.ball.y,
+      sz: state.ball.z,
+      ex: endX,
+      ey: endY,
+      ez: endZ,
+      t: 0,
+      duration: seconds,
+      arcHeight,
+      from: shooter,
+      ...extra,
+    };
+    cancelCharge();
+  }
+
+  function pickReceiver(holder, xDir = 0, zDir = 0) {
+    const offense = sides[holder.team],
+      defense = sides[1 - holder.team];
+    const aim = Math.hypot(xDir, zDir);
+    if (pick?.handler === holder && state.playCall.stage === "roll" && aim <= 0.2)
+      return pick.screener;
+    let best = null,
+      high = -Infinity;
+    for (const mate of offense) {
+      if (mate === holder) continue;
+      const dx = mate.x - holder.x,
+        dz = mate.z - holder.z,
+        len = Math.max(0.01, Math.hypot(dx, dz));
+      const space = distance(nearest(defense, mate), mate);
+      const forward = dx * direction(holder.team);
+      let quality =
+        Math.min(space, 4) * 0.7 + forward * 0.3 + (mate.shoot - 70) * 0.02 - len * 0.09;
+      if (aim > 0.2) quality += (10 * (dx * xDir + dz * zDir)) / (aim * len);
+      if (lastPass?.from === mate && state.elapsed - lastPass.time < 1.5) quality -= 4;
+      if (quality > high) {
+        best = mate;
+        high = quality;
+      }
+    }
+    return best;
+  }
+
+  function pass(holder, xDir = 0, zDir = 0) {
+    const mate = pickReceiver(holder, xDir, zDir);
+    if (!mate) return;
+    if (pick?.handler === holder && (state.playCall.stage !== "roll" || mate !== pick.screener))
+      endPick();
+    const len = distance(holder, mate);
+    actionAnim(holder, "pass", 0.2);
+    holder.heading = Math.atan2(mate.z - holder.z, mate.x - holder.x);
+    const duration = clamp(len / 19, 0.14, 0.56);
+    offerBall(holder, "pass", mate.x, mate.z, 1.15, duration, 0.3 + len * 0.015, { to: mate });
+    if (holder.team === 0) state.controlled = mate.id;
+    event("pass", surn(holder) + " to " + surn(mate), holder.team, holder);
+  }
+
+  function defensiveSpace(p) {
+    return distance(p, nearest(sides[1 - p.team], p));
+  }
+
+  function shoot(p, release, ai = false) {
+    if (pick) endPick();
+    const target = rim(p.team);
+    const range = distance(p, target);
+    const def = nearest(sides[1 - p.team], p);
+    const gap = distance(def, p);
+    const tightness = clamp((2.0 - gap) / 2, 0, 1);
+    const value = shotValue(p);
+    const dunk = range < 1.72 && (gap > 0.87 || p.burst > 0.1);
+    const layup = range < 3.7;
+    const talent = (layup ? p.finish : p.shoot) / 100;
+    const releaseError = Math.abs(release - IDEAL_RELEASE);
+    const green = !ai && releaseError <= 0.055 && gap > 0.72 && range < 10.0;
+    const form = 1 - clamp(releaseError / 0.57, 0, 1);
+    let probability =
+      (dunk ? 0.86 : layup ? 0.77 : value === 3 ? 0.55 : 0.65) + (talent - 0.73) * 0.68;
+    probability += (form - 0.58) * 0.52 - tightness * (layup ? 0.25 : 0.3);
+    // Half-court heaves remain possible, with progressively lower percentages.
+    probability -= Math.max(0, range - 7.6) * 0.054;
+    if (def.anim === "block" && def.actionTimer > 0.12 && gap < 1.65) probability -= 0.45;
+    const blocked =
+      !dunk && def.anim === "block" && def.actionTimer > 0.14 && gap < 1.26 && random() < 0.67;
+    const made = !blocked && (green || random() < clamp(probability, 0.025, 0.96));
+    const targetX = target.x + (made ? 0 : (random() - 0.5) * 0.66);
+    const targetZ = made ? 0 : (random() < 0.5 ? -1 : 1) * (0.27 + random() * 0.3);
+    const duration = dunk ? 0.32 : clamp(0.45 + range * 0.056, 0.48, 1.22);
+    p.heading = Math.atan2(-p.z, target.x - p.x);
+    actionAnim(p, dunk ? "dunk" : "shoot", dunk ? 0.55 : 0.43);
+    state.ball.x = p.x;
+    state.ball.z = p.z;
+    state.ball.y = dunk ? 2.52 : 2.15;
+    offerBall(
+      p,
+      "shot",
+      targetX,
+      targetZ,
+      RIM_HEIGHT,
+      duration,
+      dunk ? 0.47 : 1.15 + range * 0.14,
+      {
+        made,
+        points: value,
+        dunk,
+        blocked,
+        blocker: def,
+        assister:
+          lastPass && lastPass.to === p && state.elapsed - lastPass.time <= 4.5
+            ? lastPass.from
+            : null,
+      },
+    );
+    stat(p, "fga");
+    const label = green
+      ? "Perfect release"
+      : releaseError < 0.135
+        ? "Good release"
+        : release < IDEAL_RELEASE
+          ? "Early release"
+          : "Late release";
+    if (p.team === 0 && !ai) feedback(dunk ? "At the rim" : label, green ? "good" : "neutral");
+    event(
+      "shot",
+      surn(p) + (dunk ? " attacks the rim" : value === 3 ? " from three" : " pulls up"),
+      p.team,
+      p,
+      { points: value, release: label },
+    );
+  }
+
+  function finishShot(f) {
+    const p = f.from;
+    if (f.made) {
+      score[p.team] += f.points;
+      stat(p, "points", f.points);
+      stat(p, "fgm");
+      if (f.points === 3) stat(p, "threes");
+      if (f.assister) stat(f.assister, "assists");
+      event(
+        "score",
+        surn(p) +
+          (f.dunk ? " throws it down" : f.points === 3 ? " knocks down a three" : " scores") +
+          " · +" +
+          f.points,
+        p.team,
+        p,
+        { points: f.points, dunk: f.dunk },
+      );
+      if (endPending || state.seconds <= 0) finishPeriod();
+      else {
+        inbound(1 - p.team);
+        netDrop = 0.83;
+      }
+      return;
+    }
+    if (f.blocked) {
+      stat(f.blocker, "blocks");
+      event("block", surn(f.blocker) + " gets the block", f.blocker.team, f.blocker);
+    } else event("miss", surn(p) + " off the rim", p.team, p);
+    if (endPending || state.seconds <= 0) {
+      finishPeriod();
+      return;
+    }
+    const landingX = clamp(f.ex - direction(p.team) * (0.7 + random() * 2.5), -13.15, 13.15);
+    const landingZ = clamp(f.ez + (random() - 0.5) * 3.7, -6.9, 6.9);
+    offerBall(p, "loose", landingX, landingZ, 1.8, 0.45, 0.4);
+  }
+
+  function rebound(f) {
+    const spot = { x: f.ex, z: f.ez };
+    let winner = null,
+      high = -Infinity;
+    for (const p of players) {
+      const boxOut = p.team !== f.from.team ? 1.5 : 0;
+      const rating = -distance(p, spot) + boxOut + (p.slot >= 3 ? 0.7 : 0) + random() * 1.22;
+      if (rating > high) {
+        high = rating;
+        winner = p;
+      }
+    }
+    setPossession(winner.team, winner.team === f.from.team ? 14 : SHOT_CLOCK);
+    catchBall(winner);
+    actionAnim(winner, "rebound", 0.4);
+    stat(winner, "rebounds");
+    event("rebound", surn(winner) + " takes the rebound", winner.team, winner);
+  }
+
+  function steal(defender, holder) {
+    stat(defender, "steals");
+    stat(holder, "turnovers");
+    setPossession(defender.team);
+    catchBall(defender);
+    actionAnim(defender, "steal", 0.3);
+    event("steal", surn(defender) + " picks the ball loose", defender.team, defender);
+  }
+
+  function defenseAction(p, user = true) {
+    if (p.cooldown > 0) return;
+    p.cooldown = 0.95;
+    const holder = byId.get(state.ball.holder);
+    const gap = holder ? distance(p, holder) : Infinity;
+    if (
+      holder &&
+      holder.team !== p.team &&
+      gap < 1.85 &&
+      random() < clamp(0.62 - gap * 0.18 + (p.defense - 72) * 0.008, 0.15, 0.78)
+    ) {
+      steal(p, holder);
+      if (user) feedback("Clean steal", "good");
+      return;
+    }
+    // A well-timed block can also meet a shot immediately after its release.
+    if (
+      flight?.kind === "shot" &&
+      !flight.dunk &&
+      flight.from.team !== p.team &&
+      flight.t < 0.19 &&
+      distance(p, flight.from) < 1.55
+    ) {
+      flight.blocked = true;
+      flight.made = false;
+      flight.blocker = p;
+    }
+    actionAnim(p, "block", 0.57);
+  }
+
+  function flightTick() {
+    if (!flight) return;
+    const f = flight;
+    f.t += TICK;
+    const t = clamp(f.t / f.duration, 0, 1);
+    if (f.kind === "pass") {
+      f.ex = f.to.x;
+      f.ez = f.to.z;
+    }
+    state.ball.x = f.sx + (f.ex - f.sx) * t;
+    state.ball.z = f.sz + (f.ez - f.sz) * t;
+    state.ball.y = f.sy + (f.ey - f.sy) * t + 4 * f.arcHeight * t * (1 - t);
+    if (t < 1) return;
+    if (f.kind === "shot") finishShot(f);
+    else if (f.kind === "loose") rebound(f);
+    else {
+      catchBall(f.to);
+      lastPass = { from: f.from, to: f.to, time: state.elapsed };
+    }
+  }
+
+  function movement(p, dx, dz, speed, target = null) {
+    const magnitude = Math.hypot(dx, dz);
+    if (target) speed = Math.min(speed, magnitude * 3.2);
+    const scale = magnitude > 0.01 ? speed / (target ? magnitude : Math.max(1, magnitude)) : 0;
+    const tx = dx * scale,
+      tz = dz * scale;
+    const smooth = target ? 0.19 : 0.31;
+    p.vx += (tx - p.vx) * smooth;
+    p.vz += (tz - p.vz) * smooth;
+    p.x = clamp(p.x + p.vx * TICK, -13.52, 13.52);
+    p.z = clamp(p.z + p.vz * TICK, -7.03, 7.03);
+    p.moving = Math.hypot(p.vx, p.vz);
+    p.phase = (p.phase + p.moving * TICK * 2.5) % (Math.PI * 2);
+    if (p.moving > 0.28 && p.actionTimer <= 0) p.heading = Math.atan2(p.vz, p.vx);
+  }
+
+  function moveTo(p, x, z, speed) {
+    movement(p, x - p.x, z - p.z, speed, true);
+  }
+
+  function offensiveSpot(p, holder) {
+    const s = direction(p.team),
+      lane = lanes[p.slot];
+    const advance = clamp((holder ? holder.x * s : 10) + 6.6, -4.0, 12.6);
+    let x = Math.min(lane.x, advance);
+    let z = lane.z;
+    const beat = (possessionAge + p.slot * 1.8) % 8.5;
+    const drive = holder && distance(holder, rim(p.team)) < 4.0;
+    if (p.slot >= 3 && beat < 2.7 && advance > 7 && !drive) {
+      x = 10.6;
+      z = (p.slot === 3 ? -1 : 1) * 1.9;
+    } else if (p.slot === 0 && holder && holder.slot !== 0) {
+      x = clamp(advance - 4.3, -3, 4.8);
+      z = holder.z > 0 ? -2 : 2;
+    }
+    if (flight?.kind === "shot" && (p.slot >= 3 || flight.from === p)) {
+      x = 10.8;
+      z = lane.z * 0.45;
+    }
+    return { x: x * s, z };
+  }
+
+  function defenderTarget(p, holder) {
+    const marked = sides[1 - p.team][p.slot];
+    const hoop = rim(1 - p.team);
+    if (flight?.kind === "loose") return { x: flight.ex, z: flight.ez };
+    const onBall = holder === marked;
+    const dx = hoop.x - marked.x,
+      dz = -marked.z,
+      len = Math.max(0.1, Math.hypot(dx, dz));
+    const cushion = onBall ? 1.28 + (94 - p.defense) * 0.014 : 1.65;
+    let x = marked.x + (dx / len) * cushion,
+      z = marked.z + (dz / len) * cushion;
+    // A guard's burst can get a step on a defender. Help collapses from the weak side.
+    if (!onBall && holder && p.slot >= 3 && distance(holder, hoop) < 3.9 && marked.slot !== 0) {
+      x = 0.67 * x + 0.33 * holder.x;
+      z = 0.67 * z + 0.33 * holder.z;
+    }
+    return { x: clamp(x, -13, 13), z: clamp(z, -6.95, 6.95) };
+  }
+
+  function cpuBall(p) {
+    const s = direction(p.team);
+    const target = rim(p.team),
+      range = distance(p, target);
+    const gap = defensiveSpace(p);
+    const lane = p.slot === 1 ? -1 : p.slot === 2 ? 1 : p.z < 0 ? -1 : 1;
+    const nearArc = shotValue(p) === 3 && range < 9.3;
+    if (aiTimer <= 0) {
+      const rushed = state.shotClock < 1.9 || state.seconds < 1.3;
+      const three =
+        nearArc && ballAge > 0.26 && random() < (p.shoot / 100) * (gap > 1.6 ? 0.93 : 0.56);
+      const wantsShot =
+        (range < 2.65 && ballAge > 0.18) ||
+        three ||
+        (range < 6.7 && possessionAge > 6.7 && random() < 0.53);
+      if (rushed || wantsShot) {
+        shoot(p, clamp(0.74 + (random() - 0.5) * 0.5, 0.12, 1.0), true);
+        movement(p, 0, 0, 0);
+        return;
+      }
+      if (ballAge > 0.65 && p.x * s > 1.0 && random() < (range > 9 ? 0.36 : 0.46)) {
+        // Skip passes make the defense cover the whole width of the court.
+        const swing = random() < 0.53;
+        const side = random() < 0.5 ? -1 : 1;
+        pass(p, 0, swing ? side : 0);
+        movement(p, 0, 0, 0);
+        return;
+      }
+      aiTimer = 0.27 + random() * 0.44;
+    }
+    // Keep a diagonal driving lane so a retreating defender must give up space.
+    const wingCatch = (p.slot === 1 || p.slot === 2) && nearArc && ballAge < 0.9;
+    const targetZ = wingCatch ? p.z : range > 7 ? lane * 2.8 : lane * 0.72;
+    const run = 4.6 + (p.speed - 55) * 0.034 + (possessionAge > 6 ? 0.45 : 0);
+    moveTo(p, wingCatch ? p.x : target.x - s * 0.72, targetZ, run);
+  }
+
+  function switchDefender() {
+    const target = byId.get(state.ball.holder) || state.ball;
+    const next = nearest(sides[0], target, state.controlled);
+    if (next) state.controlled = next.id;
+  }
+
+  function animate(p) {
+    p.cooldown = Math.max(0, p.cooldown - TICK);
+    p.burst = Math.max(0, p.burst - TICK);
+    p.actionTimer = Math.max(0, p.actionTimer - TICK);
+    p.jump = 0;
+    if (p.actionTimer > 0) {
+      const high = JUMP_HEIGHTS[p.anim] || 0;
+      p.jump = high * Math.sin(Math.PI * (1 - p.actionTimer / p.actionDuration));
+    } else p.anim = p.moving > 0.42 ? "run" : "idle";
+  }
+
+  function humanMover(p, controls, holder) {
+    const x = clamp(Number(controls.x) || 0, -1, 1),
+      z = clamp(Number(controls.z) || 0, -1, 1);
+    if (holder === p && state.ball.holder === p.id && controls.action && p.cooldown <= 0) {
+      p.burst = 0.45;
+      p.cooldown = 0.95;
+    } else if (p.team !== state.possession && controls.action) {
+      defenseAction(p);
+    }
+    if (holder === p && state.ball.holder === p.id && controls.pass) {
+      pass(p, x, z);
+      return;
+    }
+    if (holder === p && state.ball.holder === p.id && !flight) {
+      if (controls.shoot && !previousShoot) {
+        heldCharge = p.id;
+        chargeTime = 0;
+      }
+      if (heldCharge === p.id) {
+        if (controls.shoot) {
+          chargeTime += TICK;
+          state.shotPower =
+            chargeTime <= 0.9
+              ? Math.min(1, chargeTime / 0.9)
+              : clamp(1 - (chargeTime - 0.9) * 0.85, 0.12, 1);
+        } else {
+          shoot(p, state.shotPower ?? 0.05);
+          return;
+        }
+      }
+    }
+    const sprint = Boolean(controls.sprint) && p.stamina > 0.12;
+    p.stamina = clamp(
+      p.stamina + TICK * (sprint && Math.hypot(x, z) > 0.3 ? -0.21 : 0.13),
+      0.06,
+      1,
+    );
+    let speed = 4.8 + (p.speed - 50) * 0.042 + (sprint ? 1.3 : 0) + (p.burst > 0 ? 2.0 : 0);
+    if (heldCharge === p.id) speed *= 0.28;
+    if (p.actionTimer > 0 && p.anim === "block") speed *= 0.45;
+    if (holder === p && p.burst <= 0 && Math.hypot(x, z) > 0.1) {
+      const d = nearest(sides[1 - p.team], p);
+      const gap = distance(p, d);
+      if (gap < 1.0 && (d.x - p.x) * x + (d.z - p.z) * z > 0) speed *= 0.57;
+    }
+    if (p.burst > 0 && Math.hypot(x, z) < 0.2) movement(p, direction(p.team), 0, speed);
+    else movement(p, x, z, speed);
+  }
+
+  function updateBall() {
+    if (flight) {
+      flightTick();
+      return;
+    }
+    const p = byId.get(state.ball.holder);
+    if (!p) return;
+    const hand = p.team === 0 ? 1 : -1;
+    const a = p.heading;
+    state.ball.x = p.x + Math.cos(a) * 0.22 - Math.sin(a) * 0.27 * hand;
+    state.ball.z = p.z + Math.sin(a) * 0.22 + Math.cos(a) * 0.27 * hand;
+    const phase = state.elapsed * (p.moving > 1.5 ? 10.5 : 7.8);
+    state.ball.y =
+      heldCharge === p.id ? 1.35 + 0.48 * state.shotPower : 0.22 + 0.92 * Math.abs(Math.sin(phase));
+  }
+
+  function tick(c) {
+    if (state.phase === "final") return;
+    state.elapsed += TICK;
+    if (state.shotFeedback && state.shotFeedback.until <= state.elapsed) state.shotFeedback = null;
+    if (state.phase !== "live") {
+      if (netDrop > 0) {
+        netDrop = Math.max(0, netDrop - TICK);
+        const falling = 0.83 - netDrop;
+        state.ball.y = Math.max(0.13, RIM_HEIGHT - 1.3 * falling - 4.9 * falling * falling);
+      }
+      phaseTime -= TICK;
+      for (const p of players) {
+        p.moving *= 0.82;
+        animate(p);
+      }
+      if (phaseTime <= 0) {
+        if (state.phase === "period") {
+          state.quarter++;
+          state.seconds = state.quarter > periodCount ? 15 : periodLength;
+          stagePossession((state.quarter - 1) % 2, true);
+          event(
+            "tip",
+            state.quarter > periodCount
+              ? "Overtime · play"
+              : "Quarter " + state.quarter + " starts",
+            state.possession,
+          );
+        } else stagePossession(nextPossession);
+      }
+      return;
+    }
+    if (c.auto && !previousAuto) cancelCharge();
+    if (c.switch && state.possession === 1 && !c.auto) switchDefender();
+    if (c.screen && !c.auto) requestPick(byId.get(state.ball.holder));
+    tickPick();
+    possessionAge += TICK;
+    ballAge += TICK;
+    aiTimer -= TICK;
+    for (const p of players) animate(p);
+    const holder = byId.get(state.ball.holder);
+    for (const p of players) {
+      const isHuman = p.id === state.controlled && !c.auto;
+      // Lead the roller until the catch, unless the user steers the receiver.
+      const leadingRoll =
+        pick?.screener === p &&
+        flight?.kind === "pass" &&
+        flight.to === p &&
+        Math.hypot(c.x || 0, c.z || 0) <= 0.2;
+      if (isHuman && !leadingRoll) {
+        humanMover(p, c, holder);
+        continue;
+      }
+      if (p === holder && state.ball.holder === p.id) {
+        cpuBall(p);
+        continue;
+      }
+      if (flight?.kind === "loose") {
+        moveTo(p, flight.ex, flight.ez, 3.5 + (p.speed - 50) * 0.035);
+        continue;
+      }
+      if (p.team === state.possession) {
+        if (pick?.screener === p) {
+          const pace = state.playCall.stage === "screen" ? 2.7 : 5.4 + (p.speed - 60) * 0.04;
+          moveTo(p, pick.spot.x, pick.spot.z, pace);
+          continue;
+        }
+        const target = offensiveSpot(p, holder);
+        moveTo(p, target.x, target.z, 4.1 + (p.speed - 50) * 0.04);
+      } else {
+        const target = defenderTarget(p, holder);
+        const screened = screenSlows(p);
+        const pace = 4.4 + (p.defense - 55) * 0.034;
+        moveTo(p, target.x, target.z, screened ? pace * 0.24 : pace);
+        if (
+          !screened &&
+          holder &&
+          holder.id === state.ball.holder &&
+          p.cooldown <= 0 &&
+          ballAge > 0.6 &&
+          distance(p, holder) < 1.45 &&
+          random() < TICK * (0.09 + p.defense * 0.001)
+        ) {
+          defenseAction(p, false);
+        }
+      }
+    }
+    // Let a shot released on the final tick resolve before the horn.
+    if (gameClockRunning) {
+      state.seconds = Math.max(0, state.seconds - TICK);
+      if (state.seconds < 1e-7) {
+        state.seconds = 0;
+        endPending = true;
+        gameClockRunning = false;
+      }
+    }
+    const airborneShot = flight && (flight.kind === "shot" || flight.kind === "loose");
+    if (!airborneShot) state.shotClock = Math.max(0, state.shotClock - TICK);
+    if (endPending && flight?.kind !== "shot") {
+      finishPeriod();
+      return;
+    }
+    if (state.shotClock < 1e-7 && !airborneShot) {
+      const team = state.possession;
+      if (holder) stat(holder, "turnovers");
+      else state.teamStats[team].turnovers++;
+      event("violation", "Shot-clock violation", team);
+      inbound(1 - team);
+      return;
+    }
+    updateBall();
+  }
+
+  stagePossession(0, true);
+  event("tip", "Opening possession", 0, sides[0][0]);
+
+  function update(dt, controls = {}) {
+    if (!Number.isFinite(dt) || dt <= 0 || state.phase === "final") return state;
+    pendingEdges.pass ||= !!controls.pass;
+    pendingEdges.action ||= !!controls.action;
+    pendingEdges.switch ||= !!controls.switch;
+    pendingEdges.screen ||= !!controls.screen;
+    // Long background-tab gaps pause the match instead of skipping possessions.
+    accumulator += Math.min(dt, 0.25);
+    while (accumulator + 1e-10 >= TICK) {
+      const input = { ...controls, ...pendingEdges };
+      tick(input);
+      pendingEdges.pass = pendingEdges.action = pendingEdges.switch = pendingEdges.screen = false;
+      previousShoot = !!input.shoot;
+      previousAuto = !!input.auto;
+      accumulator -= TICK;
+    }
+    state.playCall.available =
+      state.phase === "live" &&
+      state.possession === 0 &&
+      state.ball.holder === state.controlled &&
+      calledQuarter !== state.quarter;
+    return state;
+  }
+  return { state, update };
+}

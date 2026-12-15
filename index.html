@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#101419" />
+    <meta
+      name="description"
+      content="Play five-on-five arcade basketball, run a California franchise and take on a new fourth-quarter challenge each day."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="After Timeout · Pacific Night League" />
+    <meta
+      property="og:description"
+      content="Down three with 45 seconds left. Play today's fourth-quarter challenge or take a California club through a season of five-on-five basketball."
+    />
+    <meta
+      property="og:image"
+      content="https://adiseshvsanklapur.github.io/after-timeout/media/cover.jpg"
+    />
+    <meta
+      property="og:image:alt"
+      content="After Timeout's original sideline basketball arena, with Davis on the attack."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>After Timeout · Pacific Night League</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="game.css" />
+    <link
+      rel="preload"
+      href="fonts/BarlowCondensed-ExtraBoldItalic.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to game</a>
+    <header class="mast">
+      <button class="brand" data-act="hub" aria-label="After Timeout home">
+        <span class="mark" aria-hidden="true">AT</span><span>AFTER TIMEOUT</span>
+      </button>
+      <nav aria-label="Game menu">
+        <button data-act="hub" class="navLink active">Play</button
+        ><button data-act="franchise" class="navLink">Franchise</button
+        ><button data-act="controls" class="navLink">Controls</button>
+      </nav>
+      <div class="utilities">
+        <button
+          id="sound"
+          class="util"
+          data-act="sound"
+          aria-label="Toggle audio"
+          title="Toggle audio"
+        >
+          Sound on</button
+        ><button
+          class="util expand"
+          data-act="fullscreen"
+          aria-label="Toggle fullscreen"
+          title="Fullscreen"
+        >
+          ⛶
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <div id="arenaView">
+        <section id="stage" aria-label="Basketball arena">
+          <canvas
+            id="arena"
+            tabindex="-1"
+            aria-label="Full-court basketball game. Use the keyboard or touch controls to play."
+          ></canvas>
+          <div class="cover" id="cover">
+            <div class="coverCopy">
+              <div class="league"><span class="leagueLine"></span>Pacific Night League</div>
+              <h1>AFTER<br /><span>TIMEOUT</span></h1>
+              <p>
+                Five-on-five basketball. Take the floor with Davis or build a franchise across
+                California.
+              </p>
+              <div class="buttons">
+                <button class="primary" data-act="quick">
+                  Play now <span aria-hidden="true">▶</span></button
+                ><button class="glass" data-act="matchup">Set matchup</button>
+              </div>
+            </div>
+            <span class="arenaCredit" id="arenaCredit">Davis · Home court</span>
+          </div>
+          <div id="liveHud" hidden>
+            <div class="gameTop">
+              <span id="modeLabel">Exhibition</span>
+              <div class="courtTools">
+                <button class="glass mini callPlay" data-input="screen" id="screenCall">
+                  Pick &amp; roll <kbd>Q</kbd></button
+                ><button class="glass mini" data-act="pause">Ⅱ Pause</button>
+              </div>
+            </div>
+            <div id="feedback" class="feedback" aria-live="polite"></div>
+            <div id="meter" hidden>
+              <span>Release</span>
+              <div class="rail"><i></i><b></b></div>
+            </div>
+            <div class="scorebug" aria-label="Scoreboard">
+              <span id="homeTag"></span><strong id="homePts">0</strong><span id="awayTag"></span
+              ><strong id="awayPts">0</strong>
+              <div><b id="clock">1:00</b><small id="period">Q1</small></div>
+              <div class="shotclock"><b id="shotClock">24</b><small>SHOT</small></div>
+            </div>
+          </div>
+        </section>
+        <section id="hubModes" class="modeGrid" aria-label="Game modes">
+          <button class="modeCard careerCard" data-act="franchise">
+            <span class="cardIcon" aria-hidden="true">◈</span
+            ><span class="cardBody"
+              ><small>Franchise</small><b id="careerCardTitle">Build a contender</b
+              ><span id="careerCardText"
+                >Set the five, train your roster and chase the league title.</span
+              ></span
+            ><span class="arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="modeCard clutchCard" data-act="daily">
+            <span class="cardIcon clockIcon" aria-hidden="true">:45</span
+            ><span class="cardBody"
+              ><small>Daily challenge</small><b>Closing Time</b
+              ><span>Down three. Forty-five seconds. One new matchup each day.</span></span
+            ><span class="arrow" aria-hidden="true">↗</span>
+          </button>
+        </section>
+        <section id="benchStrip" hidden aria-label="Match controls">
+          <div class="athlete">
+            <span class="indicator"></span
+            ><span><small>You control</small><b id="athleteName">—</b></span>
+          </div>
+          <div class="desktopHelp">
+            <span><kbd>WASD</kbd> Move</span><span><kbd>J</kbd> <b id="passHint">Pass</b></span
+            ><span><kbd>K</kbd> <b id="shootHint">Hold / release</b></span
+            ><span><kbd>L</kbd> <b id="driveHint">Drive</b></span>
+          </div>
+          <button class="textButton" data-act="controls">Controls</button>
+        </section>
+        <section id="touchControls" hidden aria-label="Touch controls">
+          <div class="stick" id="stick" aria-label="Drag to move"><span id="stickKnob"></span></div>
+          <div class="touchBtns">
+            <button data-input="pass">Pass</button><button data-input="action">Drive</button
+            ><button data-input="shoot" class="touchShoot">Shoot</button>
+          </div>
+        </section>
+      </div>
+      <section
+        id="franchiseView"
+        class="frontOffice"
+        hidden
+        aria-label="Franchise office"
+      ></section>
+      <section id="resultsView" class="results" hidden aria-label="Final score"></section>
+    </main>
+    <dialog id="modal">
+      <div class="modalTop">
+        <span class="smallCaps">After Timeout</span
+        ><button id="modalClose" class="util" aria-label="Close dialog">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <noscript><p class="notice">Enable JavaScript to load the basketball simulation.</p></noscript>
+    <script type="module" src="src/game.js"></script>
+  </body>
+</html>

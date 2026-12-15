@@ -1,0 +1,226 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  TEAMS,
+  TRAINING_COST,
+  FRANCHISE_SAVE_KEY,
+  createFranchise,
+  nextFixture,
+  getTeam,
+  getStandings,
+  rotatePlayer,
+  trainPlayer,
+  recordResult,
+  startNextSeason,
+  saveFranchise,
+  loadFranchise,
+} from "../src/franchise.js";
+
+function memoryStorage() {
+  const data = new Map();
+  return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+}
+
+function play(career, win) {
+  const fixture = nextFixture(career);
+  assert.ok(fixture);
+  return recordResult(career, fixture.id, { homeScore: win ? 42 : 21, awayScore: win ? 21 : 42 });
+}
+
+function regularSeason(career, win) {
+  for (let i = 0; i < 5; i++) career = play(career, win);
+  return career;
+}
+
+test("distinct league identities, 42 ordered players, and bounded performance ratings", () => {
+  assert.equal(TEAMS.length, 6);
+  assert.equal(TEAMS[0].id, "davis");
+  assert.equal(new Set(TEAMS.map((t) => t.id)).size, 6);
+  const rosters = TEAMS.flatMap((team) => team.players);
+  assert.equal(rosters.length, 42);
+  assert.equal(new Set(rosters.map((p) => p.id)).size, 42);
+  assert.equal(new Set(rosters.map((p) => p.name)).size, 42);
+  for (const team of TEAMS) {
+    assert.equal(new Set(team.players.map((p) => p.number)).size, 7);
+    for (const p of team.players)
+      for (const stat of ["shoot", "defense", "speed", "finish"]) {
+        assert.ok(p[stat] > 0 && p[stat] <= 99);
+      }
+  }
+});
+
+test("round-robin pairs every club once, three games occur per round, regular standings balance", () => {
+  for (const team of TEAMS) {
+    let career = createFranchise(team.id, 24);
+    const opponents = new Set();
+    for (let round = 0; round < 5; round++) {
+      const fixture = nextFixture(career);
+      assert.equal(fixture.home.id, team.id);
+      assert.equal(fixture.roundLabel, `Game ${round + 1} of 5`);
+      assert.ok(!opponents.has(fixture.away.id));
+      opponents.add(fixture.away.id);
+      career = play(career, true);
+      const played = career.games.filter((g) => g.round === round && g.stage === "regular");
+      assert.equal(played.length, 3);
+      assert.equal(new Set(played.flatMap((g) => [g.homeId, g.awayId])).size, 6);
+    }
+    const standings = getStandings(career);
+    assert.equal(standings[0].teamId, team.id);
+    assert.equal(standings[0].wins, 5);
+    assert.ok(standings.every((s) => s.wins + s.losses === 5));
+    assert.equal(
+      standings.reduce((sum, s) => sum + s.differential, 0),
+      0,
+    );
+    assert.equal(new Set(career.games.map((g) => [g.homeId, g.awayId].sort().join("/"))).size, 15);
+    assert.deepEqual(
+      career.playoffSeeds,
+      standings.slice(0, 4).map((s) => s.teamId),
+    );
+  }
+});
+
+test("invalid scores, stale fixtures and duplicate completions cannot award results", () => {
+  const initial = createFranchise("davis", 0);
+  const { id } = nextFixture(initial);
+  for (const bad of [
+    { homeScore: 22, awayScore: 22 },
+    { homeScore: -1, awayScore: 0 },
+    { homeScore: NaN, awayScore: 24 },
+    null,
+  ]) {
+    assert.equal(recordResult(initial, id, bad), initial);
+  }
+  assert.equal(recordResult(initial, "different", { homeScore: 41, awayScore: 39 }), initial);
+  const finals = { homeScore: 27, awayScore: 26 };
+  const updated = recordResult(initial, id, finals);
+  assert.deepEqual(recordResult(initial, id, finals), updated);
+  assert.equal(recordResult(updated, id, finals), updated);
+  assert.equal(updated.history.length, 1);
+  assert.equal(initial.history.length, 0);
+  assert.equal(updated.funds, initial.funds + 2);
+});
+
+test("benched personnel can start, upgrades affect playable team and funds, updates are immutable", () => {
+  const initial = createFranchise("davis", 13);
+  const [starter, , , , , bench] = getTeam(initial).players;
+  const rotated = rotatePlayer(initial, starter.id, bench.id);
+  assert.deepEqual(rotated.rotation.slice(0, 1), [bench.id]);
+  assert.equal(nextFixture(rotated).home.players[0].id, bench.id);
+  assert.equal(getTeam(initial).players[0].id, starter.id);
+  assert.equal(rotatePlayer(initial, starter.id, starter.id), initial);
+  const trained = trainPlayer(rotated, bench.id, "shoot");
+  assert.equal(getTeam(trained).players[0].shoot, bench.shoot + 3);
+  assert.equal(trained.funds, 0);
+  assert.equal(trainPlayer(trained, bench.id, "shoot"), trained);
+  assert.equal(trainPlayer(rotated, "absent", "speed"), rotated);
+  assert.equal(trainPlayer(rotated, bench.id, "dunk"), rotated);
+  assert.equal(TEAMS[0].players[5].shoot, bench.shoot);
+});
+
+test("playoffs pair first with fourth, then award one trophy and carry growth and roster into year two", () => {
+  let career = createFranchise("davis", 31);
+  const starter = career.rotation[0],
+    reserve = career.rotation[5];
+  career = rotatePlayer(trainPlayer(career, reserve, "defense"), starter, reserve);
+  const semi = regularSeason(career, true);
+  assert.equal(semi.stage, "semifinal");
+  assert.equal(nextFixture(semi).away.id, semi.playoffSeeds[3]);
+  assert.equal(startNextSeason(semi), semi);
+  const final = play(semi, true);
+  assert.equal(final.stage, "final");
+  assert.equal(new Set(final.finalists).size, 2);
+  assert.ok(final.finalists.includes("davis"));
+  const champion = play(final, true);
+  assert.equal(champion.stage, "offseason");
+  assert.equal(champion.funds, final.funds + 5);
+  assert.deepEqual(champion.honors, [
+    { season: 1, result: "champion", championId: "davis", wins: 5, losses: 0, rank: 1 },
+  ]);
+  assert.equal(nextFixture(champion), null);
+  assert.equal(champion.games.length, 18);
+  const yearTwo = startNextSeason(champion);
+  assert.equal(yearTwo.season, 2);
+  assert.equal(yearTwo.stage, "regular");
+  assert.equal(getTeam(yearTwo).players[0].id, reserve);
+  assert.deepEqual(getTeam(yearTwo), getTeam(champion));
+  assert.equal(yearTwo.honors.length, 1);
+  assert.equal(yearTwo.history.length, 7);
+  assert.equal(yearTwo.games.length, 0);
+  assert.equal(yearTwo.funds, champion.funds);
+  assert.notEqual(nextFixture(yearTwo).id, nextFixture(career).id);
+});
+
+test("missed playoffs, semifinal loss and final loss all resolve a unique league champion", () => {
+  const initial = createFranchise("davis", 5);
+  const semi = regularSeason(initial, true);
+  for (const [career, result, historyLength] of [
+    [regularSeason(initial, false), "missed playoffs", 5],
+    [play(semi, false), "semifinalist", 6],
+    [play(play(semi, true), false), "runner-up", 7],
+  ]) {
+    assert.equal(career.stage, "offseason");
+    assert.equal(career.honors[0].result, result);
+    assert.notEqual(career.honors[0].championId, "davis");
+    assert.equal(career.games.length, 18);
+    assert.equal(career.history.length, historyLength);
+    assert.equal(
+      career.honors[0].championId,
+      career.games.at(-1).homeScore > career.games.at(-1).awayScore
+        ? career.games.at(-1).homeId
+        : career.games.at(-1).awayId,
+    );
+  }
+});
+
+test("an entire deterministic campaign can be saved and resumed before each fixture", () => {
+  const slot = memoryStorage();
+  let career = createFranchise("monterey", 71);
+  assert.equal(loadFranchise(slot), null);
+  for (let n = 0; n < 7; n++) {
+    assert.equal(saveFranchise(slot, career), true);
+    const loaded = loadFranchise(slot);
+    assert.deepEqual(loaded, career);
+    assert.deepEqual(nextFixture(loaded), nextFixture(career));
+    assert.deepEqual(play(loaded, true), play(career, true));
+    career = play(loaded, true);
+  }
+  assert.ok(saveFranchise(slot, career));
+  assert.ok(saveFranchise(slot, career));
+  assert.deepEqual(loadFranchise(slot), career);
+  career = startNextSeason(career);
+  assert.ok(saveFranchise(slot, career));
+  assert.deepEqual(loadFranchise(slot), career);
+});
+
+test("corrupt and denied storage recover, stale tabs cannot overwrite newer saves", () => {
+  const slot = memoryStorage();
+  const initial = createFranchise("davis", 3);
+  const trained = trainPlayer(initial, initial.rotation[0], "shoot");
+  const rotated = rotatePlayer(initial, initial.rotation[0], initial.rotation[5]);
+  slot.setItem(FRANCHISE_SAVE_KEY, "truncated[");
+  assert.equal(loadFranchise(slot), null);
+  assert.ok(saveFranchise(slot, initial));
+  assert.ok(saveFranchise(slot, trained));
+  assert.equal(saveFranchise(slot, initial), false);
+  assert.equal(saveFranchise(slot, rotated), false);
+  assert.deepEqual(loadFranchise(slot), trained);
+  const bad = { ...trained, rotation: [trained.rotation[0]] };
+  assert.equal(saveFranchise(slot, bad), false);
+  assert.deepEqual(loadFranchise(slot), trained);
+  slot.setItem(FRANCHISE_SAVE_KEY, JSON.stringify(bad));
+  assert.equal(loadFranchise(slot), null);
+  const denied = {
+    getItem() {
+      throw Error("unavailable");
+    },
+    setItem() {
+      throw Error("quota");
+    },
+  };
+  assert.equal(saveFranchise(denied, initial), false);
+  assert.equal(loadFranchise(denied), null);
+  assert.equal(saveFranchise(undefined, initial), false);
+  assert.equal(loadFranchise(undefined), null);
+  assert.equal(TRAINING_COST, 3);
+});
