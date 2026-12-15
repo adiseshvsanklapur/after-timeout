@@ -1,7 +1,7 @@
 // The simulation advances in 60 Hz ticks independently of the rendering rate.
 // Court positions are in metres. The home rim on offense is at x = +12.4.
 const TICK = 1 / 60;
-const JUMP_HEIGHTS = { dunk: 0.88, shoot: 0.47, block: 0.83, rebound: 0.54 };
+const JUMP_HEIGHTS = { dunk: 0.88, layup: 0.61, shoot: 0.47, block: 0.83, rebound: 0.54 };
 const RIM_X = 12.4;
 const RIM_HEIGHT = 3.05;
 const SHOT_CLOCK = 24;
@@ -296,9 +296,7 @@ export function createMatch({
   function catchBall(p) {
     flight = null;
     state.ball.holder = p.id;
-    state.ball.x = p.x;
-    state.ball.z = p.z;
-    state.ball.y = 1.0;
+    updateBall();
     netDrop = 0;
     ballAge = 0;
     aiTimer = 0.35 + random() * 0.38;
@@ -484,10 +482,12 @@ export function createMatch({
     const targetZ = made ? 0 : (random() < 0.5 ? -1 : 1) * (0.27 + random() * 0.3);
     const duration = dunk ? 0.32 : clamp(0.45 + range * 0.056, 0.48, 1.22);
     p.heading = Math.atan2(-p.z, target.x - p.x);
-    actionAnim(p, dunk ? "dunk" : "shoot", dunk ? 0.55 : 0.43);
-    state.ball.x = p.x;
-    state.ball.z = p.z;
-    state.ball.y = dunk ? 2.52 : 2.15;
+    actionAnim(p, dunk ? "dunk" : layup ? "layup" : "shoot", dunk ? 0.55 : layup ? 0.5 : 0.43);
+    const side = p.team === 0 ? 0.15 : -0.15;
+    const reach = layup ? 0.37 : 0.2;
+    state.ball.x = p.x + reach * Math.cos(p.heading) - side * Math.sin(p.heading);
+    state.ball.z = p.z + reach * Math.sin(p.heading) + side * Math.cos(p.heading);
+    state.ball.y = dunk ? 2.52 : layup ? 2.28 : 2.15;
     offerBall(
       p,
       "shot",
@@ -815,12 +815,15 @@ export function createMatch({
     const p = byId.get(state.ball.holder);
     if (!p) return;
     const hand = p.team === 0 ? 1 : -1;
-    const a = p.heading;
-    state.ball.x = p.x + Math.cos(a) * 0.22 - Math.sin(a) * 0.27 * hand;
-    state.ball.z = p.z + Math.sin(a) * 0.22 + Math.cos(a) * 0.27 * hand;
+    const gathering = heldCharge === p.id;
+    const a = gathering ? Math.atan2(-p.z, rim(p.team).x - p.x) : p.heading;
+    const side = gathering ? 0.15 : 0.37;
+    state.ball.x = p.x + Math.cos(a) * 0.22 - Math.sin(a) * side * hand;
+    state.ball.z = p.z + Math.sin(a) * 0.22 + Math.cos(a) * side * hand;
     const phase = state.elapsed * (p.moving > 1.5 ? 10.5 : 7.8);
-    state.ball.y =
-      heldCharge === p.id ? 1.35 + 0.48 * state.shotPower : 0.22 + 0.92 * Math.abs(Math.sin(phase));
+    state.ball.y = gathering
+      ? 1.1 + 0.81 * state.shotPower
+      : 0.22 + 0.92 * Math.abs(Math.sin(phase));
   }
 
   function tick(c) {

@@ -14,9 +14,11 @@ import {
   FRANCHISE_SAVE_KEY,
 } from "./franchise.js";
 import { mountOffice } from "./office.js";
-import { createInputs } from "./inputs.js";
+import { createInputs, screenToCourt } from "./inputs.js";
 import { createAudio } from "./audio.js";
-import { dailyFixture, challengeUrl, downloadScorecard } from "./challenge.js";
+import { dailyFixture, downloadScorecard } from "./challenge.js";
+import { readChallengeTarget, compareFinish, shareChallenge } from "./invite.js";
+import { registerGameWorker } from "./install.js";
 import {
   newTape,
   recordStep,
@@ -67,7 +69,8 @@ const modal = el("modal"),
   audio = createAudio(),
   arena = createArena(el("arena"));
 let sound = readSetting("after-timeout.sound", true),
-  camera = readSetting("after-timeout.camera", "broadcast");
+  camera = readSetting("rimwake.camera", "follow") === "high" ? "high" : "follow",
+  leftHanded = readSetting("rimwake.left-handed", false) === true;
 let career = loadFranchise(storage),
   saveMessage = "",
   match = null,
@@ -78,6 +81,7 @@ let screen = "hub",
   lastFrame = 0,
   lastDraw = 0,
   drawRequested = true,
+  framePending = false,
   lastEvent = 0,
   lastBounce = 0;
 let toastTimer = 0,
@@ -124,6 +128,7 @@ modal.addEventListener("close", () => {
   inputs.clear();
   lastFrame = 0;
   accumulator = 0;
+  requestDraw();
 });
 el("modalClose").addEventListener("click", close);
 function showScreen(next) {
@@ -147,6 +152,7 @@ function showScreen(next) {
   screenRequested = false;
   inputs.clear();
   window.scrollTo(0, 0);
+  requestDraw();
 }
 function optionList(selected, excluded = "") {
   return TEAMS.filter((t) => t.id !== excluded)
@@ -165,16 +171,22 @@ function optionList(selected, excluded = "") {
 function hub() {
   close();
   tape = null;
-  config = { type: "attract", home: TEAMS[0], away: TEAMS[1], seed: 9021 };
+  config = { ...dailyFixture(undefined, TEAMS), type: "attract" };
   match = createMatch({ ...config, quarterSeconds: 45 });
   // Open on a developed possession with both sets of players in the frame.
   for (let i = 0; i < 330; i++) match.update(STEP, { auto: true });
-  text(el("careerCardTitle"), career ? "Continue " + getTeam(career).name : "Build a contender");
+  text(el("todayMatch"), config.home.name + " vs " + config.away.name);
+  const best = dailyRecords()[config.dateKey];
+  const played = Number.isInteger(best?.home) && Number.isInteger(best?.away);
+  text(el("dailyButtonText"), played ? "Replay the comeback" : "Play the comeback");
+  el("dailyBest").hidden = !played;
+  if (played) text(el("dailyBest"), "Your best · " + best.home + "–" + best.away);
+  text(el("careerCardTitle"), career ? "Continue " + getTeam(career).name : "Franchise");
   text(
     el("careerCardText"),
     career
       ? "Season " + career.season + " · " + (nextFixture(career)?.roundLabel ?? "Offseason")
-      : "Set the five, train your roster and chase the league title.",
+      : "Build a roster. Play for the title.",
   );
   showScreen("hub");
 }
@@ -193,8 +205,8 @@ function startGame(game) {
   lastEvent = match.state.lastEvent?.id ?? 0;
   lastBounce = match.state.elapsed;
   feedbackText = coarse.matches
-    ? "Attack right · Hold Shoot, release in green"
-    : "Attack right · Hold K, release in green";
+    ? "Move upcourt · Hold Shoot, release in mint"
+    : "Move upcourt · Hold K, release in mint";
   feedbackUntil = match.state.elapsed + 4;
   showScreen("game");
   drawRequested = true;
@@ -216,23 +228,43 @@ function contrast(color) {
     .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] > 0.32 ? "#101418" : "#fff";
 }
-function quick(home = TEAMS[0], away = TEAMS[1], quarterSeconds = 45) {
+function preferredMatchup() {
+  const pref = readSetting("rimwake.exhibition", {});
+  const home = byId(pref?.home);
+  const away = byId(pref?.away);
+  if (home && away && home !== away && [45, 60, 90].includes(pref.length)) {
+    return { home, away, quarterSeconds: pref.length };
+  }
+  const index = randomSeed() % TEAMS.length;
+  const opponent = (index + 1 + (randomSeed() % (TEAMS.length - 1))) % TEAMS.length;
+  return { home: TEAMS[index], away: TEAMS[opponent], quarterSeconds: 45 };
+}
+function quick(home, away, quarterSeconds) {
+  if (!home) ({ home, away, quarterSeconds } = preferredMatchup());
   startGame({ type: "quick", label: "Exhibition", seed: randomSeed(), home, away, quarterSeconds });
 }
 function matchup() {
+  const saved = preferredMatchup();
   dialog(
     '<h2>Set matchup</h2><label for="teamHome">Your club</label><select id="teamHome">' +
-      optionList(TEAMS[0].id) +
+      optionList(saved.home.id) +
       '</select><label for="teamAway">Opponent</label><select id="teamAway">' +
-      optionList(TEAMS[1].id, TEAMS[0].id) +
+      optionList(saved.away.id, saved.home.id) +
       '</select><label for="length">Quarter length</label><select id="length"><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option></select><div class="buttons"><button class="primary" id="tip">Take the floor ▶</button></div>',
     () => {
+      el("length").value = String(saved.quarterSeconds);
       el("teamHome").onchange = () => {
         const away = el("teamAway").value;
         el("teamAway").innerHTML = optionList(away, el("teamHome").value);
       };
-      el("tip").onclick = () =>
+      el("tip").onclick = () => {
+        saveSetting("rimwake.exhibition", {
+          home: el("teamHome").value,
+          away: el("teamAway").value,
+          length: Number(el("length").value),
+        });
         quick(byId(el("teamHome").value), byId(el("teamAway").value), Number(el("length").value));
+      };
     },
   );
 }
@@ -241,7 +273,7 @@ function dailyRecords() {
   const records = readSetting(dailyLogKey, {});
   return records && typeof records === "object" && !Array.isArray(records) ? records : {};
 }
-function clutch(day) {
+function clutch(day, fromInvite = false) {
   let fixture;
   try {
     fixture = dailyFixture(day, TEAMS);
@@ -249,15 +281,24 @@ function clutch(day) {
     notify("That challenge date is invalid. Showing today’s game.");
     fixture = dailyFixture(undefined, TEAMS);
   }
+  const target = fromInvite ? readChallengeTarget(location.href, fixture.dateKey) : null;
   const prior = dailyRecords()[fixture.dateKey];
   dialog(
     '<p class="smallCaps">' +
       escapeHtml(fixture.dateKey) +
-      " · Daily challenge</p><h2>Closing Time</h2><p>You control " +
+      (target
+        ? " · Friend challenge</p><h2>Beat this finish</h2>"
+        : " · Daily challenge</p><h2>The comeback</h2>") +
+      (target
+        ? '<div class="challengeTarget">Their finish · ' + target[0] + "–" + target[1] + "</div>"
+        : "") +
+      "<p>You control " +
       escapeHtml(fullname(fixture.home)) +
       ". " +
       escapeHtml(fullname(fixture.away)) +
-      " leads 77–74. You have the opening possession and 45 seconds to change the result.</p>" +
+      " leads 77–74. You have the opening possession and 45 seconds." +
+      (target ? " Finish with a better point margin than your friend." : "") +
+      "</p>" +
       (prior
         ? '<p class="scoreline">Your best finish: ' +
           escapeHtml(prior.home) +
@@ -265,26 +306,27 @@ function clutch(day) {
           escapeHtml(prior.away) +
           "</p>"
         : "") +
-      '<div class="buttons"><button class="primary" id="playDaily">Play the fourth ▶</button><button class="secondary" id="copyDaily">Copy challenge</button></div>',
+      '<div class="buttons"><button class="primary" id="playDaily">Play the fourth →</button><button class="secondary" id="copyDaily">Share matchup</button></div>',
     () => {
-      el("playDaily").onclick = () =>
-        startGame({ ...fixture, type: "daily", label: "Closing Time · " + fixture.dateKey });
-      el("copyDaily").onclick = () => copy(challengeUrl(fixture.dateKey, location.href));
+      el("playDaily").onclick = () => beginDaily(fixture, target);
+      el("copyDaily").onclick = () => invite(fixture.dateKey);
     },
   );
 }
-async function copy(value) {
-  try {
-    await navigator.clipboard.writeText(value);
-    notify("Challenge link copied.");
-  } catch {
+function beginDaily(fixture, target = null) {
+  startGame({ ...fixture, target, type: "daily", label: "Daily comeback" });
+}
+async function invite(dateKey, score) {
+  const result = await shareChallenge({ dateKey, score, locationHref: location.href });
+  if (result.status === "copied") notify("Challenge link copied.");
+  if (result.status === "manual") {
     dialog(
-      '<h2>Challenge link</h2><p><a href="' +
-        escapeHtml(value) +
-        '">' +
-        escapeHtml(value) +
-        "</a></p>",
+      '<h2>Send this challenge</h2><p>Copy the link to invite a friend.</p><input id="inviteLink" aria-label="Challenge link" readonly>',
     );
+    const field = el("inviteLink");
+    field.value = result.url;
+    field.focus();
+    field.select();
   }
 }
 function newerCareer() {
@@ -329,7 +371,7 @@ function office() {
   if (!career) {
     dialog(
       '<p class="smallCaps">Franchise · Season 1</p><h2>Choose your club</h2><p>Play a five-game regular season. The top four advance to the playoffs. Your training and championship history carry into the next season.</p><label for="club">Club</label><select id="club">' +
-        optionList("davis") +
+        optionList(dailyFixture(undefined, TEAMS).home.id) +
         '</select><div class="buttons"><button class="primary" id="sign">Start franchise</button></div>',
       () => {
         el("sign").onclick = () => {
@@ -388,8 +430,36 @@ function openOffice() {
 }
 function controls() {
   checkpoint();
+  const touch = coarse.matches;
+  const rows = touch
+    ? [
+        ["Stick", "Push up toward the hoop. Push to the edge to sprint."],
+        ["Pass", "Aim with the stick, then pass. On defense, switch players."],
+        ["Shoot", "Hold to gather. Release in the mint zone. Tap to contest on defense."],
+        ["Drive", "Burst past a defender. On defense, try for a steal."],
+        [
+          "Screen",
+          "Call a pick-and-roll once per quarter. Let go of the stick and pass as your teammate rolls.",
+        ],
+      ]
+    : [
+        ["WASD / arrows", "Move upcourt and aim a pass."],
+        ["J", "Pass on offense. Switch players on defense."],
+        [
+          "K / Space",
+          "Hold to gather, release in the mint zone to shoot. Tap to contest on defense.",
+        ],
+        ["L / Shift", "L drives or challenges the ball. Hold Shift to sprint."],
+        [
+          "Q",
+          "Call a screen once per quarter. Release movement and pass to hit the rolling teammate.",
+        ],
+        ["P / Esc", "Pause the game."],
+      ];
   dialog(
-    '<h2>On the sticks</h2><p>You control the green-ringed player. Your team attacks the basket on the right.</p><dl class="controls"><dt><kbd>WASD</kbd> / arrows</dt><dd>Move. Aim a pass with your movement direction.</dd><dt><kbd>J</kbd></dt><dd>Pass on offense. Switch defenders on defense.</dd><dt><kbd>K</kbd> / Space</dt><dd>Hold and release in the green zone to shoot. On defense, contest.</dd><dt><kbd>L</kbd></dt><dd>Drive with the ball or challenge the ball handler.</dd><dt><kbd>Q</kbd></dt><dd>Call a high pick-and-roll once per quarter. Drive around the screen, or release the stick and pass to the rolling big.</dd><dt><kbd>Shift</kbd></dt><dd>Sprint.</dd><dt><kbd>P</kbd> / Esc</dt><dd>Pause.</dd></dl><p>On touch, use the left stick and the three action buttons. Tap Pick &amp; roll above the court to call the play. Drag to the edge of the stick to sprint. Landscape gives you more court.</p><div class="buttons"><button class="primary" data-act="resume">Got it</button></div>',
+    '<h2>How to play</h2><p>Follow the ring under your player. The camera looks toward the attacking basket.</p><dl class="controls">' +
+      rows.map(([key, hint]) => "<dt><kbd>" + key + "</kbd></dt><dd>" + hint + "</dd>").join("") +
+      '</dl><div class="buttons"><button class="primary" data-act="resume">Got it</button></div>',
   );
 }
 function pause() {
@@ -406,12 +476,23 @@ function pause() {
       match.state.score[1] +
       " " +
       escapeHtml(fullname(config.away)) +
-      '</p><div class="buttons"><button class="primary" data-act="resume">Resume ▶</button><button class="secondary" data-act="camera">Camera · ' +
-      escapeHtml(camera) +
-      '</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
+      '</p><div class="buttons"><button class="primary" data-act="resume">Resume →</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
       (config.type === "career" ? "Save &amp; leave" : "Leave game") +
-      "</button></div>",
+      '</button></div><details class="preferences"><summary>Game settings</summary><div class="buttons"><button class="secondary" data-act="camera" id="cameraSetting"></button><button class="secondary" data-act="sound" id="soundSetting"></button>' +
+      (coarse.matches
+        ? '<button class="secondary" data-act="thumbs" id="thumbSetting"></button>'
+        : "") +
+      '<button class="secondary" data-act="fullscreen">Fullscreen</button></div></details>',
   );
+  refreshPreferences();
+}
+function refreshPreferences() {
+  el("touchControls").classList.toggle("leftHanded", leftHanded);
+  if (el("cameraSetting"))
+    text(el("cameraSetting"), "Camera · " + (camera === "high" ? "High" : "Follow"));
+  if (el("thumbSetting"))
+    text(el("thumbSetting"), "Shoot · " + (leftHanded ? "Left thumb" : "Right thumb"));
+  if (el("soundSetting")) text(el("soundSetting"), sound ? "Sound on" : "Sound off");
 }
 function leaveDialog(target = "hub") {
   const careerMode = config.type === "career";
@@ -458,10 +539,8 @@ function drawHud() {
   call.disabled = !s.playCall?.available;
   call.dataset.phase = stage;
   text(
-    call.firstChild,
-    { setting: "Screen coming ", screen: "Screen set ", roll: "Rolling ", used: "Play used " }[
-      stage
-    ] ?? "Pick & roll ",
+    el("screenLabel"),
+    { setting: "Setting", screen: "Set", roll: "Rolling", used: "Used" }[stage] ?? "Screen",
   );
   el("meter").hidden = s.shotPower === null;
   if (s.shotPower !== null)
@@ -555,6 +634,21 @@ function finish() {
       "</tbody></table></section>"
     );
   }
+  const comparison = compareFinish(s.score, config.target);
+  const margin = comparison ? Math.abs(comparison.difference) : 0;
+  const comparisonText = comparison
+    ? comparison.outcome === "tied"
+      ? "You tied your friend’s margin."
+      : comparison.outcome === "beat"
+        ? "You beat your friend’s margin by " + margin + "."
+        : "Your friend’s margin was " + margin + " better."
+    : "";
+  const primary =
+    config.type === "daily"
+      ? '<button class="primary" data-act="shareDaily">Challenge a friend ↗</button><button class="secondary" data-act="rematch">Play again</button>'
+      : config.type === "career"
+        ? '<button class="primary" data-act="franchise">Front office</button>'
+        : '<button class="primary" data-act="rematch">Play again</button>';
   el("resultsView").innerHTML =
     '<div class="screenHead"><div><p class="eyebrow">' +
     escapeHtml(config.label) +
@@ -568,22 +662,34 @@ function finish() {
     escapeHtml(fullname(config.home)) +
     " vs " +
     escapeHtml(fullname(config.away)) +
-    (config.type === "daily" ? " · Player stats cover the challenge only." : "") +
-    '</p><div class="buttons"><button class="primary" data-act="' +
-    (config.type === "career" ? "franchise" : "rematch") +
-    '">' +
-    (config.type === "career" ? "Front office" : "Play again") +
-    '</button><button class="secondary" data-act="card">Save scorecard</button>' +
-    (config.type === "daily"
-      ? '<button class="secondary" data-act="shareDaily">Copy challenge</button>'
+    "</p>" +
+    (comparisonText
+      ? '<p class="challengeTarget">' +
+        comparisonText +
+        " Their finish was " +
+        config.target[0] +
+        "–" +
+        config.target[1] +
+        ".</p>"
       : "") +
-    '<button class="secondary" data-act="hub">Game menu</button></div></div></div><div class="officeGrid">' +
+    '<div class="buttons">' +
+    primary +
+    '<button class="secondary" data-act="card">Save scorecard</button><button class="secondary" data-act="hub">Game menu</button></div></div></div>' +
+    (config.type === "daily"
+      ? '<p class="statNote">Player stats cover the final 45 seconds and any overtime.</p>'
+      : "") +
+    '<div class="officeGrid">' +
     teamTable(config.home, 0) +
     teamTable(config.away, 1) +
     "</div>";
 }
-function frame(now) {
+function requestDraw() {
+  if (framePending || document.hidden || modal.open || !["game", "hub"].includes(screen)) return;
+  framePending = true;
   requestAnimationFrame(frame);
+}
+function frame(now) {
+  framePending = false;
   const dt = lastFrame ? Math.max(0, Math.min(0.15, (now - lastFrame) / 1000)) : STEP;
   lastFrame = now;
   if (!match || document.hidden || modal.open || !["hub", "game"].includes(screen)) return;
@@ -597,7 +703,8 @@ function frame(now) {
       screenRequested = false;
     }
     while (accumulator + 1e-9 >= STEP) {
-      const control = playing && tape ? recordStep(tape, input) : input;
+      const worldInput = playing ? screenToCourt(input, match.state.possession) : input;
+      const control = playing && tape ? recordStep(tape, worldInput) : worldInput;
       match.update(STEP, control);
       accumulator -= STEP;
       if (playing && tape && tape.tick % 360 === 0) checkpoint();
@@ -608,7 +715,6 @@ function frame(now) {
   }
   if (playing) {
     consumeEvents();
-    drawHud();
   }
   if (match.state.phase === "final") {
     if (playing) finish();
@@ -616,17 +722,20 @@ function frame(now) {
     return;
   }
   if (drawRequested || now - lastDraw >= (coarse.matches || !playing ? 32 : 14)) {
+    if (playing) drawHud();
     arena.render(match.state, {
       home: config.home,
       away: config.away,
       time: match.state.elapsed,
       attract: !playing,
-      camera: playing ? camera : "wide",
+      camera: playing ? camera : "follow",
+      reducedMotion: motion.matches,
       quality: coarse.matches ? "low" : "high",
     });
     lastDraw = now;
     drawRequested = false;
   }
+  if (playing || !motion.matches) requestDraw();
 }
 const actions = {
   hub: () => (screen === "game" ? leaveDialog() : hub()),
@@ -634,20 +743,27 @@ const actions = {
   quick: () => quick(),
   matchup,
   daily: () => clutch(),
+  playToday: () => beginDaily(dailyFixture(undefined, TEAMS)),
   controls,
   pause,
   resume: close,
   camera: () => {
-    camera = camera === "wide" ? "broadcast" : "wide";
-    saveSetting("after-timeout.camera", camera);
-    close();
+    camera = camera === "follow" ? "high" : "follow";
+    saveSetting("rimwake.camera", camera);
+    refreshPreferences();
     drawRequested = true;
+  },
+  thumbs: () => {
+    leftHanded = !leftHanded;
+    saveSetting("rimwake.left-handed", leftHanded);
+    refreshPreferences();
   },
   sound: () => {
     unlock();
     sound = !sound;
     saveSetting("after-timeout.sound", sound);
     setSound();
+    refreshPreferences();
   },
   fullscreen: async () => {
     try {
@@ -666,7 +782,7 @@ const actions = {
     if (g.type === "daily") startGame(g);
     else quick(g.home, g.away, g.quarterSeconds);
   },
-  shareDaily: () => copy(challengeUrl(config.dateKey, location.href)),
+  shareDaily: () => invite(config.dateKey, finalState.state.score),
   card: () => {
     if (finalState) {
       const { state: s, game: g } = finalState;
@@ -694,11 +810,19 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "game") pause();
-  else lastFrame = 0;
+  else {
+    lastFrame = 0;
+    requestDraw();
+  }
 });
 window.addEventListener("pagehide", checkpoint);
 window.addEventListener("resize", () => {
   drawRequested = true;
+  requestDraw();
+});
+motion.addEventListener("change", () => {
+  drawRequested = true;
+  requestDraw();
 });
 window.addEventListener("storage", (event) => {
   if ([FRANCHISE_SAVE_KEY, CHECKPOINT_KEY].includes(event.key) && screen === "office") {
@@ -710,7 +834,8 @@ window.addEventListener("storage", (event) => {
   }
 });
 setSound();
+refreshPreferences();
 hub();
-requestAnimationFrame(frame);
+registerGameWorker();
 const linkedDate = new URL(location.href).searchParams.get("clutch");
-if (linkedDate) clutch(linkedDate === "today" ? undefined : linkedDate);
+if (linkedDate) clutch(linkedDate === "today" ? undefined : linkedDate, true);

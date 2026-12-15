@@ -1,62 +1,62 @@
-# After Timeout
+# Rimwake
 
-Five-on-five basketball in the fictional Pacific Night League. Start with a single possession or run a California club through the playoffs.
+Down three. Forty-five seconds. You have the ball. Rimwake is a five-on-five basketball game where a friend can play the exact comeback you just finished.
 
-**[Play in your browser](https://adiseshvsanklapur.github.io/after-timeout/)** · **[Try today’s Closing Time](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today)**
+**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Today’s comeback](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today) · [Product plan and design review](GAME_PLAN.md)
 
-![Davis runs a pick-and-roll for a dunk in Closing Time](media/gameplay.webp)
+![The camera trails Nico Lin as he calls a high screen and finds Dean Vega for a finish](media/gameplay.webp)
 
-## Try this possession
+## One possession
 
-Open Closing Time. You're down 77–74 with 45 seconds left, and your team attacks the basket on the right. Bring the ball up and press **Q** to call a high screen. Watch the marked teammate plant. If the defender stays with the screener, drive. If the defender follows you, let go of the movement keys and tap **J** as the big rolls. Hold **K** to start your shot and release when the indicator hits green. The defense can contest the finish, and a miss stays live for the rebound.
+The camera sits behind the ball handler and looks toward the attacking hoop. Push up to drive, aim across the court to pass, and hold Shoot to gather. Release in the mint window. A guard shooting from the wing, a runner finishing at the rim, and a defender contesting the shot have distinct animations. The rim and your marked player stay in frame as possession changes. A higher tactical camera is available in the pause settings.
 
-The daily challenge gives everyone who opens a date's link the same clubs, score and starting seed. At the buzzer you can download your scorecard and challenge a friend.
+Call **Screen** once per quarter. Watch the marked teammate plant. If the defender follows you, release the stick and pass as the screener rolls to the basket. If the defender stays home, keep the ball and turn the corner.
 
 ## Three ways to play
 
-| Mode | What you can play |
+| Mode | What carries over |
 | --- | --- |
-| Exhibition | Pick any two clubs, choose 45-, 60-, or 90-second quarters, and play a full match. A tie sends the game to overtime. |
-| Franchise | Choose one of six clubs, set your starting five from a seven-player roster, and use game earnings to train shooting, defense, speed or finishing. Play five league games, qualify for the four-team playoffs, and carry your roster and honors into another season. |
-| Closing Time | Play the final 45 seconds of the fourth quarter. Retry the same scenario, compare scores with friends and keep your best margin on this browser. |
+| **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved on this device. Choose **Challenge a friend** after the buzzer. Their link displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
+| **Quick game** | Play four quarters and overtime if needed. **Set matchup** selects the clubs and 45-, 60-, or 90-second quarters. The game remembers that choice. |
+| **Franchise** | Pick a California club, choose five starters from seven players, spend development credits, and play a five-game season. The top four play for the title. Local saves keep your roster, honors and interrupted fixtures. |
 
-The game uses a 24-second shot clock, automatic inbounds and a once-per-quarter high screen. Contact is resolved through contests, blocks and steals. The launch rules omit foul calls, free throws and midgame substitutions. Franchise progress and mid-game checkpoints live in this browser's local storage.
+The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic. Fouls, free throws and midgame substitutions are outside this release. Friend scores travel in the URL and are intended for casual comparisons.
 
-## Controls
+## Phone and keyboard
 
-| Input | Offense | Defense |
-| --- | --- | --- |
-| WASD or arrows | Move and aim passes | Move |
-| J | Pass | Switch defender |
-| K or Space | Hold and release to shoot | Contest |
-| L | Drive | Challenge the ball handler |
-| Shift | Sprint | Sprint |
-| Q | Call the high pick-and-roll | — |
-| P or Escape | Pause | Pause |
+Portrait and landscape use a two-thumb layout. Drag the left stick to move and push it to the edge to sprint. Pass and Drive flank the main Shoot button. On defense they become Switch, Steal and Contest. **Pause → Game settings** can move shooting to the left thumb. Jersey-number indicators mark offscreen teammates in portrait.
 
-On a phone, drag the left stick, use the three action buttons, and tap **Pick & roll** above the court to call the play. Landscape gives both thumbs room. The pale green ring and surname identify the athlete you control.
+| Desktop | Action |
+| --- | --- |
+| WASD / arrows | Move relative to the camera and aim passes |
+| J | Pass or switch defender |
+| K / Space | Hold and release to shoot, or contest on defense |
+| L / Shift | Drive or steal with L. Hold Shift to sprint. |
+| Q | Call a high pick-and-roll |
+| P / Esc | Pause |
 
-## Run locally
+Rimwake can be added to the home screen from a supporting browser. After the first online visit finishes caching the game, it can relaunch and play offline. The current game stays on the same version until its open tabs close. The original web address and storage keys keep existing seasons, saved possessions and dated invitations usable.
 
-From the repository root, serve the static files with Python 3.
+## Run and test
+
+Serve the repository root with Python 3 and open [the local game](http://127.0.0.1:8000/).
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [the local game](http://127.0.0.1:8000/). Run the simulation and persistence tests with a current Node.js release.
+Use a current Node.js release for tests. After changing any installed game asset, refresh the content-derived cache version before publishing to Pages.
 
 ```sh
+node scripts/offline-release.js --write
 node --test
 ```
 
-## How the game works
+## Implementation
 
-- `src/engine.js` advances ten players, the ball, the clocks and basketball events at 60 fixed ticks per second. Seeded randomness and tick-based inputs let tests reproduce the same possessions at different rendering rates.
-- `src/arena.js` projects court coordinates, articulated athletes, ball flight, glass, nets and the crowd onto a 2D canvas. Stationary scenery is cached. The browser renders both wide and broadcast camera views from the live match state.
-- `src/franchise.js` owns the schedule, simulated league results, player development, standings and seeded playoffs. `src/checkpoint.js` records changes in player input and replays them to reconstruct an interrupted game, including balls in flight.
-- `src/challenge.js` generates date-based matchups and renders final scorecards locally. Keyboard, pointer and synthesized audio run in the browser. The game has no build step or runtime package dependencies.
+- A seeded simulation advances ten players, the ball and the clocks at a fixed 60 Hz. Career checkpoints store changes to **world-space input**. Camera orientation and thumb preferences apply to fresh input before recording so older match tapes still replay. See [engine.js](src/engine.js) and [checkpoint.js](src/checkpoint.js).
+- A perspective Canvas renderer trails the offense, eases passes, holds the shooter and basket through flight, and makes a single cut when the attacking end changes. The mark, court texture and environment are generated locally. Touch devices use a capped pixel density and render cadence. See [arena.js](src/arena.js) and [court.js](src/court.js).
+- The league is a deterministic round robin followed by seeded playoffs. Club development changes ratings used on the court. See [franchise.js](src/franchise.js).
+- The browser generates dated fixtures, result images and challenges. On supported devices the share button opens the native sheet, with clipboard and manual-link fallbacks. The service worker caches the scoped game shell and leaves other sites and projects alone. See [invite.js](src/invite.js) and [sw.js](sw.js).
 
-The [game plan](GAME_PLAN.md) describes the next playbook, a two-prospect offseason, possession replays, original character animation, and the playtests that would justify a mobile release.
-
-All court scenes, clubs, uniforms and game sounds are part of the game. Barlow Condensed is distributed under the [SIL Open Font License](fonts/OFL.txt).
+Court art, uniforms, product marks and synthesized court sounds are original to the game. Barlow Condensed is distributed under the [SIL Open Font License](fonts/OFL.txt).

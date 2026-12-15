@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Rimwake",
+  "short_name": "Rimwake",
+  "description": "Five-on-five basketball, franchise seasons and a daily fourth-quarter challenge.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111A1B",
+  "theme_color": "#111A1B",
+  "categories": ["games", "sports"],
+  "icons": [
+    {"src": "media/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "media/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Today's comeback", "short_name": "Daily comeback", "url": "./?clutch=today"}
+  ]
+}

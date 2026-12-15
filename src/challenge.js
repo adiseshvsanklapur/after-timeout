@@ -1,3 +1,5 @@
+import { drawWake } from "./mark.js";
+
 const DAY_MS = 86400000;
 
 function utcDate(key = new Date().toISOString().slice(0, 10)) {
@@ -128,105 +130,70 @@ export function downloadScorecard({
   canvas.height = 800;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas drawing is unavailable.");
-  const dark = "#11171a",
-    cream = "#f6f2e8",
-    lime = "#d1ef51",
-    subdued = "#a8b4b1";
+  const ink = "#111a1b",
+    chalk = "#f4f2e9",
+    mint = "#adffca",
+    quiet = "#afbcb5";
   const date = utcDate(dateKey);
-  const rect = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
+  const rule = (y) => {
+    ctx.fillStyle = "#44514f";
+    ctx.fillRect(62, y, 1076, 2);
   };
+  const display = 'Broadcast, "Arial Narrow", Arial, sans-serif';
+  const label = "Arial, sans-serif";
 
-  rect(0, 0, 1200, 800, dark);
-  rect(32, 30, 1136, 740, "#1b2428");
-  rect(32, 30, 14, 740, lime);
-  // A partial half-court graphic grounds the match ticket in the sport.
+  ctx.fillStyle = ink;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  drawWake(ctx, 90, 73, 78, mint);
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(760, 30, 408, 150);
-  ctx.clip();
-  ctx.strokeStyle = "#354145";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(907, -19, 102, 133);
-  for (const radius of [42, 153, 177]) {
-    ctx.beginPath();
-    ctx.arc(958, 10, radius, 0, Math.PI);
-    ctx.stroke();
-  }
+  ctx.letterSpacing = "-3px";
+  displayText(ctx, "rimwake", 142, 88, 430, 56, 40, chalk, "800", label);
+  ctx.restore();
+  ctx.save();
+  ctx.textAlign = "right";
+  displayText(ctx, date, 1136, 80, 290, 27, 24, quiet, "500", label);
+  ctx.restore();
+  rule(122);
+
+  const mode = modeTitle.split(" · ")[0];
+  displayText(ctx, mode.toUpperCase(), 64, 198, 820, 58, 32, chalk, "italic 800", display);
+  ctx.save();
+  ctx.textAlign = "right";
+  displayText(ctx, "FINAL", 1135, 193, 230, 29, 24, mint, "700", label);
   ctx.restore();
 
-  displayText(
-    ctx,
-    "AFTER TIMEOUT",
-    76,
-    95,
-    590,
-    65,
-    38,
-    cream,
-    "italic 800",
-    'Broadcast, "Arial Narrow", Arial, sans-serif',
-  );
-  displayText(ctx, modeTitle.toUpperCase(), 76, 144, 715, 26, 15, subdued);
-  displayText(ctx, "FINAL SCORE", 930, 145, 195, 35, 20, lime);
-
-  const row = (team, points, label, y, winner, fallback) => {
-    rect(70, y, 1060, 192, "#252e31");
-    rect(70, y, 12, 192, hexColor(team?.color, fallback));
-    displayText(ctx, label, 108, y + 46, 385, 22, 15, subdued);
-    displayText(ctx, clubName(team).toUpperCase(), 105, y + 142, 723, 75, 32, cream);
+  function row(team, points, homeTeam, y, won) {
+    const club = clubName(team);
+    const status = (homeTeam ? "HOME" : "AWAY") + (won ? "  /  WINNER" : "");
+    ctx.fillStyle = "#1d2929";
+    ctx.fillRect(62, y, 1076, 191);
+    ctx.fillStyle = hexColor(team?.color, quiet);
+    ctx.fillRect(62, y, 8, 191);
+    displayText(ctx, status, 99, y + 48, 650, 23, 20, won ? mint : quiet, "700", label);
+    displayText(ctx, club, 97, y + 142, 693, 79, 48, chalk);
     ctx.save();
     ctx.textAlign = "right";
-    displayText(ctx, String(points), 1092, y + 150, 236, 127, 51, winner ? lime : cream);
+    displayText(ctx, points, 1098, y + 148, 266, 140, 64, won ? mint : chalk);
     ctx.restore();
-  };
-  row(home, score[0], "HOME", 183, score[0] > score[1], "#d7b53a");
-  row(away, score[1], "AWAY", 383, score[1] > score[0], "#7db3a6");
+  }
 
-  ctx.strokeStyle = "#80908c";
-  ctx.lineWidth = 2;
-  ctx.setLineDash([8, 10]);
-  ctx.beginPath();
-  ctx.moveTo(70, 609);
-  ctx.lineTo(1132, 609);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  const winner = score[0] >= score[1] ? home : away;
+  row(home, score[0], true, 236, score[0] > score[1]);
+  row(away, score[1], false, 435, score[1] > score[0]);
+  rule(665);
   const recap =
     detail ||
-    (score[0] === score[1] ? "Even at the buzzer." : clubName(winner) + " win at the buzzer.");
-  ctx.font = "500 25px Arial, sans-serif";
-  const lines = noteLines(ctx, recap, 880, 2);
+    (score[0] === score[1]
+      ? "Even at the buzzer."
+      : clubName(score[0] > score[1] ? home : away) + " win at the buzzer.");
+  ctx.font = "500 37px Arial, sans-serif";
+  const lines = noteLines(ctx, recap, 1030, 2);
   lines.forEach((line, i) =>
-    displayText(ctx, line, 77, 660 + i * 34, 910, 25, 20, cream, "500", "Arial, sans-serif"),
+    displayText(ctx, line, 64, 724 + i * 42, 1040, 37, 30, chalk, "500", label),
   );
-  displayText(ctx, date, 77, 742, 320, 23, 14, subdued);
-  // Decorative perforations and a small basketball seal.
-  for (let x = 822; x < 1010; x += 8) rect(x, 724, x % 3 === 0 ? 5 : 2, 18, subdued);
-  ctx.strokeStyle = lime;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(1084, 686, 31, 0, 2 * Math.PI);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(1053, 686);
-  ctx.lineTo(1115, 686);
-  ctx.moveTo(1084, 655);
-  ctx.lineTo(1084, 717);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(1064, 663);
-  ctx.quadraticCurveTo(1084, 685, 1064, 709);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(1104, 663);
-  ctx.quadraticCurveTo(1084, 685, 1104, 709);
-  ctx.stroke();
 
   // PNG export is synchronous to retain the browser's click gesture on mobile.
   const anchor = document.createElement("a");
-  anchor.download = "after-timeout-" + date + "-" + score[0] + "-" + score[1] + ".png";
+  anchor.download = "rimwake-" + date + "-" + score[0] + "-" + score[1] + ".png";
   anchor.href = canvas.toDataURL("image/png");
   document.body.appendChild(anchor);
   anchor.click();

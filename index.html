@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#101419" />
+    <meta name="theme-color" content="#111a1b" />
     <meta
       name="description"
-      content="Play five-on-five arcade basketball, run a California franchise and take on a new fourth-quarter challenge each day."
+      content="Play Rimwake, a five-on-five basketball game. Turn a 45-second comeback into a challenge for a friend or take your club through a season."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="After Timeout · Pacific Night League" />
+    <meta property="og:title" content="Rimwake — Down three. 45 seconds." />
     <meta
       property="og:description"
-      content="Down three with 45 seconds left. Play today's fourth-quarter challenge or take a California club through a season of five-on-five basketball."
+      content="You have the ball. Play the final possession, then send a friend your score to beat."
     />
     <meta
       property="og:image"
@@ -20,117 +20,109 @@
     />
     <meta
       property="og:image:alt"
-      content="After Timeout's original sideline basketball arena, with Davis on the attack."
+      content="Rimwake basketball viewed from behind the ball handler."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>After Timeout · Pacific Night League</title>
+    <title>Rimwake · Basketball</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="media/apple-touch.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="game.css" />
-    <link
-      rel="preload"
-      href="fonts/BarlowCondensed-ExtraBoldItalic.ttf"
-      as="font"
-      type="font/ttf"
-      crossorigin
-    />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
     <header class="mast">
-      <button class="brand" data-act="hub" aria-label="After Timeout home">
-        <span class="mark" aria-hidden="true">AT</span><span>AFTER TIMEOUT</span>
-      </button>
-      <nav aria-label="Game menu">
-        <button data-act="hub" class="navLink active">Play</button
-        ><button data-act="franchise" class="navLink">Franchise</button
-        ><button data-act="controls" class="navLink">Controls</button>
-      </nav>
-      <div class="utilities">
-        <button
-          id="sound"
-          class="util"
-          data-act="sound"
-          aria-label="Toggle audio"
-          title="Toggle audio"
-        >
-          Sound on</button
-        ><button
-          class="util expand"
-          data-act="fullscreen"
-          aria-label="Toggle fullscreen"
-          title="Fullscreen"
-        >
-          ⛶
+      <div class="mastInner">
+        <button class="brand" data-act="hub" aria-label="Rimwake home">
+          <img src="icon.svg" width="38" height="38" alt="" /><span>rimwake</span>
         </button>
+        <nav aria-label="Game menu">
+          <button class="navLink" data-act="controls">How to play</button
+          ><button class="navLink" id="sound" data-act="sound" aria-label="Toggle audio">
+            Sound on
+          </button>
+        </nav>
       </div>
     </header>
     <main id="main">
       <div id="arenaView">
-        <section id="stage" aria-label="Basketball arena">
-          <canvas
-            id="arena"
-            tabindex="-1"
-            aria-label="Full-court basketball game. Use the keyboard or touch controls to play."
-          ></canvas>
+        <section id="stage" aria-label="Rimwake court">
           <div class="cover" id="cover">
-            <div class="coverCopy">
-              <div class="league"><span class="leagueLine"></span>Pacific Night League</div>
-              <h1>AFTER<br /><span>TIMEOUT</span></h1>
-              <p>
-                Five-on-five basketball. Take the floor with Davis or build a franchise across
-                California.
-              </p>
-              <div class="buttons">
-                <button class="primary" data-act="quick">
-                  Play now <span aria-hidden="true">▶</span></button
-                ><button class="glass" data-act="matchup">Set matchup</button>
-              </div>
+            <p class="kicker"><i aria-hidden="true"></i> Daily challenge</p>
+            <h1>Down three.<br /><em>45 seconds.</em></h1>
+            <p class="heroLead">
+              You have the ball. Find the open shot, beat the buzzer, then give a friend your score
+              to chase.
+            </p>
+            <div class="launchRow">
+              <button class="primary launch" data-act="playToday">
+                <b id="dailyButtonText">Play the comeback</b>
+                <span aria-hidden="true">→</span></button
+              ><small id="dailyBest" hidden></small>
             </div>
-            <span class="arenaCredit" id="arenaCredit">Davis · Home court</span>
           </div>
-          <div id="liveHud" hidden>
-            <div class="gameTop">
-              <span id="modeLabel">Exhibition</span>
-              <div class="courtTools">
-                <button class="glass mini callPlay" data-input="screen" id="screenCall">
-                  Pick &amp; roll <kbd>Q</kbd></button
-                ><button class="glass mini" data-act="pause">Ⅱ Pause</button>
+          <div id="courtWindow">
+            <canvas
+              id="arena"
+              tabindex="-1"
+              aria-label="Five-on-five court. Move with the stick or arrow keys."
+            ></canvas>
+            <div id="arenaCredit">
+              <span class="previewDot" aria-hidden="true"></span
+              ><span id="todayMatch">Today’s matchup</span>
+            </div>
+            <div id="liveHud" hidden>
+              <div class="scoreWrap">
+                <span id="modeLabel">Exhibition</span>
+                <div class="scorebug" aria-label="Scoreboard">
+                  <span id="homeTag"></span><strong id="homePts">0</strong><span id="awayTag"></span
+                  ><strong id="awayPts">0</strong>
+                  <div><b id="clock">0:45</b><small id="period">Q1</small></div>
+                  <div class="shotclock"><b id="shotClock">24</b><small>SHOT</small></div>
+                </div>
               </div>
-            </div>
-            <div id="feedback" class="feedback" aria-live="polite"></div>
-            <div id="meter" hidden>
-              <span>Release</span>
-              <div class="rail"><i></i><b></b></div>
-            </div>
-            <div class="scorebug" aria-label="Scoreboard">
-              <span id="homeTag"></span><strong id="homePts">0</strong><span id="awayTag"></span
-              ><strong id="awayPts">0</strong>
-              <div><b id="clock">1:00</b><small id="period">Q1</small></div>
-              <div class="shotclock"><b id="shotClock">24</b><small>SHOT</small></div>
+              <div class="courtTools">
+                <button
+                  class="glass mini callPlay"
+                  data-input="screen"
+                  id="screenCall"
+                  aria-label="Call pick and roll"
+                >
+                  <span id="screenLabel">Screen</span> <kbd>Q</kbd></button
+                ><button class="glass mini pauseButton" data-act="pause" aria-label="Pause game">
+                  <span aria-hidden="true">Ⅱ</span>
+                </button>
+              </div>
+              <div id="feedback" class="feedback" role="status"></div>
+              <div id="meter" hidden>
+                <span>Release</span>
+                <div class="rail"><i></i><b></b></div>
+              </div>
             </div>
           </div>
         </section>
-        <section id="hubModes" class="modeGrid" aria-label="Game modes">
-          <button class="modeCard careerCard" data-act="franchise">
-            <span class="cardIcon" aria-hidden="true">◈</span
-            ><span class="cardBody"
-              ><small>Franchise</small><b id="careerCardTitle">Build a contender</b
-              ><span id="careerCardText"
-                >Set the five, train your roster and chase the league title.</span
-              ></span
-            ><span class="arrow" aria-hidden="true">↗</span>
-          </button>
-          <button class="modeCard clutchCard" data-act="daily">
-            <span class="cardIcon clockIcon" aria-hidden="true">:45</span
-            ><span class="cardBody"
-              ><small>Daily challenge</small><b>Closing Time</b
-              ><span>Down three. Forty-five seconds. One new matchup each day.</span></span
-            ><span class="arrow" aria-hidden="true">↗</span>
-          </button>
+        <section id="hubModes" class="modeGrid" aria-label="More ways to play">
+          <div class="modeCard quickCard">
+            <button class="modeMain" data-act="quick">
+              <span class="modeGlyph courtGlyph" aria-hidden="true"></span
+              ><span><b>Quick game</b><small>Five on five. Four quarters.</small></span
+              ><span class="arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="smallLink" data-act="matchup">Set matchup</button>
+          </div>
+          <div class="modeCard careerCard">
+            <button class="modeMain" data-act="franchise">
+              <span class="modeGlyph clubGlyph" aria-hidden="true"></span
+              ><span
+                ><b id="careerCardTitle">Franchise</b
+                ><small id="careerCardText">Build a roster. Play for the title.</small></span
+              ><span class="arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
         </section>
         <section id="benchStrip" hidden aria-label="Match controls">
           <div class="athlete">
-            <span class="indicator"></span
+            <span class="indicator" aria-hidden="true"></span
             ><span><small>You control</small><b id="athleteName">—</b></span>
           </div>
           <div class="desktopHelp">
@@ -158,13 +150,13 @@
     </main>
     <dialog id="modal">
       <div class="modalTop">
-        <span class="smallCaps">After Timeout</span
-        ><button id="modalClose" class="util" aria-label="Close dialog">✕</button>
+        <span class="modalBrand"><img src="icon.svg" alt="" width="22" height="22" /> rimwake</span
+        ><button id="modalClose" class="util" aria-label="Close dialog">×</button>
       </div>
       <div id="modalBody"></div>
     </dialog>
     <div id="toast" role="status"></div>
-    <noscript><p class="notice">Enable JavaScript to load the basketball simulation.</p></noscript>
+    <noscript><p class="notice">Enable JavaScript to play Rimwake.</p></noscript>
     <script type="module" src="src/game.js"></script>
   </body>
 </html>

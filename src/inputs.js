@@ -31,6 +31,13 @@ function neutral() {
   };
 }
 
+// The pursuit camera looks along the offense's x axis. Store the resulting
+// world input in career tapes so replay never depends on a camera preference.
+export function screenToCourt(input, possession) {
+  const forward = possession === 1 ? -1 : 1;
+  return { ...input, x: -input.z * forward || 0, z: input.x * forward || 0 };
+}
+
 export function createInputs({ stick, knob, touchRoot, isActive, onPause, getPossession }) {
   const document = touchRoot.ownerDocument;
   const win = document.defaultView;
