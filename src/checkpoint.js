@@ -3,14 +3,16 @@
 import { canonicalFixtureId } from "./league-ids.js";
 
 export const STEP = 1 / 60;
-export const CHECKPOINT_KEY = "rimwake.match.v3";
+export const CHECKPOINT_KEY = "rimwake.match.v4";
+export const CHEMISTRY_CHECKPOINT_KEY = "rimwake.match.v3";
 export const LEGACY_CHECKPOINT_KEY = "after-timeout.match.v1";
 const LIMIT = 60 * 60 * 30;
 const flags = ["shoot", "pass", "action", "switch", "sprint", "screen", "contest", "steal"];
 
 export function newTape(fixture, career) {
   return {
-    v: 3,
+    v: 4,
+    pressureFrom: 0,
     chemistryFrom: 0,
     fixture: fixture.id,
     revision: career.revision,
@@ -18,7 +20,8 @@ export function newTape(fixture, career) {
     changes: [],
   };
 }
-const chemistryStart = (tape) => (tape.v === 3 ? tape.chemistryFrom : Infinity);
+const chemistryStart = (tape) => (tape.v >= 3 ? tape.chemistryFrom : Infinity);
+const pressureStart = (tape) => (tape.v >= 4 ? tape.pressureFrom : Infinity);
 function encode(input) {
   const quantize = (n) => Math.round(100 * Math.max(-1, Math.min(1, Number(n) || 0)));
   const sample = [
@@ -60,6 +63,10 @@ export function recordStep(tape, input) {
     tape.chemistryFrom = tape.tick;
     tape.v = 3;
   }
+  if (tape.v === 3) {
+    tape.pressureFrom = tape.tick;
+    tape.v = 4;
+  }
   const sample = encode(input);
   const last = tape.changes.at(-1);
   if (
@@ -73,7 +80,11 @@ export function recordStep(tape, input) {
   return decode(...sample);
 }
 export function readTape(storage, fixture, career) {
-  return readFrom(CHECKPOINT_KEY) ?? readFrom(LEGACY_CHECKPOINT_KEY);
+  return (
+    readFrom(CHECKPOINT_KEY) ??
+    readFrom(CHEMISTRY_CHECKPOINT_KEY) ??
+    readFrom(LEGACY_CHECKPOINT_KEY)
+  );
 
   function readFrom(key) {
     try {
@@ -81,17 +92,21 @@ export function readTape(storage, fixture, career) {
       const tape = JSON.parse(storage.getItem(key));
       if (
         !tape ||
-        ![1, 2, 3].includes(tape.v) ||
+        ![1, 2, 3, 4].includes(tape.v) ||
         typeof tape.fixture !== "string" ||
         canonicalFixtureId(tape.fixture) !== canonicalFixtureId(fixture.id) ||
         tape.revision !== career.revision ||
         !Number.isInteger(tape.tick) ||
         tape.tick < 1 ||
         tape.tick > LIMIT ||
-        (tape.v === 3 &&
+        (tape.v >= 3 &&
           (!Number.isInteger(tape.chemistryFrom) ||
             tape.chemistryFrom < 0 ||
             tape.chemistryFrom > tape.tick)) ||
+        (tape.v >= 4 &&
+          (!Number.isInteger(tape.pressureFrom) ||
+            tape.pressureFrom < tape.chemistryFrom ||
+            tape.pressureFrom > tape.tick)) ||
         !Array.isArray(tape.changes) ||
         !tape.changes.length ||
         tape.changes.length > tape.tick
@@ -135,8 +150,10 @@ export function canExtend(saved, tape) {
   if (saved.tick > tape.tick) return false;
   // A change of physics inside the shared prefix is a different game even
   // when every recorded input is the same.
-  if (Math.min(chemistryStart(saved), saved.tick) !== Math.min(chemistryStart(tape), saved.tick))
-    return false;
+  for (const boundary of [chemistryStart, pressureStart]) {
+    if (Math.min(boundary(saved), saved.tick) !== Math.min(boundary(tape), saved.tick))
+      return false;
+  }
   for (let i = 0; i < saved.changes.length; i++) {
     if (
       tape.changes[i]?.length !== saved.changes[i].length ||
@@ -159,7 +176,7 @@ export function saveTape(storage, tape) {
   }
 }
 export function clearTape(storage, fixtureId, revision) {
-  for (const key of [CHECKPOINT_KEY, LEGACY_CHECKPOINT_KEY]) {
+  for (const key of [CHECKPOINT_KEY, CHEMISTRY_CHECKPOINT_KEY, LEGACY_CHECKPOINT_KEY]) {
     try {
       const saved = JSON.parse(storage.getItem(key));
       if (
@@ -174,7 +191,8 @@ export function clearTape(storage, fixtureId, revision) {
   }
 }
 export function restoreMatch(match, tape) {
-  const firstModernTick = chemistryStart(tape);
+  const firstChemistryTick = chemistryStart(tape);
+  const firstPressureTick = pressureStart(tape);
   let next = 0,
     input = {};
   for (let t = 0; t < tape.tick; t++) {
@@ -183,6 +201,11 @@ export function restoreMatch(match, tape) {
       input = decode(...row.slice(1));
       next++;
     }
-    match.update(STEP, t < firstModernTick ? { ...input, legacyPhysics: true } : input);
+    match.update(
+      STEP,
+      t < firstPressureTick
+        ? { ...input, legacyPhysics: t < firstChemistryTick, legacyPressure: true }
+        : input,
+    );
   }
 }

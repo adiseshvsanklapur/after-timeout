@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#111a1b" />
     <meta
       name="description"
-      content="Play five-on-five in the Rimwake House League. Build chemistry with your teammates, beat the buzzer and challenge a friend to the same fourth quarter."
+      content="Play head-to-head basketball with a friend, manage a Rimwake franchise, or take the final possession in the daily comeback."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Rimwake — Down three. 45 seconds." />
@@ -28,6 +28,7 @@
     <link rel="apple-touch-icon" href="media/apple-touch.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="game.css" />
+    <link rel="stylesheet" href="franchise.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -51,8 +52,8 @@
             <p class="kicker"><i aria-hidden="true"></i> Rimwake House League · Daily comeback</p>
             <h1>Down three.<br /><em>45 seconds.</em></h1>
             <p class="heroLead">
-              Swing the ball to build chemistry. Pull back for the open shot. Give a friend the same
-              fourth quarter and a score to chase.
+              You have the opening possession. Move the ball, find your shot and finish the
+              comeback.
             </p>
             <div class="launchRow">
               <a
@@ -177,22 +178,25 @@
               </div>
             </div>
           </div>
+          <div class="friendWait" id="friendWait" hidden role="status">
+            <b>Your friend called timeout.</b
+            ><button class="secondary" data-act="pause">Game menu</button>
+          </div>
         </section>
         <section id="hubModes" class="modeGrid" aria-label="More ways to play">
           <div class="modeCard quickCard">
             <button class="modeMain" data-act="quick">
               <span class="modeGlyph courtGlyph" aria-hidden="true"></span
-              ><span><b>Quick game</b><small>Five on five. Four quarters.</small></span
+              ><span><b>Quick game</b><small>Play solo or head-to-head with a friend.</small></span
               ><span class="arrow" aria-hidden="true">↗</span>
             </button>
-            <button class="smallLink" data-act="matchup">Set matchup</button>
           </div>
           <div class="modeCard careerCard">
             <button class="modeMain" data-act="franchise">
               <span class="modeGlyph clubGlyph" aria-hidden="true"></span
               ><span
                 ><b id="careerCardTitle">Franchise</b
-                ><small id="careerCardText">Take a Rimwake club through the season.</small></span
+                ><small id="careerCardText">Take a club through a five-game season.</small></span
               ><span class="arrow" aria-hidden="true">↗</span>
             </button>
           </div>

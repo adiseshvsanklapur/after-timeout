@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { createMatch } from "../src/engine.js";
+import { createMatch, pullShotGuide, viewForSide } from "../src/engine.js";
 
 const makeTeam = (name) => ({
   id: name,
@@ -506,4 +506,213 @@ test("only the contest can block a nearby shot after the ball leaves the hand", 
     assert.equal(defender.blocks, intent === "contest" ? 1 : 0);
     assert.equal(defender.steals, 0);
   }
+});
+
+const aim = { pullShot: { phase: "aim", power: 0.7, aim: 0 } };
+const release = { pullShot: { ...aim.pullShot, phase: "release" } };
+
+function guardAt(m, gap) {
+  const p = controlled(m),
+    defender = m.state.players.find((p) => p.id === m.state.awayControlled);
+  defender.x = p.x + gap;
+  defender.z = p.z;
+  return defender;
+}
+
+test("holding a gather too long under pressure gives the defender a live steal", () => {
+  const m = fixture({ multiplayer: true });
+  const defender = guardAt(m, 1.15),
+    holder = controlled(m);
+  m.state.chemistry[0].value = 24;
+  ticks(m, 1, aim);
+  assert.equal(m.state.shotPressure.limit, 1.6);
+  assert.equal(m.state.shotPressure.warning, false);
+  ticks(m, 74, aim);
+  const warning = m.state.shotPressure;
+  assert.ok(warning.warning && warning.remaining > 0);
+  m.update(0, aim);
+  assert.deepEqual(m.state.shotPressure, warning);
+  ticks(m, 21, aim);
+  assert.equal(m.state.ball.holder, defender.id);
+  assert.equal(m.state.possession, 1);
+  assert.equal(m.state.lastEvent.type, "steal");
+  assert.equal(m.state.phase, "live");
+  assert.equal(m.state.shotPressure, null);
+  assert.equal(m.state.shotGuide, null);
+  assert.equal(defender.steals, 1);
+  assert.equal(holder.turnovers, 1);
+  assert.equal(m.state.chemistry[0].value, 16);
+  m.update(1 / 60, release);
+  assert.equal(holder.fga, 0);
+});
+
+test("an open keyboard gather has a longer limit and the opponent inbounds an overhold", () => {
+  const m = fixture({ multiplayer: true });
+  guardAt(m, 6);
+  ticks(m, 1, { shoot: true });
+  assert.equal(m.state.shotPressure.limit, 2.1);
+  ticks(m, 123, { shoot: true });
+  assert.ok(m.state.shotPressure.warning);
+  ticks(m, 2, { shoot: true });
+  assert.equal(m.state.shotPressure, null);
+  assert.equal(m.state.phase, "inbound");
+  assert.equal(m.state.lastEvent.type, "violation");
+  assert.equal(m.state.teamStats[0].turnovers, 1);
+  assert.equal(m.state.teamStats[1].steals, 0);
+  until(m, (s) => s.phase === "live", 60);
+  assert.equal(m.state.awayControlled, m.state.ball.holder);
+});
+
+test("cancelling stops a gather, dribbling recovers it, and either passing or releasing beats pressure", () => {
+  for (const outlet of [release, { ...aim, pass: true }]) {
+    const m = fixture({ multiplayer: true });
+    guardAt(m, 1.15);
+    ticks(m, 70, aim);
+    const remaining = m.state.shotPressure.remaining;
+    ticks(m, 1);
+    assert.equal(m.state.shotPressure, null);
+    ticks(m, 1, aim);
+    assert.ok(Math.abs(m.state.shotPressure.remaining - remaining) < 0.02);
+    ticks(m, 180);
+    ticks(m, 1, aim);
+    assert.ok(m.state.shotPressure.remaining > 1.55);
+    ticks(m, 89, aim);
+    assert.ok(m.state.shotPressure.warning);
+    m.update(1 / 60, outlet);
+    assert.equal(m.state.shotPressure, null);
+    assert.equal(m.state.lastEvent.type, outlet.pass ? "pass" : "shot");
+    assert.equal(m.state.teamStats[0].turnovers, 0);
+    if (outlet.pass) {
+      until(m, (s) => s.ball.holder !== null, 90);
+      ticks(m, 1, aim);
+      assert.ok(m.state.shotPressure.remaining > 1.55);
+    }
+  }
+});
+
+test("two controllers move independently and keep defensive, screen and pass edges on their own side", () => {
+  const m = fixture({ multiplayer: true });
+  const guestDefender = m.state.players.find((p) => p.id === m.state.awayControlled);
+  const guestStart = guestDefender.z;
+  for (let i = 0; i < 12; i++) m.update(1 / 60, { x: 1 }, { z: -1 });
+  assert.ok(controlled(m).x > -1.0 && guestDefender.z < guestStart - 0.5);
+  m.update(1 / 120, { screen: true }, { switch: true, pass: true, screen: true });
+  m.update(1 / 120, {}, {});
+  assert.notEqual(m.state.awayControlled, guestDefender.id);
+  assert.equal(m.state.playCall.stage, "setting");
+  assert.equal(m.state.awayPlayCall.stage, "ready");
+  assert.ok(m.state.ball.holder);
+  m.state.shotClock = 0.001;
+  m.update(1 / 60);
+  until(m, (s) => s.phase === "live", 70);
+  const guestGuard = m.state.players.find((p) => p.id === m.state.awayControlled);
+  const position = [guestGuard.x, guestGuard.z];
+  // An idle guest stays still even if the host's controller is active.
+  ticks(m, 80, { x: 0.4, z: -0.2 });
+  assert.deepEqual([guestGuard.x, guestGuard.z], position);
+  m.update(1 / 60, { pass: true, screen: true }, { screen: true });
+  assert.equal(m.state.awayPlayCall.stage, "setting");
+  assert.equal(m.state.playCall.stage, "used");
+  assert.equal(m.state.ball.holder, guestGuard.id);
+  m.update(1 / 120, {}, { pass: true, z: 0.9 });
+  m.update(1 / 120, {}, { z: 0.9 });
+  assert.notEqual(m.state.awayControlled, guestGuard.id);
+  assert.equal(m.state.lastEvent.type, "pass");
+  assert.equal(m.state.lastEvent.team, 1);
+  until(m, (s) => s.ball.holder === s.awayControlled, 80);
+  assert.equal(m.state.chemistry[1].value, 8);
+  assert.equal(m.state.chemistry[0].value, 0);
+});
+
+test("away shot pressure, shot guide, score, stats and events appear in the guest's court coordinates", () => {
+  const m = fixture({ multiplayer: true });
+  const s = m.state;
+  s.shotClock = 0.001;
+  m.update(1 / 60);
+  until(m, (s) => s.phase === "live", 70);
+  const shooter = s.players.find((p) => p.id === s.ball.holder);
+  shooter.x = -8.8;
+  shooter.z = 1.2;
+  for (const p of s.players.filter((p) => p.team === 0)) {
+    p.x = 9;
+    p.z = -3;
+  }
+  const power = pullShotGuide(shooter).target;
+  for (let i = 0; i < 65; i++)
+    m.update(1 / 60, i % 2 ? {} : aim, { pullShot: { phase: "aim", power, aim: 0 } });
+  const guest = viewForSide(s, 1);
+  assert.equal(guest.possession, 0);
+  assert.equal(guest.controlled, s.ball.holder);
+  assert.equal(guest.teams[0], s.teams[1]);
+  assert.equal(guest.playCall, s.awayPlayCall);
+  assert.deepEqual(
+    guest.players.map((p) => p.id),
+    s.players.map((p) => p.id),
+  );
+  assert.deepEqual(
+    guest.players.map((p) => [p.team, p.x, p.z, p.vx, p.vz, p.heading]),
+    s.players.map((p) => [1 - p.team, -p.x, -p.z, -p.vx, -p.vz, p.heading + Math.PI]),
+  );
+  assert.equal(guest.ball.x, -s.ball.x);
+  assert.equal(guest.ball.z, -s.ball.z);
+  assert.ok(guest.shotPressure.remaining < guest.shotPressure.limit);
+  assert.equal(guest.shotGuide.releaseX, -s.shotGuide.releaseX);
+  assert.equal(guest.shotGuide.targetZ, -s.shotGuide.targetZ);
+  m.update(1 / 120, release, { pullShot: { phase: "release", power, aim: 0 } });
+  m.update(1 / 120);
+  assert.equal(viewForSide(s, 1).shotFeedback.text, "Clean release");
+  assert.equal(s.shotFeedback, null);
+  until(m, (s) => s.lastEvent.type === "score", 90);
+  assert.deepEqual(s.score, [0, 2]);
+  const result = viewForSide(s, 1);
+  assert.deepEqual(result.score, [2, 0]);
+  assert.equal(result.events.at(-1).team, 0);
+  assert.equal(result.lastEvent.playerId, shooter.id);
+  assert.equal(result.teamStats[0].points, 2);
+  assert.equal(s.events.at(-1).team, 1);
+});
+
+test("an away-side overhold gives the host the ball and displays the warning on the guest", () => {
+  const m = fixture({ multiplayer: true });
+  m.state.shotClock = 0.001;
+  m.update(1 / 60);
+  until(m, (s) => s.phase === "live", 70);
+  const shooter = m.state.players.find((p) => p.id === m.state.awayControlled);
+  const defender = controlled(m);
+  defender.x = shooter.x - 1.1;
+  defender.z = shooter.z;
+  for (let i = 0; i < 90; i++) m.update(1 / 60, {}, aim);
+  assert.ok(viewForSide(m.state, 1).shotPressure.warning);
+  for (let i = 0; i < 6; i++) m.update(1 / 60, {}, aim);
+  assert.equal(m.state.ball.holder, defender.id);
+  assert.equal(m.state.teamStats[1].turnovers, 1);
+  assert.equal(viewForSide(m.state, 1).shotFeedback.text, "Held too long · stripped");
+});
+
+test("tightly marked jumpers lose the automatic make while open, well-aimed releases stay reliable", () => {
+  function attempts(gap, legacyPressure) {
+    let makes = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const m = fixture({ multiplayer: true, seed });
+      const p = controlled(m);
+      p.x = 5.4;
+      p.z = 0;
+      for (const d of m.state.players.filter((p) => p.team === 1)) {
+        d.x = -9;
+        d.z = 5;
+      }
+      guardAt(m, gap);
+      m.update(1 / 60, {
+        legacyPressure,
+        pullShot: { phase: "release", aim: 0, power: pullShotGuide(p).target },
+      });
+      until(m, (s) => withEvent(s, "miss") || withEvent(s, "score"), 100);
+      makes += m.state.teamStats[0].fgm;
+    }
+    return makes;
+  }
+  assert.equal(attempts(1.55, true), 30);
+  const contested = attempts(1.55, false);
+  assert.ok(contested < 29 && contested >= 12);
+  assert.equal(attempts(3.2, false), 30);
 });

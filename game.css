@@ -350,8 +350,94 @@ a {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.quickCard .arrow {
+.modeChoices {
+  display: grid;
+  margin: 1.2rem 0 0.5rem;
+  border-top: 1px solid var(--rule);
+}
+.modeChoices button {
+  padding: 15px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+}
+.modeChoices button b {
+  font-size: 1.1rem;
+  letter-spacing: -0.035em;
+}
+.modeChoices button small {
+  grid-row: 2;
+  color: var(--secondary);
+  font-size: 0.83rem;
+}
+.modeChoices button::after {
+  content: "→";
+  grid-column: 2;
+  grid-row: 1/3;
+  align-self: center;
+  color: var(--green);
+}
+.modeChoices button:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.setupLink {
+  padding: 12px 0;
+  margin: 0;
+}
+.signalField {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  padding: 9px;
+  font: 16px var(--display);
+  color: var(--ink);
+  background: var(--white);
+}
+.signalField[readonly] {
+  color: var(--secondary);
+}
+.signalShare {
+  margin: 0.45rem 0 0.65rem;
+}
+.lobbyHint,
+.lobbyStatus {
+  font-size: 0.86rem;
+}
+.lobbyStatus:empty {
   display: none;
+}
+.clubScout {
+  display: grid;
+  gap: 3px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.clubScout small {
+  color: var(--secondary);
+}
+.friendWait {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: #101c18db;
+  color: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+}
+.feedback.underPressure {
+  background: var(--mint);
+  color: var(--ink);
 }
 .modeGlyph {
   position: relative;

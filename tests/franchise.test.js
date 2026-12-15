@@ -9,6 +9,7 @@ import {
   LEGACY_FRANCHISE_SAVE_KEY,
   createFranchise,
   nextFixture,
+  seasonSchedule,
   getTeam,
   getStandings,
   rotatePlayer,
@@ -109,6 +110,35 @@ test("invalid scores, stale fixtures and duplicate completions cannot award resu
   assert.equal(updated.history.length, 1);
   assert.equal(initial.history.length, 0);
   assert.equal(updated.funds, initial.funds + 2);
+});
+
+test("the office schedule previews the playable fixtures and keeps each result in club order", () => {
+  for (const team of TEAMS) {
+    let career = createFranchise(team.id, 37);
+    const opponents = seasonSchedule(career).map((row) => row.opponentId);
+    assert.equal(new Set(opponents).size, 5);
+    for (let i = 0; i < opponents.length; i++) {
+      const schedule = seasonSchedule(career);
+      assert.deepEqual(
+        schedule.filter((row) => row.upNext),
+        [schedule[i]],
+      );
+      assert.equal(opponents[i], nextFixture(career).away.id);
+      assert.deepEqual(
+        schedule.map((row) => row.opponentId),
+        opponents,
+      );
+      assert.ok(schedule.slice(i).every((row) => row.score === null));
+      career = play(career, i % 2 === 0);
+      assert.deepEqual(seasonSchedule(career)[i].score, i % 2 === 0 ? [42, 21] : [21, 42]);
+    }
+    assert.ok(seasonSchedule(career).every((row) => row.score && !row.upNext));
+    while (nextFixture(career)) career = play(career, true);
+    const next = startNextSeason(career);
+    assert.ok(seasonSchedule(next).every((row) => row.score === null));
+    assert.equal(seasonSchedule(next)[0].opponentId, nextFixture(next).away.id);
+    assert.equal(next.honors.length, 1);
+  }
 });
 
 test("benched personnel can start, upgrades affect playable team and funds, updates are immutable", () => {
@@ -214,6 +244,8 @@ test("corrupt and denied storage recover, stale tabs cannot overwrite newer save
   assert.ok(saveFranchise(slot, trained));
   assert.equal(saveFranchise(slot, initial), false);
   assert.equal(saveFranchise(slot, rotated), false);
+  assert.equal(saveFranchise(slot, createFranchise("backspin", 7)), false);
+  assert.equal(saveFranchise(slot, createFranchise("crosscut", 3)), false);
   assert.deepEqual(loadFranchise(slot), trained);
   const bad = { ...trained, rotation: [trained.rotation[0]] };
   assert.equal(saveFranchise(slot, bad), false);

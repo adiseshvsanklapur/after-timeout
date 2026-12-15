@@ -2,7 +2,7 @@
 
 ## What a possession should feel like
 
-The left thumb takes the guard into space. The right thumb starts on the ball grip, draws back to the range of the shot, and releases toward the basket. A defender can still close that space. Holding a completed draw for another half second does not add power. On the next trip the same guard can sell the drive, flick a pass to the wing or hit the rolling big.
+The left thumb takes the guard into space. The right thumb starts on the ball grip, draws back to the range of the shot, and releases toward the basket. Holding a completed draw keeps its power steady. In a match, a gather lasts about 1.6 to 2.1 seconds depending on defensive spacing. A “Release now” cue precedes a strip or turnover. Shootaround stays untimed. On the next trip the same guard can sell the drive, flick a pass to the wing or hit the rolling big.
 
 The original phone controls borrowed a keyboard timing meter and mapped it to three buttons. This release makes touch the primary way to create a shot. Keep the daily comeback, franchise, offline play and shared score targets as the places to use that skill.
 

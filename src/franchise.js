@@ -129,6 +129,29 @@ function scheduleFor(career) {
   return newSchedule(career.seed, career.season);
 }
 
+export function seasonSchedule(career) {
+  return scheduleFor(career).map((round, index) => {
+    const pair = round.find((game) => game.includes(career.teamId));
+    const opponentId = pair.find((id) => id !== career.teamId);
+    const game = career.games.find(
+      (g) =>
+        g.stage === "regular" &&
+        g.round === index &&
+        pair.includes(g.homeId) &&
+        pair.includes(g.awayId),
+    );
+    return {
+      opponentId,
+      score: game
+        ? game.homeId === career.teamId
+          ? [game.homeScore, game.awayScore]
+          : [game.awayScore, game.homeScore]
+        : null,
+      upNext: career.stage === "regular" && index === career.round,
+    };
+  });
+}
+
 export function createFranchise(teamId = TEAMS[0].id, seed) {
   const team = CLUBS.get(teamId);
   if (!team) throw new RangeError("Unknown franchise team.");
@@ -521,13 +544,13 @@ export function saveFranchise(storage, career) {
     const serialized = JSON.stringify(career);
     if (raw === serialized) return true;
     const earlier = safelyRead(raw) ?? safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY));
-    // Reject stale snapshots and competing updates to the same revision.
+    // The single slot belongs to the first club created on this device.
+    // Reject another tab's new career or conflicting write to the same revision.
     if (
       earlier &&
-      earlier.teamId === career.teamId &&
-      earlier.seed === career.seed &&
-      earlier.revision >= career.revision &&
-      JSON.stringify(earlier) !== serialized
+      (earlier.teamId !== career.teamId ||
+        earlier.seed !== career.seed ||
+        (earlier.revision >= career.revision && JSON.stringify(earlier) !== serialized))
     )
       return false;
     storage.setItem(FRANCHISE_SAVE_KEY, serialized);

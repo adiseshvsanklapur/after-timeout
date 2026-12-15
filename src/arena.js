@@ -411,7 +411,7 @@ function athlete(ctx, P, p, kit, ball, time, power) {
   // Convert to the lens basis for front/back kit details and profile shading.
   const cs = P.direction * wz,
     sn = -P.direction * wx;
-  const shootingSide = p.team === 0 ? 1 : -1;
+  const shootingSide = p.shootingSide ?? (p.team === 0 ? 1 : -1);
   const progress = clamp(1 - (p.actionTimer || 0) / (p.actionDuration || 1), 0, 1);
   const move = clamp(Number(p.moving) || 0, 0, 10);
   const phase = Number.isFinite(p.phase) ? p.phase : time * (5 + move * 0.95) + (key % 19);

@@ -2,7 +2,7 @@
 
 Down three. Forty-five seconds. You have the ball. Play five-on-five in the Rimwake House League, then give a friend the same comeback and a score to beat.
 
-**[Play the daily comeback](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today)** · [Try Shootaround](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround) · [League revamp plan](LEAGUE.md)
+**[Play the daily comeback](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today)** · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try Shootaround](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround)
 
 ![Backspin completes three passes and an assisted basket against Slipstream, raising team chemistry from 0 to 28](media/gameplay.webp)
 
@@ -18,7 +18,9 @@ At **100 chemistry**, a pass can travel **12% faster**. An open shot released wi
 
 Start in **Shootaround**. Put your thumb on **Pull ↓**, drag down until the projected arc reaches the rim, then lift. Try the elbow and the wing. The longer shot takes a longer pull. A slight leftward draw sends your release right. Return to the starting point and lift to cancel. Keep your thumb still and the aim and power stay steady.
 
-In a match the left stick still works while you gather. A defender can close the gap before you release. Tap Pass to find an available teammate, or flick from Pass toward a teammate while driving in a different direction. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
+In a match the left stick still works while you gather. You have about **1.6–2.1 seconds** to release, depending on the space to the nearest defender. **Release now** appears in the last 0.65 seconds. At the limit a close defender strips the ball, or the other team gets an inbound. Canceling and redrawing on the same catch uses the remaining gather time. Shootaround gives you unlimited time to line up the shot.
+
+Tap Pass to find an available teammate, or flick from Pass toward a teammate while driving in a different direction. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
 
 Call **Screen** once per quarter. Watch the marked teammate plant. If the defender follows you, release the stick and pass as the screener rolls to the basket. If the defender stays home, keep the ball and turn the corner.
 
@@ -28,10 +30,18 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 | --- | --- |
 | **Shootaround** | Repeat open looks at the rim, from the elbow or on the wing. See your makes, attempts and release feedback. Each session starts fresh. |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved on this device. Choose **Challenge a friend** after the buzzer. Their link displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
-| **Quick game** | Play four quarters and overtime if needed. **Set matchup** selects the clubs and 45-, 60-, or 90-second quarters. The game remembers that choice. |
-| **Franchise** | Pick one of six Rimwake clubs, choose five starters from seven players, spend development credits, and play a five-game season. The top four play for the title. Local saves keep your roster, honors and interrupted fixtures. |
+| **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the two clubs and 45-, 60-, or 90-second quarters. Tied games go to overtime. |
+| **Franchise** | In **Season**, play or resume the next fixture and see all five opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. The top four play for the title. |
 
-The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic. Fouls, free throws and midgame substitutions are outside this release. Friend scores travel in the URL and are intended for casual comparisons.
+The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic.
+
+### Play a friend
+
+1. Open **Quick game → Play a friend → Host a game** and share the invite privately. Keep the original tab open.
+2. The other player opens the invite, taps **Create reply**, and sends the reply code back.
+3. The host pastes the code and taps **Connect & play**. Each player sees their own club in green and controls it on offense and defense. Opening a timeout pauses the game for both players. Leaving ends the exhibition.
+
+The invite expires after five minutes. Both browsers connect directly using a WebRTC data channel. A STUN server helps discover routes. Some school, work or carrier networks need a relay, which this release does not provide. If a connection fails, try the same Wi-Fi or another network and create a fresh invite. The host runs the simulation and sends the other player the court, clock, events and box score.
 
 ## Phone and keyboard
 

@@ -1,12 +1,20 @@
-import { TEAMS, TRAINING_COST, getTeam, getStandings, nextFixture } from "./franchise.js";
+import {
+  TEAMS,
+  TRAINING_COST,
+  getTeam,
+  getStandings,
+  nextFixture,
+  seasonSchedule,
+} from "./franchise.js";
 
 const skills = { shoot: "Shooting", defense: "Defense", speed: "Speed", finish: "Finishing" };
-const results = {
+const outcomes = {
   champion: "League champions",
   "runner-up": "League runners-up",
   semifinalist: "Semifinal finish",
-  "missed playoffs": "Regular season complete",
+  "missed playoffs": "Missed playoffs",
 };
+const sections = ["Season", "Roster", "League"];
 
 export function mountOffice(
   root,
@@ -20,254 +28,351 @@ export function mountOffice(
     onHome,
     hasCheckpoint = false,
     saveMessage = "",
+    view = {},
   },
 ) {
   const doc = root.ownerDocument;
-  const clubs = new Map(teamList.map((team) => [team.id, team]));
+  const clubs = new Map(teamList.map((club) => [club.id, club]));
   const team = getTeam(career);
   const fixture = nextFixture(career);
   const standings = getStandings(career);
   const record = standings.find((row) => row.teamId === career.teamId);
-  const latest = career.honors.at(-1);
+  const priorFocus = root.contains(doc.activeElement) ? doc.activeElement.id : "";
+  view.tab ??= "Season";
+  view.skill ??= "shoot";
 
   function el(tag, text, cls) {
     const node = doc.createElement(tag);
-    if (text !== undefined) node.textContent = String(text);
+    if (text !== undefined) node.textContent = text;
     if (cls) node.className = cls;
     return node;
   }
-  function button(text, callback, cls) {
-    const b = el("button", text, cls);
-    b.type = "button";
-    b.addEventListener("click", () => callback?.());
-    return b;
+  function button(label, action, cls) {
+    const node = el("button", label, cls);
+    node.type = "button";
+    node.addEventListener("click", action);
+    return node;
   }
-  function section(title, className = "panel") {
-    const node = el("section", undefined, className);
+  function select(label, id, options, value) {
+    const wrapper = el("label", label, "officeField");
+    const control = el("select");
+    control.id = id;
+    for (const [key, label] of options) {
+      const option = el("option", label);
+      option.value = key;
+      control.append(option);
+    }
+    if (value && options.some(([key]) => key === value)) control.value = value;
+    wrapper.append(control);
+    return { wrapper, control };
+  }
+  function section(title, description) {
+    const node = el("section", undefined, "officeSection");
     node.append(el("h2", title));
+    if (description) node.append(el("p", description, "officeNote"));
     return node;
   }
-  function clubTag(club) {
-    const mark = el("span", club.short, "clubTag");
-    mark.setAttribute("aria-hidden", "true");
-    return mark;
-  }
-  function table(columns, title) {
-    const table = el("table"),
-      header = el("thead"),
-      row = el("tr"),
-      body = el("tbody");
-    table.setAttribute("aria-label", title);
-    for (const name of columns) {
-      const heading = el("th", name);
-      heading.scope = "col";
-      row.append(heading);
+  function table(label, columns) {
+    const node = el("table", undefined, "officeTable");
+    node.setAttribute("aria-label", label);
+    const thead = node.createTHead();
+    const headings = thead.insertRow();
+    for (const col of columns) {
+      const th = el("th", col);
+      th.scope = "col";
+      headings.append(th);
     }
-    header.append(row);
-    table.append(header, body);
-    return { table, body };
+    return { node, rows: node.createTBody() };
   }
-  function select(parent, name, options) {
-    const label = el("label", name);
-    const field = el("select");
-    field.setAttribute("aria-label", name);
-    for (const [value, text] of options) {
-      const option = el("option", text);
-      option.value = value;
-      field.append(option);
-    }
-    field.disabled = hasCheckpoint;
-    label.append(field);
-    parent.append(label);
-    return field;
-  }
-  function details(parent, title) {
-    const node = el("details");
-    const summary = el("summary", title, "utilityButton");
-    summary.style.cursor = "pointer";
-    node.append(summary);
-    parent.append(node);
-    return node;
+  function scoreText(score) {
+    const [us, them] = score;
+    return (us > them ? "W" : "L") + " · " + us + "–" + them;
   }
 
-  root.classList.add("frontOffice");
-  const head = el("div", undefined, "screenHead"),
-    intro = el("div");
-  intro.append(
-    el("p", `Rimwake House League · Season ${career.season}`, "eyebrow"),
-    el("h1", team.fullName),
+  const head = el("header", undefined, "officeHead");
+  const clubHeading = el("div");
+  clubHeading.append(
+    el("p", "Franchise / Season " + career.season, "officeKicker"),
+    el("h1", team.name),
   );
-  intro.append(
-    el("p", `${record.wins}–${record.losses} record · ${career.funds} development credits`),
-  );
-  head.append(intro, button("Back to arena", onHome, "utilityButton"));
-
-  const grid = el("div", undefined, "officeGrid"),
-    league = el("div"),
-    roster = el("div");
-  grid.append(league, roster);
-  const next = el("section", undefined, "panel nextGame");
-  league.append(next);
-  if (fixture) {
-    next.append(el("span", fixture.roundLabel, "eyebrow"), el("h2", "vs. " + fixture.away.name));
-    const status =
-      fixture.stage === "regular"
-        ? `Regular season · Top four qualify for the playoffs`
-        : fixture.stage === "semifinal"
-          ? "Single elimination · Winner advances to the league final"
-          : "Championship game · Winner takes the league title";
-    next.append(el("p", status));
-    const actions = el("div", undefined, "buttons");
-    actions.append(button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "primary"));
-    next.append(actions);
-  } else if (latest) {
-    next.append(el("span", "Final result", "eyebrow"), el("h2", results[latest.result]));
-    next.append(
-      el("p", `${clubs.get(latest.championId).fullName} won the season ${latest.season} title.`),
-    );
-    const actions = el("div", undefined, "buttons");
-    actions.append(button("Start season " + (career.season + 1), onNextSeason, "primary"));
-    next.append(actions);
+  const stats = el("dl", undefined, "officeSummary");
+  for (const [label, value] of [
+    ["Record", record.wins + "–" + record.losses],
+    ["Credits", career.funds],
+  ]) {
+    const item = el("div");
+    item.append(el("dt", label), el("dd", value));
+    stats.append(item);
   }
+  head.append(clubHeading, stats);
+  const tabs = el("div", undefined, "officeTabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Franchise sections");
+  const content = el("div", undefined, "officeContent");
+  content.id = "office-content";
+  content.setAttribute("role", "tabpanel");
+  content.tabIndex = 0;
+  const footer = el("footer", undefined, "officeFoot");
+  const status = el("span", saveMessage || "Franchise saved in this browser");
+  status.setAttribute("role", "status");
+  footer.append(status, button("Back to arena", onHome, "officeBack"));
 
-  const board = section("League standings"),
-    ranking = table(["#", "Club", "W", "L", "+ / −"], "League standings");
-  for (const row of standings) {
-    const club = clubs.get(row.teamId);
-    const tr = el("tr", undefined, row.teamId === career.teamId ? "yourTeam" : "");
-    const name = el("td");
-    name.append(clubTag(club), doc.createTextNode(club.name));
-    tr.append(
-      el("td", row.rank),
-      name,
-      el("td", row.wins),
-      el("td", row.losses),
-      el("td", row.differential > 0 ? "+" + row.differential : row.differential),
-    );
-    ranking.body.append(tr);
-  }
-  board.append(ranking.table);
-  league.append(board);
-
-  if (career.playoffSeeds.length) {
-    const playoffs = section("Playoff bracket");
-    const [a, b, c, d] = career.playoffSeeds;
-    const rows = table(["Round", "Matchup", "Result"], "Playoff bracket");
-    function playoffRow(stage, label, pair) {
-      const game = career.games.find(
-        (g) => g.stage === stage && pair.includes(g.homeId) && pair.includes(g.awayId),
+  function season() {
+    const card = el("section", undefined, "officeFixture");
+    const copy = el("div");
+    if (fixture) {
+      const label = hasCheckpoint ? "Game in progress" : "Up next";
+      const stage = fixture.stage === "regular" ? "Regular season" : "Playoffs";
+      copy.append(
+        el("p", label, "officeKicker"),
+        el("h2", "vs. " + fixture.away.name),
+        el("p", stage + " · " + fixture.roundLabel),
       );
-      const [one, two] = game ? [game.homeId, game.awayId] : pair;
-      const tr = el("tr");
-      tr.append(
-        el("td", label),
-        el("td", clubs.get(one).short + " · " + clubs.get(two).short),
-        el("td", game ? game.homeScore + "–" + game.awayScore : "Upcoming"),
+      card.append(copy, button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "officePlay"));
+    } else {
+      const honor = career.honors.at(-1);
+      copy.append(
+        el("p", "Season " + career.season + " complete", "officeKicker"),
+        el("h2", outcomes[honor.result]),
+        el("p", clubs.get(honor.championId).name + " won the league title."),
       );
-      rows.body.append(tr);
+      card.append(copy, button("Start season " + (career.season + 1), onNextSeason, "officePlay"));
     }
-    playoffRow("semifinal", "Semifinal", [a, d]);
-    playoffRow("semifinal", "Semifinal", [b, c]);
-    if (career.finalists.length === 2) playoffRow("final", "Final", career.finalists);
-    playoffs.append(rows.table);
-    league.append(playoffs);
-  }
-  const seasonGames = career.history.filter((g) => g.season === career.season);
-  if (seasonGames.length) {
-    const schedule = section("Game log"),
-      log = table(["Round", "Opponent", "Result"], "This season’s results");
-    for (const [i, game] of seasonGames.entries()) {
-      const row = el("tr");
+    const calendar = section("Schedule", "The top four clubs advance after five games.");
+    const list = el("ol", undefined, "officeSchedule");
+    function addFixture(round, opponentId, result, upNext) {
+      const row = el("li", undefined, upNext ? "currentFixture" : "");
+      if (upNext) row.setAttribute("aria-current", "step");
       row.append(
-        el(
-          "td",
-          game.stage === "regular"
-            ? "Game " + (i + 1)
-            : game.stage === "final"
-              ? "Final"
-              : "Semifinal",
-        ),
-        el("td", clubs.get(game.opponentId).name),
-        el("td", (game.won ? "W  " : "L  ") + game.homeScore + "–" + game.awayScore),
+        el("span", round),
+        el("strong", clubs.get(opponentId).name),
+        el("span", result || (upNext ? (hasCheckpoint ? "In progress" : "Up next") : "Scheduled")),
       );
-      log.body.prepend(row);
+      list.append(row);
     }
-    schedule.append(log.table);
-    league.append(schedule);
-  }
-  if (career.honors.length) {
-    const archive = section("Season history");
-    const past = table(["Year", "Record", "Outcome"], "Season history");
-    for (const honor of career.honors) {
-      const tr = el("tr");
-      tr.append(
-        el("td", honor.season),
-        el("td", honor.wins + "–" + honor.losses),
-        el("td", results[honor.result]),
-      );
-      past.body.prepend(tr);
-    }
-    archive.append(past.table);
-    league.append(archive);
-  }
-
-  const lineup = section("Rotation");
-  roster.append(lineup);
-  for (const [index, player] of team.players.entries()) {
-    if (index === 0 || index === 5)
-      lineup.append(el("h3", index === 0 ? "Starting five" : "Bench"));
-    const row = el("div", undefined, "rosterLine");
-    const name = el("div");
-    name.append(
-      el("b", player.name),
-      el(
-        "small",
-        `Shot ${player.shoot} · Defense ${player.defense} · Speed ${player.speed} · Finish ${player.finish}`,
-      ),
+    seasonSchedule(career).forEach((row, i) =>
+      addFixture("Game " + (i + 1), row.opponentId, row.score && scoreText(row.score), row.upNext),
     );
-    row.append(el("span", player.number, "jersey"), name, el("b", player.position));
-    lineup.append(row);
+    for (const game of career.history.filter(
+      (g) => g.season === career.season && g.stage !== "regular",
+    )) {
+      addFixture(
+        game.stage === "semifinal" ? "Semifinal" : "Final",
+        game.opponentId,
+        scoreText([game.homeScore, game.awayScore]),
+        false,
+      );
+    }
+    if (fixture && fixture.stage !== "regular") {
+      addFixture(
+        fixture.stage === "semifinal" ? "Semifinal" : "Final",
+        fixture.away.id,
+        null,
+        true,
+      );
+    }
+    calendar.append(list);
+    content.append(card, calendar);
   }
-  if (hasCheckpoint) lineup.append(el("p", "The lineup is locked for the game in progress."));
-  const changes = details(lineup, "Edit starting five");
-  const options = (group) => group.map((p) => [p.id, p.name + " · " + p.position]);
-  const starter = select(changes, "Move to bench", options(team.players.slice(0, 5)));
-  const substitute = select(changes, "Move into starting five", options(team.players.slice(5)));
-  const swap = button(
-    "Swap players",
-    () => onRotate?.(starter.value, substitute.value),
-    "secondary",
-  );
-  swap.disabled = hasCheckpoint;
-  const swapButtons = el("div", undefined, "buttons");
-  swapButtons.append(swap);
-  changes.append(swapButtons);
 
-  const training = section("Player development");
-  training.append(
-    el(
-      "p",
-      `Spend ${TRAINING_COST} credits to add 3 rating points to one skill, up to 99. Each game earns a credit. Wins earn one more.`,
-    ),
-  );
-  const athlete = select(training, "Player", options(team.players));
-  const stat = select(training, "Skill", Object.entries(skills));
-  const train = button("Train player", () => onTrain?.(athlete.value, stat.value), "primary");
-  const preview = el("p", undefined, "dataLabel");
-  function updatePreview() {
-    const rating = team.players.find((p) => p.id === athlete.value)[stat.value];
-    preview.textContent = `${skills[stat.value]} · ${rating} → ${Math.min(99, rating + 3)} · ${career.funds} credits available`;
-    train.disabled = hasCheckpoint || career.funds < TRAINING_COST || rating >= 99;
+  function playerEditor(player, isStarter) {
+    const body = el("div", undefined, "officePlayerDetail");
+    body.id = "office-player-detail";
+    const ratings = el("dl", undefined, "officeRatings");
+    for (const [skill, label] of Object.entries(skills)) {
+      const stat = el("div");
+      stat.append(el("dt", label), el("dd", player[skill]));
+      ratings.append(stat);
+    }
+    body.append(ratings);
+    if (hasCheckpoint) {
+      body.append(
+        el("p", "The rotation and ratings are locked until this game ends.", "officeNote"),
+      );
+      return body;
+    }
+    const training = el("div", undefined, "officeAction");
+    const skill = select("Train a skill", "office-skill", Object.entries(skills), view.skill);
+    const train = button("", () => onTrain(player.id, skill.control.value), "officeButton");
+    train.id = "office-train";
+    const preview = el("p", undefined, "officeNote");
+    function updateTraining() {
+      view.skill = skill.control.value;
+      const rating = player[view.skill];
+      const newRating = Math.min(99, rating + 3);
+      const shortfall = TRAINING_COST - career.funds;
+      train.disabled = shortfall > 0 || newRating === rating;
+      train.textContent = "Train · " + TRAINING_COST + " credits";
+      preview.textContent =
+        newRating === rating
+          ? "This skill is at its maximum."
+          : skills[view.skill] +
+            " " +
+            rating +
+            " → " +
+            newRating +
+            (shortfall > 0
+              ? ". Earn " + shortfall + " more credit" + (shortfall === 1 ? "" : "s") + " to train."
+              : "");
+    }
+    skill.control.addEventListener("change", updateTraining);
+    updateTraining();
+    training.append(skill.wrapper, train, preview);
+    const rotation = el("div", undefined, "officeAction");
+    const peers = isStarter ? team.players.slice(5) : team.players.slice(0, 5);
+    const sub = select(
+      isStarter ? "Send to bench for" : "Start in place of",
+      "office-swap-target",
+      peers.map((p) => [p.id, p.name + " · " + p.position]),
+      view.swapId,
+    );
+    sub.control.addEventListener("change", () => {
+      view.swapId = sub.control.value;
+    });
+    const swap = button(
+      "Swap players",
+      () => {
+        if (isStarter) onRotate(player.id, sub.control.value);
+        else onRotate(sub.control.value, player.id);
+      },
+      "officeButton",
+    );
+    swap.id = "office-swap";
+    rotation.append(sub.wrapper, swap);
+    body.append(training, rotation);
+    return body;
   }
-  athlete.addEventListener("change", updatePreview);
-  stat.addEventListener("change", updatePreview);
-  updatePreview();
-  const trainButtons = el("div", undefined, "buttons");
-  trainButtons.append(train);
-  training.append(preview, trainButtons);
-  roster.append(training);
-
-  const save = el("p", saveMessage || "Save location · This browser", "dataLabel");
-  save.setAttribute("role", "status");
-  root.replaceChildren(head, grid, save);
+  function roster() {
+    const lineup = section("Rotation", "Select a player to manage their skills and lineup spot.");
+    for (const [i, player] of team.players.entries()) {
+      const isStarter = i < 5;
+      if (i === 0 || i === 5)
+        lineup.append(el("h3", isStarter ? "Starting five" : "Bench", "officeGroup"));
+      const expanded = view.playerId === player.id;
+      const toggle = button(
+        "",
+        () => {
+          view.playerId = expanded ? null : player.id;
+          view.swapId = null;
+          render();
+          doc.getElementById(toggle.id)?.focus();
+        },
+        "officePlayer",
+      );
+      toggle.id = "office-" + player.id;
+      toggle.setAttribute("aria-expanded", String(expanded));
+      if (expanded) toggle.setAttribute("aria-controls", "office-player-detail");
+      toggle.append(
+        el("span", "#" + player.number, "officeNumber"),
+        el("strong", player.name),
+        el("span", player.position),
+        el("span", expanded ? "−" : "+", "officeChevron"),
+      );
+      toggle.lastChild.setAttribute("aria-hidden", "true");
+      lineup.append(toggle);
+      if (expanded) lineup.append(playerEditor(player, isStarter));
+    }
+    content.append(lineup);
+  }
+  function league() {
+    const board = section(
+      "League standings",
+      "The top four qualify. Ties go to point differential, then points scored.",
+    );
+    const ranking = table("League standings", ["Rank", "Club", "W", "L", "+/−"]);
+    for (const row of standings) {
+      const tr = ranking.rows.insertRow();
+      if (row.teamId === career.teamId) tr.className = "yourTeam";
+      tr.append(
+        el("td", career.round ? row.rank : "–"),
+        el("td", clubs.get(row.teamId).name),
+        el("td", row.wins),
+        el("td", row.losses),
+        el("td", row.differential > 0 ? "+" + row.differential : row.differential),
+      );
+    }
+    board.append(ranking.node);
+    content.append(board);
+    if (career.playoffSeeds.length) {
+      const bracket = section("Playoff bracket");
+      const sheet = table("Playoff bracket", ["Round", "Matchup", "Score"]);
+      const [a, b, c, d] = career.playoffSeeds;
+      function pairing(stage, label, pair) {
+        const game = career.games.find(
+          (g) => g.stage === stage && pair.includes(g.homeId) && pair.includes(g.awayId),
+        );
+        const [one, two] = game ? [game.homeId, game.awayId] : pair;
+        const tr = sheet.rows.insertRow();
+        tr.append(
+          el("td", label),
+          el("td", clubs.get(one).name + " vs. " + clubs.get(two).name),
+          el("td", game ? game.homeScore + "–" + game.awayScore : "Upcoming"),
+        );
+      }
+      pairing("semifinal", "Semifinal", [a, d]);
+      pairing("semifinal", "Semifinal", [b, c]);
+      if (career.finalists.length === 2) pairing("final", "Final", career.finalists);
+      bracket.append(sheet.node);
+      content.append(bracket);
+    }
+    if (career.honors.length) {
+      const history = section("Season history");
+      const archive = table("Season history", ["Season", "Record", "Finish"]);
+      for (const honor of [...career.honors].reverse()) {
+        const tr = archive.rows.insertRow();
+        tr.append(
+          el("td", honor.season),
+          el("td", honor.wins + "–" + honor.losses),
+          el("td", outcomes[honor.result]),
+        );
+      }
+      history.append(archive.node);
+      content.append(history);
+    }
+  }
+  function render() {
+    for (const node of tabs.children) {
+      const active = node.textContent === view.tab;
+      node.setAttribute("aria-selected", String(active));
+      node.tabIndex = active ? 0 : -1;
+      if (active) content.setAttribute("aria-labelledby", node.id);
+    }
+    content.replaceChildren();
+    if (view.tab === "Season") season();
+    else if (view.tab === "Roster") roster();
+    else league();
+  }
+  for (const [i, tab] of sections.entries()) {
+    const control = button(tab, () => {
+      view.tab = tab;
+      render();
+    });
+    control.id = "office-tab-" + tab.toLowerCase();
+    control.setAttribute("role", "tab");
+    control.setAttribute("aria-controls", content.id);
+    control.addEventListener("keydown", (event) => {
+      const keys = {
+        ArrowRight: (i + 1) % 3,
+        ArrowLeft: (i + 2) % 3,
+        Home: 0,
+        End: sections.length - 1,
+      };
+      if (!Object.hasOwn(keys, event.key)) return;
+      event.preventDefault();
+      const target = tabs.children[keys[event.key]];
+      target.click();
+      target.focus();
+    });
+    tabs.append(control);
+  }
+  render();
+  root.replaceChildren(head, tabs, content, footer);
+  if (priorFocus) {
+    const target = doc.getElementById(priorFocus);
+    (target && !target.disabled
+      ? target
+      : doc.getElementById("office-" + view.playerId) ||
+        tabs.querySelector('[aria-selected="true"]')
+    )?.focus({ preventScroll: true });
+  }
 }

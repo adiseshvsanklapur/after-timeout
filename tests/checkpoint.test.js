@@ -10,6 +10,7 @@ import {
   restoreMatch,
   clearTape,
   CHECKPOINT_KEY,
+  CHEMISTRY_CHECKPOINT_KEY,
   LEGACY_CHECKPOINT_KEY,
   STEP,
 } from "../src/checkpoint.js";
@@ -112,7 +113,7 @@ test("a v1 taped match resumes, accepts pull input, and restores the analog flig
   live.update(STEP, recordStep(tape, { pullShot: { phase: "release", power: 0.808, aim: -0.06 } }));
   assert.equal(live.state.lastEvent.type, "shot");
   assert.equal(live.state.lastEvent.power, 0.81);
-  assert.equal(tape.v, 3);
+  assert.equal(tape.v, 4);
   assert.equal(tape.chemistryFrom, old.tick);
   assert.deepEqual(tape.changes[0], old.changes[0]);
   assert.ok(saveTape(store, tape));
@@ -166,7 +167,7 @@ test("defensive edges upgrade a legacy tape and replay contest and steal distinc
     assert.equal(delivered.steal, !!inputs.steal);
     live.update(STEP, delivered);
   }
-  assert.equal(tape.v, 3);
+  assert.equal(tape.v, 4);
   assert.equal(tape.chemistryFrom, 0);
   assert.ok(tape.changes.some((row) => row[3] === 64));
   assert.ok(tape.changes.some((row) => row[3] === 128));
@@ -252,4 +253,57 @@ test("a shipped v2 possession replays original physics, then uses chemistry from
   saved.set(LEGACY_CHECKPOINT_KEY, JSON.stringify({ ...old, revision: old.revision + 1 }));
   clearTape(store, fixture.id, career.revision);
   assert.ok(!saved.has(CHECKPOINT_KEY) && saved.has(LEGACY_CHECKPOINT_KEY));
+});
+
+test("a v3 save with an extended shot gather resumes its exact ball and chemistry before pressure begins", () => {
+  const career = createFranchise("crosscut", 1695),
+    fixture = nextFixture(career);
+  const old = {
+    v: 3,
+    chemistryFrom: 0,
+    fixture: fixture.id,
+    revision: career.revision,
+    tick: 260,
+    changes: [
+      [0, 0, 0, 0],
+      [3, 0, 0, 2],
+      [4, 0, 0, 0],
+      [89, 0, 0, 0, 1, 67, 0],
+    ],
+  };
+  const values = new Map([[CHEMISTRY_CHECKPOINT_KEY, JSON.stringify(old)]]);
+  const storage = {
+    getItem: (key) => values.get(key),
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const match = createMatch(fixture),
+    tape = readTape(storage, fixture, career);
+  restoreMatch(match, tape);
+  // Golden values from the shipped v3 engine after holding for 171 ticks.
+  assert.equal(match.state.ball.holder, "0:crosscut-14");
+  assert.equal(match.state.catchId, 2);
+  assert.deepEqual(
+    match.state.chemistry.map((c) => c.value),
+    [8, 0],
+  );
+  assert.ok(Math.abs(match.state.ball.x - 0.9379449041254752) < 1e-9);
+  assert.ok(Math.abs(match.state.shotGuide.targetZ - 0.8971182293356496) < 1e-9);
+  assert.equal(match.state.shotPressure, null);
+  const input = { pullShot: { phase: "aim", power: 0.67, aim: 0 } };
+  match.update(STEP, recordStep(tape, input));
+  assert.equal(tape.v, 4);
+  assert.equal(tape.chemistryFrom, 0);
+  assert.equal(tape.pressureFrom, old.tick);
+  assert.ok(match.state.shotPressure.remaining > 1.5);
+  assert.ok(saveTape(storage, tape));
+  const restored = createMatch(fixture);
+  restoreMatch(restored, readTape(storage, fixture, career));
+  assert.deepEqual(restored.state, match.state);
+  assert.equal(saveTape(storage, { ...tape, pressureFrom: 0 }), false);
+  // An older tab can still write to v3, but cannot rewind the upgraded match.
+  values.set(CHEMISTRY_CHECKPOINT_KEY, JSON.stringify({ ...old, tick: old.tick + 10 }));
+  assert.equal(readTape(storage, fixture, career).v, 4);
+  clearTape(storage, fixture.id, career.revision);
+  assert.equal(values.size, 0);
 });

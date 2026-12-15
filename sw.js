@@ -2,12 +2,13 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "2b578287b3f52b5b";
+const RELEASE = "24304a8c187d5528";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
-  "sha256-cKxBcoxFRAm/iGtwx3HYZmOXx4mcansZThiMUJqE0b0=",
-  "sha256-dKEoxrkF6+LuilKGEmWwusPckbbxUxGNvbeRD+obSfo=",
+  "sha256-PeVSDNanaZ+j2ahZ2uHNkGH5Wy7/TlU6s9utJmL5Ax0=",
+  "sha256-GxbIHEM9vDAll95/tXH2JJJCASUaq53EwhuRvLeLRYM=",
+  "sha256-bZJHQ0nrTcYxaOGnJdHlCyLUbW5NCMiFQiRszfUeJrc=",
   "sha256-RacuJhj+4m+RP4zPeEBUKfQXSfv9YhgT1FqmubkWrJw=",
   "sha256-tsO6RXHVOTkfYRHYyftwro4/bC3muaTp3kBm+XzcTv0=",
   "sha256-fd4wf6iH/GX/WDDPrad6fezF2ujTyBbJ05uj8a8cTtc=",
@@ -16,25 +17,29 @@ const INTEGRITIES = [
   "sha256-fPpZ+EJlpjqyRJOqtb7FjQm6bINFg3MwpXYeNCE/Pms=",
   "sha256-dx5DqSH2mSsCvqSUxIucnHYGXr8nULmbUJ5eqU+J5nU=",
   "sha256-c+wjEnJIjL2OsZt9KtuFJnPzNYV1kHWLCsIK2ffzwx0=",
-  "sha256-MrA8uT8tYkouUSlU+Rp15b3SVweMQphladfQBOnIL78=",
-  "sha256-ywBP91UNuNvrVEN8esfXAzF1XetOl3E+zxh4Epy1F2E=",
+  "sha256-vwHWXOuXpLj2UT0rwgD4isX8Qw3O3J6wjkTSJLGlUtI=",
+  "sha256-xhANRopcHnYxCgQcz6SRjNN/I/NNYSNdzBIcy1jvgD8=",
+  "sha256-320IcKgtV2ScuO/KFdTYJVlhnXVRFqLxA92AfMNQKUA=",
+  "sha256-VD0FLSOeQAObmApwWRVzP1SewCvN3WSwWFZd1WmLREc=",
+  "sha256-LVA7dkRrHzMJjVKU+3bUM0jHKGpP8/1MaX7x2aVPOS8=",
   "sha256-oDlx6cxxy+eoybMdLWwjs59GjlcHpp8qfEor9qRAKtg=",
   "sha256-LXTZhPJtMSE8WKlq0kL79L6WWE/3vccYhZURZByNTek=",
   "sha256-u9Ji8oyP5lXlMj9pCuxjvyDkHbFodN8uB82MgmuSkWg=",
   "sha256-DyZhMSO82DWIk8N/yi7UpxzojWpbgj0LxGAUv6adFUw=",
-  "sha256-/i/ceQfBj8M5HG2gsc41Cz7H+EoSdBTQK2LNowsNFB8=",
-  "sha256-8H+2XktDJPKX/8IwDvViLX7PUYwIOtuOyo65rVeTk3o=",
-  "sha256-RglG77vZSXTRqGKYFiH1KFOzSJE4hn7WRxTsiZoOwsU=",
+  "sha256-H9Zq5CkcVB5M9TEWu8z/9mU5wV8icdBGFmXt000G4BE=",
+  "sha256-u/XBvy2QQ2incdgO7bbLoxWqyU+6vm55eLJ+HDo9WNc=",
+  "sha256-sBayPdJnLJRgOz5fOLFPiVjCtGj2SS4HjVgn3hDUn7Q=",
   "sha256-0QhVWbX/fckOezbHUfGcwM16CkY7GYkshOB63BXqASQ=",
   "sha256-cI9T0CUwzsAfV8PiH/H3fkgl/ACRNaE6jNscSwT8lbo=",
   "sha256-rXFsnVZh6sPFDErXsRmZhSyxFD50nbRPrPZDIvHjGxE=",
-  "sha256-/aZivM79ma7WBfjYEND7w8DU6iNdOZg7wKnj33gpPsA=",
+  "sha256-slwUrsaNYiDkkpsIJa7LTcNtSvPyrSh5f5FM8UfxmIY=",
   "sha256-hacMXIrS4lRS8MadpXwOjwcz1fddUhilbSdpCSIzmYw=",
   "sha256-3DzHuD7fcWoLf5EYAB4aQ+LmaQX5o7a7Qd068xf8agY=",
 ];
 const FILES = [
   "index.html",
   "game.css",
+  "franchise.css",
   "icon.svg",
   "manifest.webmanifest",
   "fonts/BarlowCondensed-Bold.ttf",
@@ -44,6 +49,9 @@ const FILES = [
   "media/apple-touch.png",
   "src/launch.js",
   "src/game.js",
+  "src/friend-lobby.js",
+  "src/friend-link.js",
+  "src/friend-match.js",
   "src/arena.js",
   "src/court.js",
   "src/mark.js",
