@@ -1216,5 +1216,6 @@ if (location.hash.startsWith("#friend=")) {
     text(el("friendStatus"), "This invite is incomplete. Paste the full link from the host.");
 } else if (linkedDate) clutch(linkedDate === "today" ? undefined : linkedDate, true);
 else if (route.get("mode") === "quick") quickMenu();
+else if (route.get("mode") === "franchise") office();
 else if (route.get("mode") === "comeback") actions.playToday();
 else if (route.get("mode") === "shootaround") beginPractice();

@@ -311,6 +311,8 @@ a {
   padding-right: 6px;
 }
 .modeMain {
+  text-decoration: none;
+  color: inherit;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -1088,6 +1090,7 @@ kbd {
   bottom: calc(196px + env(safe-area-inset-bottom));
 }
 .practiceLaunch {
+  text-decoration: none;
   align-self: stretch;
   min-height: 44px;
   border: 1px solid var(--rule);
