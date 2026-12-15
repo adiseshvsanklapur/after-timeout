@@ -19,8 +19,8 @@ const makeTeam = (name) => ({
 });
 const fixture = (options = {}) =>
   createMatch({
-    home: makeTeam("Harbor"),
-    away: makeTeam("Valley"),
+    home: makeTeam("Backspin"),
+    away: makeTeam("Crosscut"),
     seed: 42,
     quarterSeconds: 45,
     quarters: 4,
@@ -61,6 +61,112 @@ test("movement, burst, aim pass, catch and player control work through live inpu
   assert.equal(m.state.ball.holder, m.state.controlled);
   assert.ok(controlled(m).z > 0);
   assert.equal(m.state.players.find((p) => p.id === passer.id).assists, 0);
+});
+
+function passTo(m, slot) {
+  const holder = controlled(m);
+  const target = m.state.players.find((p) => p.team === holder.team && p.slot === slot);
+  // Place the requested receiver alone on the right wing to make the pass unambiguous.
+  for (const p of m.state.players) {
+    p.x = p.team === holder.team ? 0 : -10;
+    p.z = p === holder ? 0 : p === target ? 5 : -5;
+  }
+  m.update(1 / 60, { pass: true, z: 1 });
+  assert.equal(m.state.controlled, target.id);
+  assert.equal(m.state.ball.holder, null);
+  let travel = 0;
+  while (!m.state.ball.holder && travel < 60) {
+    ticks(m, 1);
+    travel++;
+  }
+  assert.equal(m.state.ball.holder, target.id);
+  return travel;
+}
+
+test("team chemistry rewards new receivers on the catch, caps each possession, and falls on turnovers", () => {
+  const m = fixture();
+  const [home, away] = m.state.chemistry;
+  ticks(m, 1, { pass: true, z: 1 });
+  assert.equal(home.value, 0);
+  until(m, (s) => s.ball.holder !== null, 60);
+  assert.equal(home.value, 8);
+  assert.equal(home.lastChange.reason, "Pass completed");
+  const wing = controlled(m).slot;
+  passTo(m, 0);
+  passTo(m, wing);
+  assert.equal(home.value, 8);
+  for (const mate of m.state.players.filter(
+    (p) => p.team === 0 && p.slot !== 0 && p.slot !== wing,
+  )) {
+    passTo(m, mate.slot);
+  }
+  assert.equal(home.value, 24);
+  assert.equal(away.value, 0);
+  m.state.shotClock = 0.001;
+  ticks(m, 1);
+  assert.equal(home.value, 16);
+  assert.equal(home.lastChange.delta, -8);
+  assert.equal(home.lastChange.reason, "Turnover");
+  assert.equal(m.state.teamStats[0].turnovers, 1);
+  until(m, (s) => s.phase === "live", 80);
+  m.state.shotClock = 0.001;
+  ticks(m, 1);
+  assert.equal(away.value, 0);
+  until(m, (s) => s.phase === "live", 80);
+  passTo(m, wing);
+  assert.equal(home.value, 24);
+  assert.equal(fixture({ practiceSpot: { x: 9, z: 1 } }).state.chemistry, null);
+});
+
+test("chemistry speeds actual pass flight and credits an assisted make once at the rim", () => {
+  const base = fixture(),
+    boosted = fixture();
+  boosted.state.chemistry[0].value = 100;
+  assert.ok(passTo(boosted, 2) < passTo(base, 2));
+  assert.equal(boosted.state.chemistry[0].value, 100);
+  const shooter = controlled(base);
+  shooter.x = 9;
+  shooter.z = 0;
+  for (const p of base.state.players.filter((p) => p.team === 1)) {
+    p.x = -10;
+    p.z = -6;
+  }
+  ticks(base, 1, { pullShot: { phase: "release", power: 0.427, aim: 0 } });
+  assert.equal(base.state.chemistry[0].value, 8);
+  until(base, (s) => s.teamStats[0].fgm === 1, 90);
+  assert.equal(base.state.teamStats[0].assists, 1);
+  assert.equal(base.state.chemistry[0].value, 12);
+  assert.equal(base.state.chemistry[0].lastChange.reason, "Assisted basket");
+  ticks(base, 55);
+  assert.equal(base.state.chemistry[0].value, 12);
+});
+
+test("open catch-and-shoot attempts gain a bounded chemistry bonus while isolation shots do not", () => {
+  function attempt(seed, value, afterPass) {
+    const m = fixture({ seed });
+    if (afterPass) passTo(m, 2);
+    const p = controlled(m);
+    p.x = 5.5;
+    p.z = 0;
+    for (const defender of m.state.players.filter((p) => p.team === 1)) {
+      defender.x = -10;
+      defender.z = 0;
+    }
+    m.state.chemistry[0].value = value;
+    // A marginal pull leaves room for a probability bonus while a badly missed draw stays a miss.
+    ticks(m, 1, { pullShot: { phase: "release", power: 0.53, aim: 0 } });
+    until(m, (s) => withEvent(s, "score") || withEvent(s, "miss"), 100);
+    return m.state.teamStats[0].fgm;
+  }
+  let extraMakes = 0;
+  for (let seed = 1; seed <= 120; seed++) {
+    const neutral = attempt(seed, 0, true),
+      full = attempt(seed, 100, true);
+    assert.ok(full >= neutral);
+    extraMakes += full - neutral;
+    if (seed <= 8) assert.equal(attempt(seed, 0, false), attempt(seed, 100, false));
+  }
+  assert.ok(extraMakes > 0 && extraMakes < 24);
 });
 
 test("fixed-step simulation consumes an edge submitted between ticks exactly once", () => {

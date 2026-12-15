@@ -1,8 +1,9 @@
 import { createCourtTexture } from "./court.js";
+import { TEAMS } from "./franchise.js";
+import { RIMWAKE, drawWake } from "./mark.js";
 
 const TAU = Math.PI * 2;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-const dark = "#131b24";
 const skinTones = [
   "#915534",
   "#673e30",
@@ -12,10 +13,6 @@ const skinTones = [
   "#573626",
   "#cb9979",
   "#814d34",
-];
-const defaultTeams = [
-  { city: "Davis", name: "Sol", short: "DAV", color: "#eab940", accent: "#29223f" },
-  { city: "Oakland", name: "Nightfall", short: "OAK", color: "#558eaa", accent: "#142a3d" },
 ];
 
 function rng(initial) {
@@ -229,16 +226,19 @@ function makeEndWall() {
   c.fillRect(0, 394, 1200, 2);
   c.fillStyle = "#496257";
   c.fillRect(0, 303, 1200, 2);
-  c.fillStyle = "#9be1b5";
-  c.fillRect(405, 303, 390, 2);
+  c.fillStyle = RIMWAKE.green;
+  c.fillRect(0, 303, 1200, 4);
+  // Two signs straddle the stanchion so a normal portrait possession retains
+  // a legible mark on approach from either wing.
   c.fillStyle = "#c8d8cf";
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = "italic 700 20px Arial,sans-serif";
-  c.fillText("RIMWAKE", 331, 348);
-  c.fillStyle = "#4e665d";
-  c.fillRect(847, 345, 27, 2);
-  c.fillRect(880, 345, 7, 2);
+  c.font = 'italic 800 25px Broadcast, "Arial Narrow", sans-serif';
+  c.fillText("RIMWAKE", 467, 351);
+  c.font = '700 20px Score, "Arial Narrow", sans-serif';
+  c.fillText("HOUSE LEAGUE", 748, 351);
+  drawWake(c, 399, 349, 41, RIMWAKE.mint);
+  drawWake(c, 673, 349, 37, RIMWAKE.mint);
   return wall;
 }
 function paintScenery(ctx, P, width, height, floor, wall, low) {
@@ -344,9 +344,9 @@ function hoop(ctx, P, d, ripple = 0) {
     arm = P(d * 12.88, 3.31, 0),
     s = arm.scale;
   ctx.lineCap = "round";
-  segment(ctx, floor, column, "#15202b", s * 0.3);
-  segment(ctx, column, arm, "#263647", s * 0.17);
-  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#506372", s * 0.082);
+  segment(ctx, floor, column, RIMWAKE.ink, s * 0.3);
+  segment(ctx, column, arm, "#293a33", s * 0.17);
+  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#61736a", s * 0.082);
   poly(
     ctx,
     [
@@ -355,7 +355,7 @@ function hoop(ctx, P, d, ripple = 0) {
       [d * 14.5, 1.75, -0.25],
       [d * 15.13, 1.86, -0.25],
     ].map((p) => P(...p)),
-    "#1c2935",
+    "#1e2e27",
   );
   const bx = d * 12.86;
   const panel = (y0, y1, z0, z1, ink, edge, width) =>
@@ -373,7 +373,7 @@ function hoop(ctx, P, d, ripple = 0) {
     );
   panel(2.89, 4.0, -0.915, 0.915, "rgba(174,204,214,.36)", "#d7e4e5", Math.max(0.8, s * 0.035));
   panel(3.05, 3.5, -0.295, 0.295, null, "#f4eee6", Math.max(0.7, s * 0.029));
-  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#344958", s * 0.08);
+  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#384d42", s * 0.08);
   for (let i = 0; i < 9; i++) {
     const a = (i * TAU) / 9;
     const top = P(d * 12.4 + Math.cos(a) * 0.232, 3.045, Math.sin(a) * 0.232);
@@ -590,6 +590,30 @@ function athlete(ctx, P, p, kit, ball, time, power) {
     ],
     kit.panel,
   );
+  // The dark jersey has two side seams. The light jersey has a shoulder
+  // band. Both stay recognizable from the guard's default rear view.
+  if (kit.shoulderBand) {
+    poly(
+      ctx,
+      [
+        { x: shoulder.x - hw * 0.79, y: shoulder.y - s * 0.09 },
+        { x: shoulder.x + hw * 0.79, y: shoulder.y - s * 0.09 },
+        { x: shoulder.x + hw * 0.91, y: shoulder.y },
+        { x: shoulder.x - hw * 0.91, y: shoulder.y },
+      ],
+      kit.piping,
+    );
+  } else {
+    for (const side of [-1, 1]) {
+      segment(
+        ctx,
+        { x: shoulder.x + side * hw * 0.87, y: shoulder.y + s * 0.095 },
+        { x: hip.x + side * ww * 0.85, y: hip.y + s * 0.033 },
+        kit.piping,
+        Math.max(0.65, s * 0.022),
+      );
+    }
+  }
   segment(
     ctx,
     { x: hip.x - ww * 0.88, y: hip.y - s * 0.025 },
@@ -677,23 +701,29 @@ function athlete(ctx, P, p, kit, ball, time, power) {
   }
 }
 function teamKits(home, away) {
-  const kit = (primary, accent, light, word) => {
-    const jersey = light ? "#eee8d7" : primary;
-    return {
-      jersey,
-      word,
-      number: light ? "#202a34" : "#f5f0d6",
-      piping: light ? primary : "#e3dabe",
-      stripe: accent,
-      panel: tint(jersey, -0.25),
-      sleeve: dark,
-    };
-  };
-  const homeKit = kit(home.color, home.accent, false, home.short || home.name);
-  const rgb = parseInt(home.color.slice(1), 16);
-  const luminance = 0.2126 * (rgb >> 16) + 0.7152 * ((rgb >> 8) & 255) + 0.0722 * (rgb & 255);
-  if (luminance > 150) homeKit.number = dark;
-  return [homeKit, kit(away.color, away.accent, true, away.short || away.name)];
+  const { green, mint, paper, ink } = RIMWAKE;
+  return [
+    {
+      word: home.short || home.name,
+      jersey: green,
+      number: paper,
+      piping: mint,
+      stripe: mint,
+      panel: tint(green, -0.22),
+      sleeve: ink,
+      shoulderBand: false,
+    },
+    {
+      word: away.short || away.name,
+      jersey: paper,
+      number: ink,
+      piping: ink,
+      stripe: green,
+      panel: tint(paper, -0.12),
+      sleeve: green,
+      shoulderBand: true,
+    },
+  ];
 }
 function showBall(ctx, P, ball) {
   if (!ball || !Number.isFinite(ball.x)) return;
@@ -749,7 +779,7 @@ function drawShotGuide(ctx, P, guide) {
   if (guide.power < 0.045) return;
   const points = projectShotGuide(P, guide);
   const end = points.pop();
-  const ink = guide.aligned ? "#adffca" : "#fcf9e7";
+  const ink = guide.aligned ? RIMWAKE.mint : RIMWAKE.paper;
   ctx.save();
   let last = null;
   for (const p of points) {
@@ -793,19 +823,19 @@ function playCue(ctx, P, p, stage) {
   ctx.ellipse(foot.x, foot.y, radius, radius * 0.43, 0, 0, TAU);
   ctx.setLineDash([radius * 0.31, radius * 0.22]);
   ctx.lineWidth = Math.max(2.5, radius * 0.18);
-  ctx.strokeStyle = "#48321b";
+  ctx.strokeStyle = RIMWAKE.ink;
   ctx.stroke();
   ctx.lineWidth = Math.max(1.5, radius * 0.095);
-  ctx.strokeStyle = "#ffc45b";
+  ctx.strokeStyle = RIMWAKE.paper;
   ctx.stroke();
   ctx.font = "bold " + fontSize + "px Arial,sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const width = ctx.measureText(label).width + 8,
     height = fontSize + 5;
-  ctx.fillStyle = "#352819";
+  ctx.fillStyle = RIMWAKE.ink;
   ctx.fillRect(head.x - width / 2, head.y - height, width, height);
-  ctx.fillStyle = "#ffc45b";
+  ctx.fillStyle = RIMWAKE.paper;
   ctx.fillText(label, head.x, head.y - height / 2);
   ctx.restore();
 }
@@ -818,7 +848,7 @@ function selection(ctx, P, p, power, attract) {
   ctx.strokeStyle = "#20302b";
   ctx.lineWidth = Math.max(2, w * 0.2);
   ctx.stroke();
-  ctx.strokeStyle = "#adffca";
+  ctx.strokeStyle = RIMWAKE.mint;
   ctx.lineWidth = Math.max(1.4, w * 0.11);
   ctx.stroke();
   if (typeof power === "number" && power > 0) {
@@ -832,7 +862,7 @@ function selection(ctx, P, p, power, attract) {
       -Math.PI * 0.5,
       -Math.PI * 0.5 + TAU * clamp(power, 0, 1),
     );
-    ctx.strokeStyle = "#f1e16b";
+    ctx.strokeStyle = RIMWAKE.paper;
     ctx.lineWidth = 2.6;
     ctx.stroke();
   }
@@ -851,7 +881,7 @@ function selection(ctx, P, p, power, attract) {
     y = g.y + h + 3;
   ctx.fillStyle = "rgba(18,28,30,.9)";
   ctx.fillRect(g.x - tw / 2, y, tw, fs + 4);
-  ctx.fillStyle = "#fffce8";
+  ctx.fillStyle = RIMWAKE.paper;
   ctx.fillText(name, g.x, y + 2);
 }
 
@@ -893,9 +923,9 @@ function offscreenTeammates(ctx, P, state, width, height) {
         { x: x + sign * 11, y },
         { x: x + sign * 7, y: y + 3 },
       ],
-      "#adffca",
+      RIMWAKE.mint,
     );
-    ctx.fillStyle = "#f4f2e9";
+    ctx.fillStyle = RIMWAKE.paper;
     ctx.fillText(target.p.number, x, y + 0.5);
   });
 }
@@ -928,8 +958,8 @@ export function createArena(canvas) {
   function render(state = {}, options = {}) {
     if (destroyed) return;
     const {
-      home = defaultTeams[0],
-      away = defaultTeams[1],
+      home = TEAMS[0],
+      away = TEAMS[1],
       quality = "high",
       camera = "follow",
       attract = false,
@@ -957,9 +987,7 @@ export function createArena(canvas) {
     const dir = focus.direction,
       P = createCourtCamera(w, h, focus, dir, high);
     paintScenery(ctx, P, w, h, floors[dir === 1 ? 0 : 1], wall, low);
-    const key = [home.color, home.accent, home.short, away.color, away.accent, away.short].join(
-      "|",
-    );
+    const key = (home.short || home.name) + "/" + (away.short || away.name);
     if (key !== kitKey) {
       kits = teamKits(home, away);
       kitKey = key;

@@ -49,7 +49,7 @@ Version 0.3 uses the same shot model in Shootaround, Quick game, Daily comeback 
 - At a 390 × 844 viewport in Chrome, a centered 32 px pull made the close shot, 45 px made the elbow jumper and 60 px made the wing three. A deliberately short wing attempt missed. Returning to the grip before lifting kept the session at three makes in four attempts. Those distances describe this viewport and grip size.
 - Two simultaneous browser touch contacts moved the ball handler and drew a shot. A directional pass across the movement direction changed the receiver. Mirrored controls worked with the shooting grip on the left. Rotating to 844 × 390 mid-draw canceled the attempt and the next landscape shot registered once. A desktop visitor could shoot by dragging directly on the upright court.
 - An older franchise resumed at its saved score, quarter and clock. A four-quarter game advanced the season. A completed daily challenge exported its dated scorecard and produced a reply link with the new score.
-- The repository's 56 automated checks passed, including directional misses, shot ownership after a pass, releases between simulation ticks, distinct defensive actions, replay compatibility and offline shell integrity. The [gameplay clip](media/gameplay.webp) records a browser touch gesture in Shootaround.
+- The 56 automated checks for version 0.3 passed, including directional misses, shot ownership after a pass, releases between simulation ticks, distinct defensive actions, replay compatibility and offline shell integrity. The [league revamp](LEAGUE.md) documents the subsequent five-on-five changes.
 
 ## First physical-phone playtest
 

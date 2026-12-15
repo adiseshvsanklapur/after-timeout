@@ -12,10 +12,12 @@ import {
   rotatePlayer,
   startNextSeason,
   FRANCHISE_SAVE_KEY,
+  LEGACY_FRANCHISE_SAVE_KEY,
 } from "./franchise.js";
 import { mountOffice } from "./office.js";
 import { createInputs, screenToCourt } from "./inputs.js";
 import { createAudio } from "./audio.js";
+import { canonicalClubId } from "./league-ids.js";
 import { dailyFixture, downloadScorecard } from "./challenge.js";
 import { readChallengeTarget, compareFinish, shareChallenge } from "./invite.js";
 import { registerGameWorker } from "./install.js";
@@ -28,6 +30,7 @@ import {
   clearTape,
   canExtend,
   CHECKPOINT_KEY,
+  LEGACY_CHECKPOINT_KEY,
   STEP,
 } from "./checkpoint.js";
 
@@ -41,8 +44,7 @@ const text = (node, value) => {
   const s = String(value);
   if (node.textContent !== s) node.textContent = s;
 };
-const fullname = (t) => t.city + " " + t.name;
-const byId = (id) => TEAMS.find((t) => t.id === id);
+const byId = (id) => TEAMS.find((team) => team.id === canonicalClubId(id));
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const practiceSpots = {
   rim: { x: 10.25, z: 0.65 },
@@ -187,7 +189,7 @@ function optionList(selected, excluded = "") {
         '" ' +
         (t.id === selected ? "selected" : "") +
         ">" +
-        escapeHtml(fullname(t)) +
+        escapeHtml(t.fullName) +
         "</option>",
     )
     .join("");
@@ -211,7 +213,7 @@ function hub() {
     el("careerCardText"),
     career
       ? "Season " + career.season + " · " + (nextFixture(career)?.roundLabel ?? "Offseason")
-      : "Build a roster. Play for the title.",
+      : "Take a Rimwake club through the season.",
   );
   showScreen("hub");
 }
@@ -243,8 +245,12 @@ function startGame(game) {
   for (const [i, t] of [config.home, config.away].entries()) {
     const tag = el(i ? "awayTag" : "homeTag");
     text(tag, t.short);
-    tag.style.background = t.color;
-    tag.style.color = contrast(t.color);
+    const side = i ? "Opponent" : "Your team";
+    tag.title = side + " · " + t.fullName;
+    el(i ? "awayChem" : "homeChem").setAttribute(
+      "aria-label",
+      side + ", " + t.fullName + ", chemistry",
+    );
   }
   drawHud();
   el("arena").focus({ preventScroll: true });
@@ -277,14 +283,6 @@ function respot(spot) {
   drawRequested = true;
   drawHud();
 }
-function contrast(color) {
-  const rgb = color
-    .replace("#", "")
-    .match(/../g)
-    .map((s) => parseInt(s, 16) / 255)
-    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] > 0.32 ? "#101418" : "#fff";
-}
 function preferredMatchup() {
   const pref = readSetting("rimwake.exhibition", {});
   const home = byId(pref?.home);
@@ -303,9 +301,9 @@ function quick(home, away, quarterSeconds) {
 function matchup() {
   const saved = preferredMatchup();
   dialog(
-    '<h2>Set matchup</h2><label for="teamHome">Your club</label><select id="teamHome">' +
+    '<p class="smallCaps">Rimwake House League</p><h2>Set matchup</h2><label for="teamHome">Your club · Green</label><select id="teamHome">' +
       optionList(saved.home.id) +
-      '</select><label for="teamAway">Opponent</label><select id="teamAway">' +
+      '</select><label for="teamAway">Opponent · Chalk</label><select id="teamAway">' +
       optionList(saved.away.id, saved.home.id) +
       '</select><label for="length">Quarter length</label><select id="length"><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option></select><div class="buttons"><button class="primary" id="tip">Take the floor ▶</button></div>',
     () => {
@@ -350,9 +348,9 @@ function clutch(day, fromInvite = false) {
         ? '<div class="challengeTarget">Their finish · ' + target[0] + "–" + target[1] + "</div>"
         : "") +
       "<p>You control " +
-      escapeHtml(fullname(fixture.home)) +
+      escapeHtml(fixture.home.fullName) +
       ". " +
-      escapeHtml(fullname(fixture.away)) +
+      escapeHtml(fixture.away.fullName) +
       " leads 77–74. You have the opening possession and 45 seconds." +
       (target ? " Finish with a better point margin than your friend." : "") +
       "</p>" +
@@ -427,7 +425,7 @@ function office() {
   }
   if (!career) {
     dialog(
-      '<p class="smallCaps">Franchise · Season 1</p><h2>Choose your club</h2><p>Play a five-game regular season. The top four advance to the playoffs. Your training and championship history carry into the next season.</p><label for="club">Club</label><select id="club">' +
+      '<p class="smallCaps">Rimwake House League · Season 1</p><h2>Choose your club</h2><p>Play the other five clubs. The top four advance to the playoffs. Your training and championship history carry into the next season.</p><label for="club">Club</label><select id="club">' +
         optionList(dailyFixture(undefined, TEAMS).home.id) +
         '</select><div class="buttons"><button class="primary" id="sign">Start franchise</button></div>',
       () => {
@@ -503,6 +501,10 @@ function controls() {
       "Tap for a situational pass. Flick from Pass toward a teammate to aim separately from your movement.",
     ],
     ["Move", "Steer with the stick. Push to the edge to sprint. Drive bursts past a defender."],
+    [
+      "Chemistry",
+      "Find up to three different receivers per possession for +8 each. Assists add 4. Losing the ball on a steal or a shot-clock violation costs 8. Chemistry speeds up passes and helps open shots taken within two seconds of a catch.",
+    ],
     ["Screen", "Call a pick-and-roll once per quarter. A neutral pass finds the rolling teammate."],
     ["Defense", "Tap Switch, Steal or Contest as the play develops."],
   ];
@@ -525,13 +527,32 @@ function pause() {
   checkpoint();
   const line = practice
     ? practice.makes + " / " + practice.attempts + " made in this session."
-    : escapeHtml(fullname(config.home)) +
+    : escapeHtml(config.home.fullName) +
       " " +
       match.state.score[0] +
       " – " +
       match.state.score[1] +
       " " +
-      escapeHtml(fullname(config.away));
+      escapeHtml(config.away.fullName);
+  const chemistry = match.state.chemistry;
+  const chemDetails = chemistry
+    ? '<details class="preferences"><summary>Team chemistry</summary>' +
+      chemistry
+        .map(({ value, lastChange }, side) => {
+          const name = side ? config.away.name : config.home.name;
+          const change = lastChange
+            ? " · " +
+              escapeHtml(lastChange.reason) +
+              " (" +
+              (lastChange.delta > 0 ? "+" : "−") +
+              Math.abs(lastChange.delta) +
+              ")"
+            : "";
+          return "<p><b>" + escapeHtml(name) + " " + value + "/100</b>" + change + "</p>";
+        })
+        .join("") +
+      "<p>Find a new receiver to gain 8, up to three per possession. Assisted baskets add 4. A steal against you or a shot-clock violation costs 8. Both teams start each game at zero.</p><p>At full chemistry, passes travel 12% faster and an open shot within two seconds of a catch gets up to 8 extra percentage points of make probability.</p></details>"
+    : "";
   dialog(
     '<p class="smallCaps">' +
       escapeHtml(config.label) +
@@ -547,7 +568,8 @@ function pause() {
       (coarse.matches
         ? '<button class="secondary" data-act="thumbs" id="thumbSetting"></button>'
         : "") +
-      '<button class="secondary" data-act="fullscreen">Fullscreen</button></div></details>',
+      '<button class="secondary" data-act="fullscreen">Fullscreen</button></div></details>' +
+      chemDetails,
   );
   refreshPreferences();
 }
@@ -606,6 +628,27 @@ function paintTrace(profile) {
     trace.style.setProperty("--target-y", (profile?.target ?? 0.6) * g.travel + "px");
   }
 }
+const chemMeters = ["home", "away"].map((side) => ({
+  meter: el(side + "Chem"),
+  value: el(side + "ChemValue"),
+  delta: el(side + "ChemDelta"),
+}));
+function drawChemistry(state) {
+  el("chemHud").hidden = !state.chemistry;
+  if (!state.chemistry) return;
+  for (const [i, team] of state.chemistry.entries()) {
+    const nodes = chemMeters[i];
+    const value = String(team.value);
+    if (nodes.meter.getAttribute("aria-valuenow") !== value) {
+      nodes.meter.setAttribute("aria-valuenow", value);
+      nodes.meter.style.setProperty("--chem-fill", value + "%");
+      text(nodes.value, value);
+    }
+    const change = team.lastChange;
+    const recent = change && state.elapsed - change.time < 2.2;
+    text(nodes.delta, recent ? (change.delta > 0 ? "+" : "−") + Math.abs(change.delta) : "");
+  }
+}
 function drawHud() {
   const s = match.state,
     p = s.players.find((p) => p.id === s.controlled);
@@ -615,6 +658,7 @@ function drawHud() {
   text(el("clock"), Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"));
   text(el("period"), s.quarter > 4 ? "OT" + (s.quarter - 4) : "Q" + s.quarter);
   text(el("shotClock"), Math.ceil(Math.max(0, s.shotClock) - 1e-7));
+  drawChemistry(s);
   text(el("athleteName"), p ? "#" + p.number + " " + p.name : "—");
   const offense = s.possession === 0;
   text(el("passHint"), offense ? "Pass" : "Switch");
@@ -733,8 +777,12 @@ function finish() {
       .sort((a, b) => b.points - a.points || b.rebounds - a.rebounds);
     return (
       '<section class="panel"><h2>' +
-      escapeHtml(fullname(team)) +
-      "</h2><table><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th></tr></thead><tbody>" +
+      escapeHtml(team.fullName) +
+      "</h2>" +
+      (s.chemistry
+        ? '<p class="boxChem">Final chemistry <b>' + s.chemistry[i].value + " / 100</b></p>"
+        : "") +
+      "<table><thead><tr><th>Player</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th></tr></thead><tbody>" +
       rows
         .map(
           (p) =>
@@ -774,14 +822,14 @@ function finish() {
     escapeHtml(config.label) +
     " · Final</p><h1>" +
     escapeHtml(won ? config.home.name : config.away.name) +
-    ' win</h1><div class="resultScore">' +
+    ' wins</h1><div class="resultScore">' +
     s.score[0] +
     " – " +
     s.score[1] +
     '</div><p class="muted">' +
-    escapeHtml(fullname(config.home)) +
+    escapeHtml(config.home.fullName) +
     " vs " +
-    escapeHtml(fullname(config.away)) +
+    escapeHtml(config.away.fullName) +
     "</p>" +
     (comparisonText
       ? '<p class="challengeTarget">' +
@@ -934,6 +982,7 @@ const actions = {
         home: g.home,
         away: g.away,
         score: s.score,
+        chemistry: s.chemistry?.map((team) => team.value),
         modeTitle: g.label,
         dateKey: g.dateKey,
         detail: top.name + " · " + top.points + " PTS",
@@ -976,7 +1025,12 @@ motion.addEventListener("change", () => {
   requestDraw();
 });
 window.addEventListener("storage", (event) => {
-  if ([FRANCHISE_SAVE_KEY, CHECKPOINT_KEY].includes(event.key) && screen === "office") {
+  if (
+    [FRANCHISE_SAVE_KEY, LEGACY_FRANCHISE_SAVE_KEY, CHECKPOINT_KEY, LEGACY_CHECKPOINT_KEY].includes(
+      event.key,
+    ) &&
+    screen === "office"
+  ) {
     const fresh = loadFranchise(storage);
     if (fresh) {
       career = fresh;

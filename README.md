@@ -1,10 +1,18 @@
 # Rimwake
 
-Down three. Forty-five seconds. You have the ball. Rimwake is a five-on-five basketball game where a friend can play the exact comeback you just finished.
+Down three. Forty-five seconds. You have the ball. Play five-on-five in the Rimwake House League, then give a friend the same comeback and a score to beat.
 
-**[Try Shootaround](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround)** · [Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/) · [Controls revamp plan](CONTROLS.md)
+**[Play the daily comeback](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today)** · [Try Shootaround](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround) · [League revamp plan](LEAGUE.md)
 
-![A portrait shootaround showing the draw, aim guide, release, and result](media/gameplay.webp)
+![Backspin completes three passes and an assisted basket against Slipstream, raising team chemistry from 0 to 28](media/gameplay.webp)
+
+## Rimwake House League
+
+Backspin, Crosscut, Ripline, Slipstream, Highrail and Upshift share one league. Your players wear deep green with mint trim. Opponents wear chalk with ink trim. The scoreboard and exported scorecard use the same kit colors.
+
+Each team starts a match with **0 chemistry**. A pass to a fresh receiver adds **8** on the catch, up to three receivers per possession. A give-and-go is still a good basketball play. Its return pass to the original handler earns no extra points. An assisted basket adds **4**. Losing the ball on a steal or running out the shot clock costs **8**.
+
+At **100 chemistry**, a pass can travel **12% faster**. An open shot released within two seconds of a catch can gain **8 percentage points** of make probability. The bonus scales with the meter and applies to both teams. See the two meters under the score during play and their closing values in the box score.
 
 ## One possession
 
@@ -21,7 +29,7 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 | **Shootaround** | Repeat open looks at the rim, from the elbow or on the wing. See your makes, attempts and release feedback. Each session starts fresh. |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved on this device. Choose **Challenge a friend** after the buzzer. Their link displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play four quarters and overtime if needed. **Set matchup** selects the clubs and 45-, 60-, or 90-second quarters. The game remembers that choice. |
-| **Franchise** | Pick a California club, choose five starters from seven players, spend development credits, and play a five-game season. The top four play for the title. Local saves keep your roster, honors and interrupted fixtures. |
+| **Franchise** | Pick one of six Rimwake clubs, choose five starters from seven players, spend development credits, and play a five-game season. The top four play for the title. Local saves keep your roster, honors and interrupted fixtures. |
 
 The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic. Fouls, free throws and midgame substitutions are outside this release. Friend scores travel in the URL and are intended for casual comparisons.
 
@@ -39,7 +47,7 @@ Play upright on a phone or use the centered portrait court on desktop. The movem
 | Q | Call a high pick-and-roll |
 | P / Esc | Pause |
 
-Rimwake can be added to the home screen from a supporting browser. After the first online visit finishes caching the game, it can relaunch and play offline. The current game stays on the same version until its open tabs close. The original web address and storage keys keep existing seasons, saved possessions and dated invitations usable.
+Rimwake can be added to the home screen from a supporting browser. After the first online visit finishes caching the game, it can relaunch and play offline. A new release takes over after its old game tabs close. Existing seasons and saved possessions migrate on this device. Dated invitations keep their roster matchup and starting seed.
 
 ## Run and test
 
@@ -63,6 +71,6 @@ node --test
 - The league is a deterministic round robin followed by seeded playoffs. Club development changes ratings used on the court. See [franchise.js](src/franchise.js).
 - The browser generates dated fixtures, result images and challenges. On supported devices the share button opens the native sheet, with clipboard and manual-link fallbacks. The service worker caches the scoped game shell and leaves other sites and projects alone. See [invite.js](src/invite.js) and [sw.js](sw.js).
 
-The [product plan](GAME_PLAN.md) covers the original camera and brand changes, friend challenges and physical-device playtests. The [controls plan](CONTROLS.md) covers the current interaction design and release checks.
+The [league plan](LEAGUE.md) covers the clubs, chemistry rules, save migration and release checks. The [controls plan](CONTROLS.md) covers the pull-back shot design. The [product plan](GAME_PLAN.md) records the camera, original artwork and friend challenges.
 
 Court art, uniforms, product marks and synthesized court sounds are original to the game. Barlow Condensed is distributed under the [SIL Open Font License](fonts/OFL.txt).

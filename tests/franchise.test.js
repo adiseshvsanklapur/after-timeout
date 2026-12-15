@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { canonicalFixtureId } from "../src/league-ids.js";
 import {
   TEAMS,
   TRAINING_COST,
   FRANCHISE_SAVE_KEY,
+  LEGACY_FRANCHISE_SAVE_KEY,
   createFranchise,
   nextFixture,
   getTeam,
@@ -34,13 +37,20 @@ function regularSeason(career, win) {
 
 test("distinct league identities, 42 ordered players, and bounded performance ratings", () => {
   assert.equal(TEAMS.length, 6);
-  assert.equal(TEAMS[0].id, "davis");
+  assert.deepEqual(
+    TEAMS.map((team) => team.name),
+    ["Backspin", "Crosscut", "Ripline", "Slipstream", "Highrail", "Upshift"],
+  );
+  assert.equal(new Set(TEAMS.map((team) => team.short)).size, 6);
   assert.equal(new Set(TEAMS.map((t) => t.id)).size, 6);
   const rosters = TEAMS.flatMap((team) => team.players);
   assert.equal(rosters.length, 42);
   assert.equal(new Set(rosters.map((p) => p.id)).size, 42);
   assert.equal(new Set(rosters.map((p) => p.name)).size, 42);
   for (const team of TEAMS) {
+    assert.equal(team.fullName, "Rimwake " + team.name);
+    assert.equal(team.id, team.name.toLowerCase());
+    assert.ok(team.players.every((player) => player.id.startsWith(team.id + "-")));
     assert.equal(new Set(team.players.map((p) => p.number)).size, 7);
     for (const p of team.players)
       for (const stat of ["shoot", "defense", "speed", "finish"]) {
@@ -81,7 +91,7 @@ test("round-robin pairs every club once, three games occur per round, regular st
 });
 
 test("invalid scores, stale fixtures and duplicate completions cannot award results", () => {
-  const initial = createFranchise("davis", 0);
+  const initial = createFranchise("backspin", 0);
   const { id } = nextFixture(initial);
   for (const bad of [
     { homeScore: 22, awayScore: 22 },
@@ -102,7 +112,7 @@ test("invalid scores, stale fixtures and duplicate completions cannot award resu
 });
 
 test("benched personnel can start, upgrades affect playable team and funds, updates are immutable", () => {
-  const initial = createFranchise("davis", 13);
+  const initial = createFranchise("backspin", 13);
   const [starter, , , , , bench] = getTeam(initial).players;
   const rotated = rotatePlayer(initial, starter.id, bench.id);
   assert.deepEqual(rotated.rotation.slice(0, 1), [bench.id]);
@@ -119,7 +129,7 @@ test("benched personnel can start, upgrades affect playable team and funds, upda
 });
 
 test("playoffs pair first with fourth, then award one trophy and carry growth and roster into year two", () => {
-  let career = createFranchise("davis", 31);
+  let career = createFranchise("backspin", 31);
   const starter = career.rotation[0],
     reserve = career.rotation[5];
   career = rotatePlayer(trainPlayer(career, reserve, "defense"), starter, reserve);
@@ -130,12 +140,12 @@ test("playoffs pair first with fourth, then award one trophy and carry growth an
   const final = play(semi, true);
   assert.equal(final.stage, "final");
   assert.equal(new Set(final.finalists).size, 2);
-  assert.ok(final.finalists.includes("davis"));
+  assert.ok(final.finalists.includes("backspin"));
   const champion = play(final, true);
   assert.equal(champion.stage, "offseason");
   assert.equal(champion.funds, final.funds + 5);
   assert.deepEqual(champion.honors, [
-    { season: 1, result: "champion", championId: "davis", wins: 5, losses: 0, rank: 1 },
+    { season: 1, result: "champion", championId: "backspin", wins: 5, losses: 0, rank: 1 },
   ]);
   assert.equal(nextFixture(champion), null);
   assert.equal(champion.games.length, 18);
@@ -152,7 +162,7 @@ test("playoffs pair first with fourth, then award one trophy and carry growth an
 });
 
 test("missed playoffs, semifinal loss and final loss all resolve a unique league champion", () => {
-  const initial = createFranchise("davis", 5);
+  const initial = createFranchise("backspin", 5);
   const semi = regularSeason(initial, true);
   for (const [career, result, historyLength] of [
     [regularSeason(initial, false), "missed playoffs", 5],
@@ -161,7 +171,7 @@ test("missed playoffs, semifinal loss and final loss all resolve a unique league
   ]) {
     assert.equal(career.stage, "offseason");
     assert.equal(career.honors[0].result, result);
-    assert.notEqual(career.honors[0].championId, "davis");
+    assert.notEqual(career.honors[0].championId, "backspin");
     assert.equal(career.games.length, 18);
     assert.equal(career.history.length, historyLength);
     assert.equal(
@@ -175,7 +185,7 @@ test("missed playoffs, semifinal loss and final loss all resolve a unique league
 
 test("an entire deterministic campaign can be saved and resumed before each fixture", () => {
   const slot = memoryStorage();
-  let career = createFranchise("monterey", 71);
+  let career = createFranchise("slipstream", 71);
   assert.equal(loadFranchise(slot), null);
   for (let n = 0; n < 7; n++) {
     assert.equal(saveFranchise(slot, career), true);
@@ -195,7 +205,7 @@ test("an entire deterministic campaign can be saved and resumed before each fixt
 
 test("corrupt and denied storage recover, stale tabs cannot overwrite newer saves", () => {
   const slot = memoryStorage();
-  const initial = createFranchise("davis", 3);
+  const initial = createFranchise("backspin", 3);
   const trained = trainPlayer(initial, initial.rotation[0], "shoot");
   const rotated = rotatePlayer(initial, initial.rotation[0], initial.rotation[5]);
   slot.setItem(FRANCHISE_SAVE_KEY, "truncated[");
@@ -223,4 +233,44 @@ test("corrupt and denied storage recover, stale tabs cannot overwrite newer save
   assert.equal(saveFranchise(undefined, initial), false);
   assert.equal(loadFranchise(undefined), null);
   assert.equal(TRAINING_COST, 3);
+});
+
+test("a released v1 championship save retains every result, award, upgrade and lineup", () => {
+  // Generated on v0.3.0 before changing club IDs. The old stored fixture key
+  // sorts longbeach before sacramento; their new IDs sort in the opposite order.
+  const raw = readFileSync(new URL("./fixtures/franchise-v1.json", import.meta.url), "utf8");
+  const old = JSON.parse(raw);
+  const slot = memoryStorage();
+  slot.setItem(LEGACY_FRANCHISE_SAVE_KEY, raw);
+  const resumed = loadFranchise(slot);
+  let replay = createFranchise("highrail", old.seed);
+  replay = rotatePlayer(
+    trainPlayer(replay, replay.rotation[5], "finish"),
+    replay.rotation[0],
+    replay.rotation[5],
+  );
+  while (replay.stage !== "offseason") replay = play(replay, true);
+  assert.deepEqual(resumed, replay);
+  assert.equal(getTeam(resumed).players[0].name, "Andre Marr");
+  assert.deepEqual(getStandings(resumed), getStandings(replay));
+  assert.equal(slot.getItem(FRANCHISE_SAVE_KEY), null);
+  assert.equal(saveFranchise(slot, { ...replay, funds: 0 }), false);
+  assert.equal(saveFranchise(slot, replay), true);
+  assert.equal(JSON.parse(slot.getItem(FRANCHISE_SAVE_KEY)).version, 2);
+  assert.equal(slot.getItem(LEGACY_FRANCHISE_SAVE_KEY), raw);
+  const nextSeason = startNextSeason(resumed);
+  assert.ok(saveFranchise(slot, nextSeason));
+  slot.setItem(
+    LEGACY_FRANCHISE_SAVE_KEY,
+    JSON.stringify({ ...old, revision: old.revision + 4, funds: 2 }),
+  );
+  assert.deepEqual(loadFranchise(slot), nextSeason);
+  assert.doesNotMatch(
+    slot.getItem(FRANCHISE_SAVE_KEY),
+    /davis|oakland|fresno|monterey|sacramento|longbeach/,
+  );
+  assert.deepEqual(nextFixture(startNextSeason(resumed)), nextFixture(startNextSeason(replay)));
+  const first = nextFixture(createFranchise("highrail", 71));
+  assert.equal(canonicalFixtureId("sacramento-71-1-regular-0-longbeach-sacramento"), first.id);
+  assert.equal(first.seed, 627072874);
 });

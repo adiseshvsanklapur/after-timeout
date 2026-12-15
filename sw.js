@@ -2,31 +2,32 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "54e9b43dc8bbd41c";
+const RELEASE = "d02d4b910e97ed39";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
-  "sha256-6kAN2NWcSAuZzL7rJrIlgqfHBGI9ImNDLz0kBPJpblo=",
-  "sha256-y7Qkjo2RbxCE1xuF6mAglfnZEVnGLTL+xicWYe2/SpM=",
+  "sha256-MbKgdgSpaQIbPt72ep4LgB9RbB7puEVIMgUBWhepYPY=",
+  "sha256-Xf+X76vGLmHSnq/q6YPvdeZp82e1Vl0gcYjPMrjmM7w=",
   "sha256-RacuJhj+4m+RP4zPeEBUKfQXSfv9YhgT1FqmubkWrJw=",
-  "sha256-dkRCTBXt97VEMhcgmgurOtszcYwAIzPctyE18jbUjug=",
+  "sha256-tsO6RXHVOTkfYRHYyftwro4/bC3muaTp3kBm+XzcTv0=",
   "sha256-fd4wf6iH/GX/WDDPrad6fezF2ujTyBbJ05uj8a8cTtc=",
   "sha256-lM9maBQUDw49B4X97byCo92weRzgAB8TxUd/2AQ57SM=",
   "sha256-t1HyhEgDV+9fCJ0VdVRDmFnIKiKE4m1akx9gRkhb6KQ=",
   "sha256-fPpZ+EJlpjqyRJOqtb7FjQm6bINFg3MwpXYeNCE/Pms=",
   "sha256-dx5DqSH2mSsCvqSUxIucnHYGXr8nULmbUJ5eqU+J5nU=",
-  "sha256-73g/JmZsZmaYQMJ99IAr7xWpcYWrqNIdLhiGablHQrI=",
-  "sha256-2c4YNvaXBCDyN77TkRQtCaLzRhYT6gO5YdxGU/tZ6Co=",
-  "sha256-PQkHmzsqp5gTVR+dQ4YTQA0hph5lYjmupco5dUqXjNI=",
-  "sha256-aVvnqCuiSFxCovI/qsWL1qZtsJrjjFoIcYRYPN1u0oo=",
+  "sha256-i3exBuDPwZw2jv4J4n5V7UDN7AYAzy1DrDwvjsDr0XM=",
+  "sha256-ywBP91UNuNvrVEN8esfXAzF1XetOl3E+zxh4Epy1F2E=",
+  "sha256-oDlx6cxxy+eoybMdLWwjs59GjlcHpp8qfEor9qRAKtg=",
+  "sha256-LXTZhPJtMSE8WKlq0kL79L6WWE/3vccYhZURZByNTek=",
   "sha256-u9Ji8oyP5lXlMj9pCuxjvyDkHbFodN8uB82MgmuSkWg=",
-  "sha256-JfzmV7BPDrTHDsRkUO0f6zENACkrqnXb8N5PtSpGQ7k=",
-  "sha256-KRaCu2vwBwuQSERghDYoLpuXvJgzEJegk8ceCb0WMWs=",
-  "sha256-P9/KmCBQ+ifXg3APD3RAj9dqUcxkbqW9l3pHkIWbqJw=",
-  "sha256-XNekOo2uaG0lRoXLC83/Vhh1IxkpywSFhZHH6EMQGNE=",
+  "sha256-DyZhMSO82DWIk8N/yi7UpxzojWpbgj0LxGAUv6adFUw=",
+  "sha256-/i/ceQfBj8M5HG2gsc41Cz7H+EoSdBTQK2LNowsNFB8=",
+  "sha256-8H+2XktDJPKX/8IwDvViLX7PUYwIOtuOyo65rVeTk3o=",
+  "sha256-RglG77vZSXTRqGKYFiH1KFOzSJE4hn7WRxTsiZoOwsU=",
+  "sha256-0QhVWbX/fckOezbHUfGcwM16CkY7GYkshOB63BXqASQ=",
   "sha256-cI9T0CUwzsAfV8PiH/H3fkgl/ACRNaE6jNscSwT8lbo=",
   "sha256-rXFsnVZh6sPFDErXsRmZhSyxFD50nbRPrPZDIvHjGxE=",
-  "sha256-tBj+Ic5/uvaVllvL5XgtkFRop5izPXkfgBuVCrfhbGw=",
+  "sha256-/aZivM79ma7WBfjYEND7w8DU6iNdOZg7wKnj33gpPsA=",
   "sha256-bE2KQvL41Wy/3bfzeoZp4GdqOkT21A2AHpSSx1MwOOQ=",
   "sha256-UmGsOhWj39NlYao26gJhl7/5S4x7U5YkcF81Fu2yM0Y=",
 ];
@@ -49,6 +50,7 @@ const FILES = [
   "src/checkpoint.js",
   "src/engine.js",
   "src/franchise.js",
+  "src/league-ids.js",
   "src/inputs.js",
   "src/gesture.js",
   "src/office.js",

@@ -1,11 +1,13 @@
 // House league: five round-robin fixtures, followed by a four-team seeded playoff.
+import { clubSeedKey, fixtureSeedKey, migrateFranchiseV1 } from "./league-ids.js";
 const POSITIONS = ["PG", "SG", "SF", "PF", "C", "G", "F"];
 const ATTRIBUTES = ["shoot", "defense", "speed", "finish"];
 const MAX_RATING = 99;
 export const TRAINING_COST = 3;
-export const FRANCHISE_SAVE_KEY = "after-timeout.franchise.v1";
+export const FRANCHISE_SAVE_KEY = "rimwake.franchise.v2";
+export const LEGACY_FRANCHISE_SAVE_KEY = "after-timeout.franchise.v1";
 
-function club(id, city, name, short, color, accent, roster) {
+function club(id, name, short, roster) {
   const players = roster.map(([playerName, number, shoot, defense, speed, finish], index) =>
     Object.freeze({
       id: id + "-" + number,
@@ -18,11 +20,17 @@ function club(id, city, name, short, color, accent, roster) {
       finish,
     }),
   );
-  return Object.freeze({ id, city, name, short, color, accent, players: Object.freeze(players) });
+  return Object.freeze({
+    id,
+    name,
+    fullName: "Rimwake " + name,
+    short,
+    players: Object.freeze(players),
+  });
 }
 
 export const TEAMS = Object.freeze([
-  club("davis", "Davis", "Sol", "DAV", "#eab940", "#29223f", [
+  club("backspin", "Backspin", "BSP", [
     ["Nico Lin", 3, 78, 72, 90, 77],
     ["Micah Reed", 7, 89, 71, 78, 69],
     ["Ellis Moss", 11, 69, 80, 83, 90],
@@ -31,7 +39,7 @@ export const TEAMS = Object.freeze([
     ["Jae Ibarra", 6, 81, 74, 86, 72],
     ["Tavi Rivers", 15, 73, 82, 75, 79],
   ]),
-  club("oakland", "Oakland", "Oscillators", "OAK", "#396859", "#fdc688", [
+  club("crosscut", "Crosscut", "CUT", [
     ["Remy Bell", 2, 77, 80, 88, 74],
     ["Drew Pace", 9, 85, 75, 81, 77],
     ["Omar Lane", 14, 77, 82, 79, 80],
@@ -40,7 +48,7 @@ export const TEAMS = Object.freeze([
     ["Ari Penn", 1, 84, 67, 84, 72],
     ["Sid Greene", 17, 70, 87, 71, 78],
   ]),
-  club("fresno", "Fresno", "Embers", "FRE", "#bc4839", "#f2d9b3", [
+  club("ripline", "Ripline", "RIP", [
     ["Tino Crane", 4, 80, 71, 88, 81],
     ["Jules Nash", 8, 86, 73, 84, 75],
     ["Kenji Sun", 13, 75, 75, 82, 87],
@@ -49,7 +57,7 @@ export const TEAMS = Object.freeze([
     ["Eli Frost", 0, 75, 77, 90, 76],
     ["Gabe Rami", 18, 76, 81, 76, 78],
   ]),
-  club("monterey", "Monterey", "Sound", "MRY", "#367f93", "#f3e2be", [
+  club("slipstream", "Slipstream", "SLP", [
     ["Cruz Ito", 5, 82, 73, 85, 79],
     ["Aven Young", 10, 91, 68, 78, 71],
     ["Kai Sato", 16, 86, 76, 78, 74],
@@ -58,7 +66,7 @@ export const TEAMS = Object.freeze([
     ["Rafi Dunn", 12, 73, 83, 83, 74],
     ["Sol Park", 19, 78, 74, 75, 83],
   ]),
-  club("sacramento", "Sacramento", "Foundry", "SAC", "#5965ab", "#ffc777", [
+  club("highrail", "Highrail", "HRL", [
     ["Ames Ward", 1, 74, 81, 86, 78],
     ["Pax Flores", 8, 82, 83, 78, 75],
     ["Dev Patel", 20, 75, 86, 78, 81],
@@ -67,7 +75,7 @@ export const TEAMS = Object.freeze([
     ["Andre Marr", 6, 81, 73, 83, 73],
     ["Leon West", 23, 73, 88, 72, 76],
   ]),
-  club("longbeach", "Long Beach", "Breakers", "LBC", "#b14e80", "#f9d595", [
+  club("upshift", "Upshift", "UPS", [
     ["Antoine Cho", 2, 78, 74, 93, 80],
     ["Mars Avery", 9, 85, 71, 87, 77],
     ["Finn Soto", 17, 76, 77, 86, 86],
@@ -121,12 +129,12 @@ function scheduleFor(career) {
   return newSchedule(career.seed, career.season);
 }
 
-export function createFranchise(teamId = "davis", seed) {
+export function createFranchise(teamId = TEAMS[0].id, seed) {
   const team = CLUBS.get(teamId);
   if (!team) throw new RangeError("Unknown franchise team.");
   const careerSeed = unsigned(seed) ? seed : Math.floor(Math.random() * 4294967296);
   return {
-    version: 1,
+    version: 2,
     revision: 0,
     teamId,
     seed: careerSeed,
@@ -219,7 +227,7 @@ export function getStandings(career) {
       b.wins - a.wins ||
       b.differential - a.differential ||
       b.pointsFor - a.pointsFor ||
-      a.teamId.localeCompare(b.teamId),
+      clubSeedKey(a.teamId).localeCompare(clubSeedKey(b.teamId)),
   );
   return rows.map((row, i) => ({ ...row, rank: i + 1 }));
 }
@@ -258,7 +266,7 @@ export function nextFixture(career) {
   const id = fixtureId(career, career.stage, career.round, career.teamId, opponent);
   return {
     id,
-    seed: hash(id, "tip"),
+    seed: hash(fixtureSeedKey(id), "tip"),
     stage: career.stage,
     roundLabel,
     home: getTeam(career),
@@ -268,7 +276,7 @@ export function nextFixture(career) {
 
 function simulate(career, stage, round, homeId, awayId) {
   const id = fixtureId(career, stage, round, homeId, awayId);
-  const random = randomStream(hash(id, "cpu"));
+  const random = randomStream(hash(fixtureSeedKey(id), "cpu"));
   const strength = (team) =>
     team.players
       .slice(0, 5)
@@ -393,7 +401,7 @@ const safeCount = (value) => Number.isSafeInteger(value) && value >= 0;
 function validSave(career) {
   if (
     !object(career) ||
-    career.version !== 1 ||
+    career.version !== 2 ||
     !CLUBS.has(career.teamId) ||
     !stages.has(career.stage) ||
     !safeCount(career.revision) ||
@@ -495,10 +503,12 @@ function validSave(career) {
 
 export function loadFranchise(storage) {
   try {
-    const raw = storage.getItem(FRANCHISE_SAVE_KEY);
-    if (!raw) return null;
-    const loaded = JSON.parse(raw);
-    return validSave(loaded) ? loaded : null;
+    // Older open tabs can keep writing their slot without overwriting this
+    // release's progress. Until the first modern write, see their latest save.
+    return (
+      safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ??
+      safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY))
+    );
   } catch {
     return null;
   }
@@ -510,13 +520,14 @@ export function saveFranchise(storage, career) {
     const raw = storage.getItem(FRANCHISE_SAVE_KEY);
     const serialized = JSON.stringify(career);
     if (raw === serialized) return true;
-    const earlier = raw && safelyRead(raw);
+    const earlier = safelyRead(raw) ?? safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY));
     // Reject stale snapshots and competing updates to the same revision.
     if (
       earlier &&
       earlier.teamId === career.teamId &&
       earlier.seed === career.seed &&
-      earlier.revision >= career.revision
+      earlier.revision >= career.revision &&
+      JSON.stringify(earlier) !== serialized
     )
       return false;
     storage.setItem(FRANCHISE_SAVE_KEY, serialized);
@@ -527,8 +538,9 @@ export function saveFranchise(storage, career) {
 }
 
 function safelyRead(raw) {
+  if (!raw) return null;
   try {
-    const value = JSON.parse(raw);
+    const value = migrateFranchiseV1(JSON.parse(raw));
     return validSave(value) ? value : null;
   } catch {
     return null;

@@ -1,6 +1,6 @@
 # Rimwake · Product and release plan
 
-The current release adds portrait pull-back shooting, flick passing and an open shootaround. Read the [controls revamp plan](CONTROLS.md) for the gesture design and release checks. The plan below records the preceding brand and camera release.
+Version 0.4 introduces the Rimwake House League and team chemistry. Its design and verification are in the [league revamp plan](LEAGUE.md). Version 0.3 introduced the [portrait controls](CONTROLS.md). The plan below records the original brand and camera release.
 
 ## Product decision
 

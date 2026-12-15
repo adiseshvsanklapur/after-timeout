@@ -1,4 +1,5 @@
-import { drawWake } from "./mark.js";
+import { drawWake, RIMWAKE } from "./mark.js";
+import { clubSeedKey } from "./league-ids.js";
 
 const DAY_MS = 86400000;
 
@@ -13,15 +14,19 @@ function utcDate(key = new Date().toISOString().slice(0, 10)) {
   return key;
 }
 
-// Each ordered club pairing appears once per cycle. Sorting by club ID lets
-// the same link survive a rearrangement of the team picker.
+// Each ordered club pairing appears once per cycle. The seeding keys keep old
+// dated invitations on their original rosters after a club rename.
 export function dailyFixture(dateKey, teams) {
   const key = utcDate(dateKey);
   if (!Array.isArray(teams) || teams.length < 2) throw new RangeError("A fixture needs two clubs.");
-  const clubs = teams.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const clubs = teams.slice().sort((a, b) => {
+    const first = clubSeedKey(a.id),
+      second = clubSeedKey(b.id);
+    return first < second ? -1 : first > second ? 1 : 0;
+  });
   if (
     clubs.some((team) => !team.id) ||
-    new Set(clubs.map((team) => team.id)).size !== clubs.length
+    new Set(clubs.map((team) => clubSeedKey(team.id))).size !== clubs.length
   ) {
     throw new RangeError("Each club needs a distinct ID.");
   }
@@ -33,7 +38,7 @@ export function dailyFixture(dateKey, teams) {
   const home = clubs[homeIndex],
     away = clubs[awayIndex];
   let seed = 2166136261;
-  for (const c of ["clutch-v1", key, home.id, away.id].join("/")) {
+  for (const c of ["clutch-v1", key, clubSeedKey(home.id), clubSeedKey(away.id)].join("/")) {
     seed = Math.imul(seed ^ c.charCodeAt(0), 16777619) >>> 0;
   }
   return {
@@ -55,7 +60,7 @@ export function challengeUrl(dateKey, locationHref = globalThis.location?.href) 
 
 function clubName(team) {
   if (typeof team === "string") return team;
-  return [team?.city, team?.name].filter(Boolean).join(" ") || "Club";
+  return team?.name || "Rimwake club";
 }
 
 function displayText(
@@ -103,12 +108,6 @@ function noteLines(ctx, text, width, limit) {
   return lines;
 }
 
-function hexColor(value, fallback) {
-  return typeof value === "string" && /^#[a-f0-9]{3}(?:[a-f0-9]{3})?$/i.test(value)
-    ? value
-    : fallback;
-}
-
 // Called directly by the final scorecard button. Everything is drawn locally.
 export function downloadScorecard({
   home,
@@ -117,6 +116,7 @@ export function downloadScorecard({
   modeTitle = "Exhibition",
   detail = "",
   dateKey,
+  chemistry,
 } = {}) {
   if (
     !Array.isArray(score) ||
@@ -130,10 +130,8 @@ export function downloadScorecard({
   canvas.height = 800;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas drawing is unavailable.");
-  const ink = "#111a1b",
-    chalk = "#f4f2e9",
-    mint = "#adffca",
-    quiet = "#afbcb5";
+  const { ink, paper, mint, green } = RIMWAKE;
+  const quiet = "#afbcb5";
   const date = utcDate(dateKey);
   const rule = (y) => {
     ctx.fillStyle = "#44514f";
@@ -147,8 +145,9 @@ export function downloadScorecard({
   drawWake(ctx, 90, 73, 78, mint);
   ctx.save();
   ctx.letterSpacing = "-3px";
-  displayText(ctx, "rimwake", 142, 88, 430, 56, 40, chalk, "800", label);
+  displayText(ctx, "rimwake", 142, 88, 252, 56, 40, paper, "800", label);
   ctx.restore();
+  displayText(ctx, "House League", 406, 80, 320, 30, 24, mint, "700", label);
   ctx.save();
   ctx.textAlign = "right";
   displayText(ctx, date, 1136, 80, 290, 27, 24, quiet, "500", label);
@@ -156,29 +155,51 @@ export function downloadScorecard({
   rule(122);
 
   const mode = modeTitle.split(" · ")[0];
-  displayText(ctx, mode.toUpperCase(), 64, 198, 820, 58, 32, chalk, "italic 800", display);
+  displayText(ctx, mode.toUpperCase(), 64, 198, 820, 58, 32, paper, "italic 800", display);
   ctx.save();
   ctx.textAlign = "right";
   displayText(ctx, "FINAL", 1135, 193, 230, 29, 24, mint, "700", label);
   ctx.restore();
 
-  function row(team, points, homeTeam, y, won) {
+  function row(team, points, side, y, won) {
     const club = clubName(team);
+    const homeTeam = side === 0;
     const status = (homeTeam ? "HOME" : "AWAY") + (won ? "  /  WINNER" : "");
-    ctx.fillStyle = "#1d2929";
+    const primary = homeTeam ? paper : ink;
+    const accent = homeTeam ? mint : green;
+    ctx.fillStyle = homeTeam ? green : paper;
     ctx.fillRect(62, y, 1076, 191);
-    ctx.fillStyle = hexColor(team?.color, quiet);
+    ctx.fillStyle = homeTeam ? mint : ink;
     ctx.fillRect(62, y, 8, 191);
-    displayText(ctx, status, 99, y + 48, 650, 23, 20, won ? mint : quiet, "700", label);
-    displayText(ctx, club, 97, y + 142, 693, 79, 48, chalk);
+    displayText(ctx, status, 99, y + 44, 650, 23, 20, primary, "700", label);
+    displayText(ctx, club, 97, y + 130, 693, 79, 48, primary);
+    const value = chemistry?.[side];
+    if (Number.isFinite(value) && value >= 0 && value <= 100) {
+      displayText(
+        ctx,
+        "CHEMISTRY  " + Math.round(value) + "%",
+        100,
+        y + 168,
+        205,
+        20,
+        18,
+        primary,
+        "700",
+        label,
+      );
+      ctx.fillStyle = homeTeam ? "#315343" : "#c0c8bd";
+      ctx.fillRect(314, y + 155, 150, 9);
+      ctx.fillStyle = accent;
+      ctx.fillRect(314, y + 155, (150 * value) / 100, 9);
+    }
     ctx.save();
     ctx.textAlign = "right";
-    displayText(ctx, points, 1098, y + 148, 266, 140, 64, won ? mint : chalk);
+    displayText(ctx, points, 1098, y + 148, 266, 140, 64, won ? accent : primary);
     ctx.restore();
   }
 
-  row(home, score[0], true, 236, score[0] > score[1]);
-  row(away, score[1], false, 435, score[1] > score[0]);
+  row(home, score[0], 0, 236, score[0] > score[1]);
+  row(away, score[1], 1, 435, score[1] > score[0]);
   rule(665);
   const recap =
     detail ||
@@ -188,7 +209,7 @@ export function downloadScorecard({
   ctx.font = "500 37px Arial, sans-serif";
   const lines = noteLines(ctx, recap, 1030, 2);
   lines.forEach((line, i) =>
-    displayText(ctx, line, 64, 724 + i * 42, 1040, 37, 30, chalk, "500", label),
+    displayText(ctx, line, 64, 724 + i * 42, 1040, 37, 30, paper, "500", label),
   );
 
   // PNG export is synchronous to retain the browser's click gesture on mobile.

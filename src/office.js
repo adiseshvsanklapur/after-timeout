@@ -29,7 +29,6 @@ export function mountOffice(
   const standings = getStandings(career);
   const record = standings.find((row) => row.teamId === career.teamId);
   const latest = career.honors.at(-1);
-  const clubName = (club) => club.city + " " + club.name;
 
   function el(tag, text, cls) {
     const node = doc.createElement(tag);
@@ -48,9 +47,8 @@ export function mountOffice(
     node.append(el("h2", title));
     return node;
   }
-  function pill(club) {
-    const mark = el("span", undefined, "teamPill");
-    mark.style.backgroundColor = club.color;
+  function clubTag(club) {
+    const mark = el("span", club.short, "clubTag");
     mark.setAttribute("aria-hidden", "true");
     return mark;
   }
@@ -95,7 +93,10 @@ export function mountOffice(
   root.classList.add("frontOffice");
   const head = el("div", undefined, "screenHead"),
     intro = el("div");
-  intro.append(el("p", `Franchise · Season ${career.season}`, "eyebrow"), el("h1", clubName(team)));
+  intro.append(
+    el("p", `Rimwake House League · Season ${career.season}`, "eyebrow"),
+    el("h1", team.fullName),
+  );
   intro.append(
     el("p", `${record.wins}–${record.losses} record · ${career.funds} development credits`),
   );
@@ -108,10 +109,7 @@ export function mountOffice(
   const next = el("section", undefined, "panel nextGame");
   league.append(next);
   if (fixture) {
-    next.append(
-      el("span", fixture.roundLabel, "eyebrow"),
-      el("h2", "vs. " + clubName(fixture.away)),
-    );
+    next.append(el("span", fixture.roundLabel, "eyebrow"), el("h2", "vs. " + fixture.away.name));
     const status =
       fixture.stage === "regular"
         ? `Regular season · Top four qualify for the playoffs`
@@ -125,7 +123,7 @@ export function mountOffice(
   } else if (latest) {
     next.append(el("span", "Final result", "eyebrow"), el("h2", results[latest.result]));
     next.append(
-      el("p", `${clubName(clubs.get(latest.championId))} won the season ${latest.season} title.`),
+      el("p", `${clubs.get(latest.championId).fullName} won the season ${latest.season} title.`),
     );
     const actions = el("div", undefined, "buttons");
     actions.append(button("Start season " + (career.season + 1), onNextSeason, "primary"));
@@ -138,7 +136,7 @@ export function mountOffice(
     const club = clubs.get(row.teamId);
     const tr = el("tr", undefined, row.teamId === career.teamId ? "yourTeam" : "");
     const name = el("td");
-    name.append(pill(club), doc.createTextNode(club.city));
+    name.append(clubTag(club), doc.createTextNode(club.name));
     tr.append(
       el("td", row.rank),
       name,
@@ -189,7 +187,7 @@ export function mountOffice(
               ? "Final"
               : "Semifinal",
         ),
-        el("td", clubs.get(game.opponentId).city),
+        el("td", clubs.get(game.opponentId).name),
         el("td", (game.won ? "W  " : "L  ") + game.homeScore + "–" + game.awayScore),
       );
       log.body.prepend(row);

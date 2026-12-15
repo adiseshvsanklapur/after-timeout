@@ -180,6 +180,7 @@ export function createMatch({
     elapsed: 0,
     playCall: { available: true, stage: "ready", screenerId: null, defenderId: null },
     teamStats: [makeStats(), makeStats()],
+    chemistry: practice ? null : teams.map(() => ({ value: 0, lastChange: null })),
     feed: [],
     events: [],
     lastEvent: null,
@@ -200,6 +201,8 @@ export function createMatch({
   let previousRelease = false;
   let previousAuto = false;
   let lastPass = null;
+  let chemistryEnabled = !practice;
+  const possessionReceivers = new Set();
   let nextPossession = 0;
   let endPending = false;
   let accumulator = 0;
@@ -331,6 +334,24 @@ export function createMatch({
     state.teamStats[player.team][key] += amount;
   }
 
+  function changeChemistry(team, amount, reason) {
+    if (!chemistryEnabled) return;
+    const meter = state.chemistry[team];
+    const next = clamp(meter.value + amount, 0, 100);
+    if (next === meter.value) return;
+    meter.lastChange = { delta: next - meter.value, reason, time: state.elapsed };
+    meter.value = next;
+  }
+
+  function creditPass(from, to) {
+    if (!chemistryEnabled) return;
+    if (!possessionReceivers.size) possessionReceivers.add(from.id);
+    // The initial passer and three distinct receivers fill this possession's budget.
+    if (possessionReceivers.size >= 4 || possessionReceivers.has(to.id)) return;
+    possessionReceivers.add(to.id);
+    changeChemistry(to.team, 8, "Pass completed");
+  }
+
   function nearest(list, point, exclude) {
     let best = null;
     let bestDist = Infinity;
@@ -353,6 +374,7 @@ export function createMatch({
   }
 
   function setPossession(team, clock = SHOT_CLOCK) {
+    if (team !== state.possession) possessionReceivers.clear();
     state.possession = team;
     endPick();
     possessionAge = 0;
@@ -374,6 +396,7 @@ export function createMatch({
   }
 
   function stagePossession(team, opening = false) {
+    possessionReceivers.clear();
     setPossession(team);
     const s = direction(team);
     const offense = opening
@@ -514,7 +537,8 @@ export function createMatch({
     const len = distance(holder, mate);
     actionAnim(holder, "pass", 0.2);
     holder.heading = Math.atan2(mate.z - holder.z, mate.x - holder.x);
-    const duration = clamp(len / 19, 0.14, 0.56);
+    const passSpeed = chemistryEnabled ? 1 + state.chemistry[holder.team].value * 0.0012 : 1;
+    const duration = clamp(len / 19, 0.14, 0.56) / passSpeed;
     offerBall(holder, "pass", mate.x, mate.z, 1.15, duration, 0.3 + len * 0.015, { to: mate });
     if (holder.team === 0) state.controlled = mate.id;
     event("pass", surn(holder) + " to " + surn(mate), holder.team, holder);
@@ -547,6 +571,8 @@ export function createMatch({
     let probability =
       (dunk ? 0.86 : layup ? 0.77 : value === 3 ? 0.55 : 0.65) + (talent - 0.73) * 0.68;
     probability += (form - 0.58) * 0.52 - tightness * (layup ? 0.25 : 0.3);
+    if (chemistryEnabled && lastPass?.to === p && state.elapsed - lastPass.time <= 2 && gap >= 1.5)
+      probability += state.chemistry[p.team].value * 0.0008;
     // Half-court heaves remain possible, with progressively lower percentages.
     probability -= Math.max(0, range - 7.6) * 0.054;
     if (def.anim === "block" && def.actionTimer > 0.12 && gap < 1.65) probability -= 0.45;
@@ -637,7 +663,10 @@ export function createMatch({
       stat(p, "points", f.points);
       stat(p, "fgm");
       if (f.points === 3) stat(p, "threes");
-      if (f.assister) stat(f.assister, "assists");
+      if (f.assister) {
+        stat(f.assister, "assists");
+        changeChemistry(p.team, 4, "Assisted basket");
+      }
       event(
         "score",
         surn(p) +
@@ -703,6 +732,7 @@ export function createMatch({
   function steal(defender, holder) {
     stat(defender, "steals");
     stat(holder, "turnovers");
+    changeChemistry(holder.team, -8, "Turnover");
     setPossession(defender.team);
     catchBall(defender);
     actionAnim(defender, "steal", 0.3);
@@ -764,6 +794,7 @@ export function createMatch({
     else if (f.kind === "loose") rebound(f);
     else {
       catchBall(f.to);
+      creditPass(f.from, f.to);
       lastPass = { from: f.from, to: f.to, time: state.elapsed };
     }
   }
@@ -969,6 +1000,7 @@ export function createMatch({
 
   function tick(c) {
     if (state.phase === "final") return;
+    chemistryEnabled = !practice && !c.legacyPhysics;
     state.elapsed += TICK;
     if (state.shotFeedback && state.shotFeedback.until <= state.elapsed) state.shotFeedback = null;
     if (state.phase !== "live") {
@@ -1085,6 +1117,7 @@ export function createMatch({
       const team = state.possession;
       if (holder) stat(holder, "turnovers");
       else state.teamStats[team].turnovers++;
+      changeChemistry(team, -8, "Turnover");
       event("violation", "Shot-clock violation", team);
       inbound(1 - team);
       return;

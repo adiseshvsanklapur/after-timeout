@@ -9,11 +9,13 @@ import {
   saveTape,
   restoreMatch,
   clearTape,
+  CHECKPOINT_KEY,
+  LEGACY_CHECKPOINT_KEY,
   STEP,
 } from "../src/checkpoint.js";
 
 test("resuming a franchise rebuilds the same ball, players, clock and random sequence", () => {
-  const career = createFranchise("davis", 127),
+  const career = createFranchise("backspin", 127),
     f = nextFixture(career),
     match = createMatch(f),
     tape = newTape(f, career);
@@ -83,7 +85,7 @@ test("an older or diverging tab cannot rewind or replace the saved possession", 
 });
 
 test("a v1 taped match resumes, accepts pull input, and restores the analog flight", () => {
-  const career = createFranchise("oakland", 8801),
+  const career = createFranchise("crosscut", 8801),
     f = nextFixture(career);
   const old = {
     v: 1,
@@ -110,7 +112,8 @@ test("a v1 taped match resumes, accepts pull input, and restores the analog flig
   live.update(STEP, recordStep(tape, { pullShot: { phase: "release", power: 0.808, aim: -0.06 } }));
   assert.equal(live.state.lastEvent.type, "shot");
   assert.equal(live.state.lastEvent.power, 0.81);
-  assert.equal(tape.v, 2);
+  assert.equal(tape.v, 3);
+  assert.equal(tape.chemistryFrom, old.tick);
   assert.deepEqual(tape.changes[0], old.changes[0]);
   assert.ok(saveTape(store, tape));
   const replay = createMatch(f);
@@ -145,7 +148,7 @@ test("an analog sample cannot replace the same-tick legacy prefix in another tab
 });
 
 test("defensive edges upgrade a legacy tape and replay contest and steal distinctly", () => {
-  const career = createFranchise("oakland", 81),
+  const career = createFranchise("crosscut", 81),
     f = nextFixture(career);
   const tape = { v: 1, fixture: f.id, revision: career.revision, tick: 0, changes: [] },
     live = createMatch(f);
@@ -163,7 +166,8 @@ test("defensive edges upgrade a legacy tape and replay contest and steal distinc
     assert.equal(delivered.steal, !!inputs.steal);
     live.update(STEP, delivered);
   }
-  assert.equal(tape.v, 2);
+  assert.equal(tape.v, 3);
+  assert.equal(tape.chemistryFrom, 0);
   assert.ok(tape.changes.some((row) => row[3] === 64));
   assert.ok(tape.changes.some((row) => row[3] === 128));
   assert.ok(saveTape(store, tape));
@@ -172,4 +176,80 @@ test("defensive edges upgrade a legacy tape and replay contest and steal distinc
   assert.deepEqual(restored.state, live.state);
   raw = JSON.stringify({ ...tape, v: 1 });
   assert.equal(readTape(store, f, career), null);
+});
+
+test("a shipped v2 possession replays original physics, then uses chemistry from the first new tick", () => {
+  const career = createFranchise("crosscut", 1695);
+  const fixture = nextFixture(career);
+  // Original v0.3 fixture, input tape and box score. Every 430 ticks the
+  // guard runs, passes three times and attempts an analog shot.
+  const old = {
+    v: 2,
+    fixture: "oakland-1695-1-regular-0-davis-oakland",
+    revision: career.revision,
+    tick: 4410,
+    changes: [],
+  };
+  const cycle = [
+    [0, 70, 0, 0],
+    [2, 70, 0, 2],
+    [3, 70, 0, 0],
+    [34, 70, 0, 2],
+    [35, 70, 0, 0],
+    [73, 70, 0, 2],
+    [74, 70, 0, 0],
+    [130, 0, 0, 0],
+    [160, 0, 0, 0, 1, 47, 4],
+    [161, 0, 0, 0, 2, 66, 11],
+    [162, 0, 0, 0],
+  ];
+  for (let start = 0; start < old.tick; start += 430) {
+    for (const [offset, ...sample] of cycle)
+      if (start + offset < old.tick) old.changes.push([start + offset, ...sample]);
+  }
+  const saved = new Map([[LEGACY_CHECKPOINT_KEY, JSON.stringify(old)]]);
+  const store = {
+    getItem: (key) => saved.get(key),
+    setItem: (key, value) => saved.set(key, value),
+    removeItem: (key) => saved.delete(key),
+  };
+  const tape = readTape(store, fixture, career);
+  assert.equal(tape.fixture, fixture.id);
+  assert.equal(fixture.seed, 504631989);
+  const match = createMatch(fixture);
+  restoreMatch(match, tape);
+  assert.deepEqual(match.state.score, [2, 25]);
+  assert.deepEqual(
+    match.state.teamStats.map((t) => [t.fga, t.fgm, t.assists]),
+    [
+      [9, 1, 1],
+      [9, 9, 5],
+    ],
+  );
+  assert.equal(match.state.quarter, 2);
+  assert.ok(Math.abs(match.state.seconds - 57.41666666666681) < 1e-9);
+  assert.equal(match.state.catchId, 32);
+  assert.equal(match.state.ball.holder, "0:crosscut-2");
+  assert.ok(Math.abs(match.state.ball.x + 8.231342276799586) < 1e-9);
+  assert.deepEqual(
+    match.state.chemistry.map((t) => t.value),
+    [0, 0],
+  );
+  match.update(STEP, recordStep(tape, { pass: true }));
+  for (let i = 0; i < 45; i++) match.update(STEP, recordStep(tape, {}));
+  assert.equal(match.state.chemistry[0].value, 8);
+  assert.equal(tape.chemistryFrom, old.tick);
+  assert.ok(saveTape(store, tape));
+  const wrong = { ...tape, chemistryFrom: 0 };
+  assert.equal(saveTape(store, wrong), false);
+  // An older open tab can still write its own key, without replacing the new game.
+  const oldTab = { ...old, tick: old.tick + 80 };
+  saved.set(LEGACY_CHECKPOINT_KEY, JSON.stringify(oldTab));
+  const again = createMatch(fixture);
+  restoreMatch(again, readTape(store, fixture, career));
+  assert.deepEqual(again.state, match.state);
+  assert.notEqual(CHECKPOINT_KEY, LEGACY_CHECKPOINT_KEY);
+  saved.set(LEGACY_CHECKPOINT_KEY, JSON.stringify({ ...old, revision: old.revision + 1 }));
+  clearTape(store, fixture.id, career.revision);
+  assert.ok(!saved.has(CHECKPOINT_KEY) && saved.has(LEGACY_CHECKPOINT_KEY));
 });

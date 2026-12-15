@@ -10,6 +10,12 @@ test("the same UTC date yields the same clubs, seed and fourth-quarter deficit",
   assert.deepEqual(a.start, { quarter: 4, seconds: 45, homeScore: 74, awayScore: 77 });
   assert.notEqual(a.home.id, a.away.id);
   assert.ok(Number.isInteger(a.seed));
+  assert.deepEqual([a.home.id, a.away.id, a.seed], ["backspin", "slipstream", 2062766330]);
+  const oldInvite = dailyFixture("2026-11-17", TEAMS);
+  assert.deepEqual(
+    [oldInvite.home.id, oldInvite.away.id, oldInvite.seed],
+    ["upshift", "highrail", 1163531925],
+  );
 });
 
 test("one six-club cycle includes every home and away pairing exactly once", () => {

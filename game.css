@@ -19,6 +19,11 @@
   --mint: #adffca;
   --green: #196747;
   --white: #fffef8;
+  --wash: #e3ece2;
+  --court-panel: #1e3029;
+  --hud: rgb(17 26 27 / 94%);
+  --hud-rule: #667a6d;
+  --on-dark-muted: #c3d4c8;
   --display: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   --score: Score, "Arial Narrow", sans-serif;
   font-family: var(--display);
@@ -56,7 +61,7 @@ button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #258356;
+  outline: 3px solid var(--green);
   outline-offset: 4px;
 }
 h1,
@@ -228,7 +233,7 @@ a {
   border-color: var(--ink);
 }
 .primary:hover {
-  background: #293b33;
+  background: var(--court-panel);
 }
 .launch {
   padding: 14px 18px 14px 20px;
@@ -249,16 +254,16 @@ a {
   border-color: var(--green);
 }
 .glass {
-  background: rgba(19, 29, 29, 0.88);
-  border-color: #77847b;
-  color: #fff;
+  background: var(--hud);
+  border-color: var(--hud-rule);
+  color: var(--paper);
 }
 #courtWindow {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: #182321;
-  border: 1px solid #182321;
+  background: var(--ink);
+  border: 1px solid var(--ink);
   border-radius: 18px;
   height: clamp(305px, 34.6vw, 510px);
 }
@@ -277,8 +282,8 @@ a {
   gap: 8px;
   border-radius: 50px;
   padding: 8px 12px;
-  color: #f8fbf6;
-  background: #17231fe8;
+  color: var(--paper);
+  background: var(--hud);
   border: 1px solid #88968b77;
   font: 0.76rem var(--display);
   font-weight: 625;
@@ -299,7 +304,7 @@ a {
   display: flex;
   align-items: center;
   min-width: 0;
-  border-top: 1px solid #aeb8ab;
+  border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
   gap: 8px;
   padding-right: 6px;
@@ -354,7 +359,7 @@ a {
   height: 43px;
   border-radius: 12px;
   flex-shrink: 0;
-  background: #e0e6db;
+  background: var(--wash);
 }
 .courtGlyph:before,
 .courtGlyph:after,
@@ -368,13 +373,13 @@ a {
   height: 14px;
   top: 13px;
   left: 10px;
-  border: 1.65px solid #284f3c;
+  border: 1.65px solid var(--green);
   border-radius: 3px;
 }
 .courtGlyph:after {
   width: 6px;
   height: 6px;
-  border: 1.5px solid #284f3c;
+  border: 1.5px solid var(--green);
   border-radius: 50%;
   left: 17px;
   top: 17px;
@@ -384,7 +389,7 @@ a {
   height: 17px;
   left: 13px;
   top: 12px;
-  border: 1.7px solid #284f3c;
+  border: 1.7px solid var(--green);
   border-radius: 3px;
   transform: rotate(-14deg);
 }
@@ -393,14 +398,14 @@ a {
   height: 16px;
   left: 15px;
   top: 12px;
-  background: #e0e6db;
-  border: 1.7px solid #284f3c;
+  background: var(--wash);
+  border: 1.7px solid var(--green);
   border-radius: 3px;
   transform: rotate(12deg);
 }
 body.inGame {
   background: var(--ink);
-  color: white;
+  color: var(--paper);
   overflow: hidden;
   overscroll-behavior: none;
 }
@@ -416,7 +421,7 @@ body.inGame {
   justify-content: center;
   gap: clamp(22px, 4.8vw, 75px);
   padding-inline: 16px;
-  background: radial-gradient(ellipse at 45% 45%, #24372f, #101a18 70%);
+  background: radial-gradient(ellipse at 45% 45%, #24372f, var(--ink) 70%);
 }
 #stage.playing {
   position: relative;
@@ -424,7 +429,7 @@ body.inGame {
   height: calc(100dvh - 22px);
   overflow: hidden;
   border-radius: 15px;
-  background: #101b18;
+  background: var(--ink);
   isolation: isolate;
   box-shadow: 0 9px 50px #0006;
 }
@@ -456,8 +461,8 @@ body.inGame {
   gap: 4px;
 }
 #modeLabel {
-  background: #14221dea;
-  color: #cff1da;
+  background: var(--hud);
+  color: var(--mint);
   padding: 5px 8px;
   border-radius: 5px;
   font-size: 0.58rem;
@@ -466,10 +471,10 @@ body.inGame {
   display: flex;
   overflow: hidden;
   align-items: stretch;
-  border: 1px solid #809083;
+  border: 1px solid var(--hud-rule);
   border-radius: 7px;
-  background: #14211ff2;
-  color: white;
+  background: var(--hud);
+  color: var(--paper);
   font: 700 1.08rem var(--score);
   box-shadow: 0 2px 12px #0002;
 }
@@ -484,7 +489,7 @@ body.inGame {
   font-size: 1.45rem;
 }
 .scorebug > div {
-  border-left: 1px solid #637369;
+  border-left: 1px solid var(--hud-rule);
   text-align: center;
 }
 .scorebug b {
@@ -495,10 +500,79 @@ body.inGame {
 }
 .scorebug small {
   font: 650 0.48rem var(--display);
-  color: #c3d6c9;
+  color: var(--on-dark-muted);
 }
 .shotclock b {
   color: var(--mint);
+}
+#homeTag {
+  background: var(--green);
+  color: var(--mint);
+}
+#awayTag {
+  background: var(--paper);
+  color: var(--ink);
+}
+.chemHud {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  padding: 4px 7px 5px;
+  background: var(--hud);
+  border: 1px solid var(--hud-rule);
+  border-radius: 6px;
+  color: var(--paper);
+}
+.chemTitle,
+.chemLine > span {
+  font-size: 0.61rem;
+  font-weight: 680;
+}
+.chemTitle {
+  color: var(--on-dark-muted);
+}
+.chemSide {
+  min-width: 48px;
+  --chem-color: var(--mint);
+}
+#awayChem {
+  --chem-color: var(--paper);
+}
+.chemLine {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  line-height: 1;
+}
+.chemLine b,
+.chemDelta {
+  font: 700 0.78rem/1 var(--score);
+  font-variant-numeric: tabular-nums;
+}
+.chemDelta {
+  color: var(--chem-color);
+  margin-left: auto;
+}
+.chemTrack,
+.chemTrack i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+}
+.chemTrack {
+  background: #596860;
+  margin-top: 3px;
+}
+.chemTrack i {
+  width: var(--chem-fill, 0%);
+  background: var(--chem-color);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chemTrack i {
+    transition: width 140ms ease-out;
+  }
 }
 .courtTools {
   position: absolute;
@@ -520,7 +594,7 @@ body.inGame {
 }
 .callPlay:disabled {
   opacity: 0.88;
-  color: #ccdad0;
+  color: var(--on-dark-muted);
 }
 .callPlay[data-phase="roll"],
 .callPlay[data-phase="screen"] {
@@ -536,8 +610,8 @@ body.inGame {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  background: #11221eed;
-  color: #fff;
+  background: var(--hud);
+  color: var(--paper);
   border-radius: 7px;
   text-align: center;
 }
@@ -576,7 +650,7 @@ body.inGame {
   position: absolute;
   top: -3px;
   bottom: -3px;
-  background: white;
+  background: var(--paper);
 }
 #benchStrip {
   display: flex;
@@ -584,7 +658,7 @@ body.inGame {
   align-items: flex-start;
   gap: 23px;
   padding: 4px;
-  color: #edf3eb;
+  color: var(--paper);
 }
 .benchBrand {
   display: flex;
@@ -616,13 +690,13 @@ body.inGame {
   font-size: 0.9rem;
 }
 .athlete small {
-  color: #b0c6b9;
+  color: var(--on-dark-muted);
   font-size: 0.63rem;
 }
 .desktopHelp {
   display: grid;
   gap: 11px;
-  color: #c7dace;
+  color: var(--on-dark-muted);
   font-size: 0.78rem;
 }
 .desktopHelp > span {
@@ -714,15 +788,15 @@ kbd {
   width: 52px;
   height: 45px;
   line-height: 1;
-  border: 1px solid #acbfb2;
+  border: 1px solid var(--hud-rule);
   border-radius: 16px;
-  color: white;
-  background: #15251fe6;
+  color: var(--paper);
+  background: var(--hud);
   font-size: 0.74rem;
   font-weight: 700;
 }
 .playKeys button:active {
-  background: #395a49;
+  background: var(--green);
 }
 .shotStation {
   position: relative;
@@ -739,9 +813,9 @@ kbd {
   align-content: center;
   justify-items: center;
   gap: 3px;
-  border: 2px solid #f0f9e8;
+  border: 2px solid var(--paper);
   border-radius: 50%;
-  color: #142820;
+  color: var(--ink);
   background: var(--mint);
   box-shadow: 0 3px 12px #06170d50;
   font-size: 0.71rem;
@@ -800,7 +874,7 @@ kbd {
 }
 #touchControls[data-drawing="true"] .shotGrip {
   background: #294e3bcc;
-  color: white;
+  color: var(--paper);
   border-style: dashed;
 }
 #touchControls[data-defense="true"] .drawRail {
@@ -815,12 +889,12 @@ kbd {
   left: 0;
   z-index: 5;
   pointer-events: none;
-  color: #fff4d1;
+  color: var(--paper);
   contain: layout style;
   --target-pct: 60%;
 }
 #touchTrace[data-aligned="true"] {
-  color: #adffca;
+  color: var(--mint);
 }
 .traceAxis {
   position: absolute;
@@ -835,7 +909,7 @@ kbd {
   left: -11px;
   height: 5px;
   width: 22px;
-  background: #adffca;
+  background: var(--mint);
   border: 1px solid #234935;
   box-shadow: 0 0 0 1px #fff7;
   border-radius: 5px;
@@ -879,10 +953,10 @@ kbd {
   top: max(10px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
   pointer-events: auto;
-  background: #12231df5;
-  color: white;
+  background: var(--hud);
+  color: var(--paper);
   border-radius: 10px;
-  border: 1px solid #677e6c;
+  border: 1px solid var(--hud-rule);
   padding: 4px 8px 1px;
   display: flex;
   align-items: center;
@@ -898,7 +972,7 @@ kbd {
   font-weight: 650;
   letter-spacing: 0.11em;
   text-transform: uppercase;
-  color: #c7dbc9;
+  color: var(--on-dark-muted);
 }
 .practiceTop b {
   font-size: 0.92rem;
@@ -909,10 +983,10 @@ kbd {
   font-size: 0.76rem;
   font-weight: 700;
   min-height: 44px;
-  color: #c5f5cf;
-  background: #162a21;
+  color: var(--mint);
+  background: var(--court-panel);
   border: 0;
-  border-left: 1px solid #53705b;
+  border-left: 1px solid var(--hud-rule);
   border-radius: 0;
   margin: 0;
   padding: 2px 6px;
@@ -997,7 +1071,7 @@ dialog h2 {
 }
 .panel {
   min-width: 0;
-  background: #f9faf3;
+  background: var(--white);
   border: 1px solid var(--rule);
   border-radius: 14px;
   padding: clamp(15px, 2.2vw, 28px);
@@ -1019,8 +1093,8 @@ dialog h2 {
   font-size: 0.92rem;
 }
 .nextGame {
-  background: #dfecdf;
-  border-color: #becdbf;
+  background: var(--wash);
+  border-color: var(--rule);
 }
 .nextGame h2 {
   font-size: clamp(1.6rem, 3vw, 2.5rem);
@@ -1030,12 +1104,31 @@ dialog h2 {
   font-size: 0.64rem;
   margin-block: 0.6rem;
 }
-.teamPill {
+.clubTag {
   display: inline-block;
-  width: 0.7em;
-  height: 0.7em;
-  margin-right: 0.4em;
-  border-radius: 50%;
+  padding: 3px 4px;
+  margin-right: 0.48em;
+  min-width: 2.5em;
+  border-radius: 3px;
+  text-align: center;
+  background: var(--wash);
+  color: var(--green);
+  font: 700 0.73rem/1.1 var(--score);
+}
+.yourTeam .clubTag {
+  background: var(--green);
+  color: var(--mint);
+}
+.panel .boxChem {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+}
+.boxChem b {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
 }
 table {
   border-collapse: collapse;
@@ -1104,7 +1197,7 @@ dialog label {
   margin-top: 1rem;
 }
 .challengeTarget {
-  background: #dfecdf;
+  background: var(--wash);
   border-radius: 8px;
   display: inline-block;
   padding: 8px 12px;
@@ -1165,7 +1258,7 @@ select {
   min-height: 44px;
   background: var(--white);
   color: var(--ink);
-  border: 1px solid #aebbb1;
+  border: 1px solid var(--rule);
   border-radius: 7px;
   padding: 6px 9px;
 }
@@ -1189,7 +1282,7 @@ dl.controls dd {
   z-index: 10;
   background: var(--ink);
   color: var(--white);
-  border: 1px solid #9cae9e;
+  border: 1px solid var(--hud-rule);
   border-radius: 7px;
   padding: 8px 13px;
   pointer-events: none;
@@ -1329,7 +1422,8 @@ dl.controls dd {
     gap: 8px;
   }
   .courtTools {
-    top: 53px;
+    flex-direction: column-reverse;
+    align-items: flex-end;
   }
   .scorebug > span,
   .scorebug > strong,

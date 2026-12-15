@@ -1,10 +1,9 @@
-import { drawWake } from "./mark.js";
+import { drawWake, RIMWAKE } from "./mark.js";
 
-const LANE = "#414d4a";
-const INK = "#323b37";
-const CHALK = "#e5e9dc";
-const MINT = "#adffca";
-const LEDGE = "#222e2c";
+const LANE = "#304a3e";
+const INK = "#33423a";
+const CHALK = RIMWAKE.paper;
+const LEDGE = RIMWAKE.ink;
 const LATERAL_EXTENT = 9;
 const LENGTH_EXTENT = 16;
 const PX_PER_METRE = 48;
@@ -46,7 +45,7 @@ export function createCourtTexture() {
   c.strokeStyle = CHALK;
   c.lineWidth = 0.055;
   c.stroke();
-  drawWake(c, 0, 0, 3.4, MINT);
+  drawWake(c, 0, 0, 3.4, RIMWAKE.mint);
 
   master = canvas;
   return master;

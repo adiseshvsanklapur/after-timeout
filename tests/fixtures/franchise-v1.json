@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "revision": 9,
+  "teamId": "sacramento",
+  "seed": 71,
+  "season": 1,
+  "stage": "offseason",
+  "round": 5,
+  "funds": 17,
+  "rotation": [
+    "sacramento-6",
+    "sacramento-8",
+    "sacramento-20",
+    "sacramento-27",
+    "sacramento-35",
+    "sacramento-1",
+    "sacramento-23"
+  ],
+  "upgrades": {
+    "sacramento-6": {
+      "finish": 3
+    }
+  },
+  "games": [
+    {
+      "id": "sacramento-71-1-regular-0-longbeach-sacramento",
+      "stage": "regular",
+      "round": 0,
+      "homeId": "sacramento",
+      "awayId": "longbeach",
+      "homeScore": 42,
+      "awayScore": 21
+    },
+    {
+      "id": "sacramento-71-1-regular-0-fresno-monterey",
+      "stage": "regular",
+      "round": 0,
+      "homeId": "fresno",
+      "awayId": "monterey",
+      "homeScore": 29,
+      "awayScore": 16
+    },
+    {
+      "id": "sacramento-71-1-regular-0-davis-oakland",
+      "stage": "regular",
+      "round": 0,
+      "homeId": "davis",
+      "awayId": "oakland",
+      "homeScore": 27,
+      "awayScore": 21
+    },
+    {
+      "id": "sacramento-71-1-regular-1-davis-sacramento",
+      "stage": "regular",
+      "round": 1,
+      "homeId": "sacramento",
+      "awayId": "davis",
+      "homeScore": 42,
+      "awayScore": 21
+    },
+    {
+      "id": "sacramento-71-1-regular-1-fresno-longbeach",
+      "stage": "regular",
+      "round": 1,
+      "homeId": "fresno",
+      "awayId": "longbeach",
+      "homeScore": 14,
+      "awayScore": 25
+    },
+    {
+      "id": "sacramento-71-1-regular-1-monterey-oakland",
+      "stage": "regular",
+      "round": 1,
+      "homeId": "monterey",
+      "awayId": "oakland",
+      "homeScore": 33,
+      "awayScore": 19
+    },
+    {
+      "id": "sacramento-71-1-regular-2-monterey-sacramento",
+      "stage": "regular",
+      "round": 2,
+      "homeId": "sacramento",
+      "awayId": "monterey",
+      "homeScore": 42,
+      "awayScore": 21
+    },
+    {
+      "id": "sacramento-71-1-regular-2-fresno-oakland",
+      "stage": "regular",
+      "round": 2,
+      "homeId": "fresno",
+      "awayId": "oakland",
+      "homeScore": 21,
+      "awayScore": 22
+    },
+    {
+      "id": "sacramento-71-1-regular-2-davis-longbeach",
+      "stage": "regular",
+      "round": 2,
+      "homeId": "longbeach",
+      "awayId": "davis",
+      "homeScore": 22,
+      "awayScore": 20
+    },
+    {
+      "id": "sacramento-71-1-regular-3-oakland-sacramento",
+      "stage": "regular",
+      "round": 3,
+      "homeId": "sacramento",
+      "awayId": "oakland",
+      "homeScore": 42,
+      "awayScore": 21
+    },
+    {
+      "id": "sacramento-71-1-regular-3-davis-fresno",
+      "stage": "regular",
+      "round": 3,
+      "homeId": "fresno",
+      "awayId": "davis",
+      "homeScore": 23,
+      "awayScore": 17
+    },
+    {
+      "id": "sacramento-71-1-regular-3-longbeach-monterey",
+      "stage": "regular",
+      "round": 3,
+      "homeId": "longbeach",
+      "awayId": "monterey",
+      "homeScore": 16,
+      "awayScore": 28
+    },
+    {
+      "id": "sacramento-71-1-regular-4-fresno-sacramento",
+      "stage": "regular",
+      "round": 4,
+      "homeId": "sacramento",
+      "awayId": "fresno",
+      "homeScore": 42,
+      "awayScore": 21
+    },
+    {
+      "id": "sacramento-71-1-regular-4-davis-monterey",
+      "stage": "regular",
+      "round": 4,
+      "homeId": "davis",
+      "awayId": "monterey",
+      "homeScore": 18,
+      "awayScore": 27
+    },
+    {
+      "id": "sacramento-71-1-regular-4-longbeach-oakland",
+      "stage": "regular",
+      "round": 4,
+      "homeId": "oakland",
+      "awayId": "longbeach",
+      "homeScore": 15,
+      "awayScore": 16
+    },
+    {
+      "id": "sacramento-71-1-semifinal-5-fresno-sacramento",
+      "stage": "semifinal",
+      "round": 5,
+      "homeId": "sacramento",
+      "awayId": "fresno",
+      "homeScore": 42,
+      "awayScore": 21
+    },
+    {
+      "id": "sacramento-71-1-semifinal-5-longbeach-monterey",
+      "stage": "semifinal",
+      "round": 5,
+      "homeId": "monterey",
+      "awayId": "longbeach",
+      "homeScore": 19,
+      "awayScore": 23
+    },
+    {
+      "id": "sacramento-71-1-final-5-longbeach-sacramento",
+      "stage": "final",
+      "round": 5,
+      "homeId": "sacramento",
+      "awayId": "longbeach",
+      "homeScore": 42,
+      "awayScore": 21
+    }
+  ],
+  "playoffSeeds": [
+    "sacramento",
+    "monterey",
+    "longbeach",
+    "fresno"
+  ],
+  "finalists": [
+    "sacramento",
+    "longbeach"
+  ],
+  "history": [
+    {
+      "id": "sacramento-71-1-regular-0-longbeach-sacramento",
+      "stage": "regular",
+      "season": 1,
+      "opponentId": "longbeach",
+      "homeScore": 42,
+      "awayScore": 21,
+      "won": true
+    },
+    {
+      "id": "sacramento-71-1-regular-1-davis-sacramento",
+      "stage": "regular",
+      "season": 1,
+      "opponentId": "davis",
+      "homeScore": 42,
+      "awayScore": 21,
+      "won": true
+    },
+    {
+      "id": "sacramento-71-1-regular-2-monterey-sacramento",
+      "stage": "regular",
+      "season": 1,
+      "opponentId": "monterey",
+      "homeScore": 42,
+      "awayScore": 21,
+      "won": true
+    },
+    {
+      "id": "sacramento-71-1-regular-3-oakland-sacramento",
+      "stage": "regular",
+      "season": 1,
+      "opponentId": "oakland",
+      "homeScore": 42,
+      "awayScore": 21,
+      "won": true
+    },
+    {
+      "id": "sacramento-71-1-regular-4-fresno-sacramento",
+      "stage": "regular",
+      "season": 1,
+      "opponentId": "fresno",
+      "homeScore": 42,
+      "awayScore": 21,
+      "won": true
+    },
+    {
+      "id": "sacramento-71-1-semifinal-5-fresno-sacramento",
+      "stage": "semifinal",
+      "season": 1,
+      "opponentId": "fresno",
+      "homeScore": 42,
+      "awayScore": 21,
+      "won": true
+    },
+    {
+      "id": "sacramento-71-1-final-5-longbeach-sacramento",
+      "stage": "final",
+      "season": 1,
+      "opponentId": "longbeach",
+      "homeScore": 42,
+      "awayScore": 21,
+      "won": true
+    }
+  ],
+  "honors": [
+    {
+      "season": 1,
+      "result": "champion",
+      "championId": "sacramento",
+      "wins": 5,
+      "losses": 0,
+      "rank": 1
+    }
+  ]
+}
