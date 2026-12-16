@@ -1,4 +1,8 @@
 import { careerFace, drawPortrait, faceOptions } from "./appearance.js";
+import { activityScene } from "./activity-scene.js";
+import {
+  ACTIVITIES, CHEMISTRY_THRESHOLD, answerCareerFilm, appearancePreparation, careerFilm, scheduleActivity,
+} from "./career-activities.js";
 import { scoutIdentity } from "./stat-sheet.js";
 import {
   careerNav,
@@ -36,6 +40,8 @@ export function createPlayerCareer({
   onHome,
   onSettings,
   onBook,
+  onLeaderboard,
+  getProfileName,
   getDifficulty,
 }) {
   const store = createProspectStore(storage);
@@ -174,7 +180,7 @@ export function createPlayerCareer({
       }),
     );
     root.replaceChildren(
-      careerNav(root, { backLabel: "Player career", onBack: restore }),
+      careerNav(root, { backLabel: "Player career", onBack: restore, onLeaderboard }),
       header,
       settings,
     );
@@ -204,6 +210,7 @@ export function createPlayerCareer({
     name.required = true;
     name.placeholder = "Player name";
     name.autocomplete = "off";
+    name.value = (getProfileName?.() ?? "").slice(0, name.maxLength);
     name.oninput = () => name.setCustomValidity("");
     nameRow.append(name);
     const field = el("fieldset");
@@ -357,6 +364,106 @@ export function createPlayerCareer({
     root.append(header, panel, shootingCard(p));
   }
 
+  let animateActivity = false;
+  function offCourtPanel(p) {
+    const record = p.offCourt, prep = appearancePreparation(p);
+    const panel = el("section", undefined, "offCourtPanel");
+    const relations = el("div", undefined, "chemRelations");
+    for (const [key, title, bonus] of [
+      ["team", "Team chemistry", "+2 speed and finishing"],
+      ["coach", "Coach chemistry", "+2 shooting and defense"],
+    ]) {
+      const row = el("div", undefined, "chemRelation");
+      const heading = el("div");
+      const label = el("label", title);
+      const meter = el("meter");
+      meter.id = "chem-" + key;
+      label.htmlFor = meter.id;
+      meter.min = 0;
+      meter.max = 100;
+      meter.value = record[key];
+      meter.setAttribute("aria-valuetext", record[key] + " percent");
+      heading.append(label, el("b", record[key] + "%"));
+      const track = el("div", undefined, "chemTrack");
+      track.append(meter);
+      row.classList.toggle("chemActive", prep[key]);
+      row.append(heading, track, el("small", prep[key] ? bonus + " active" : bonus + " at " + CHEMISTRY_THRESHOLD + "%"));
+      relations.append(row);
+    }
+    panel.append(relations);
+    const session = el("div", undefined, "offCourtSession");
+    const heading = el("h2", record.activity ? ACTIVITIES[record.activity].name : "Before tipoff");
+    heading.id = "activityTitle";
+    heading.tabIndex = -1;
+    session.append(heading);
+
+    function apply(next, playScene) {
+      const committed = update(p, next);
+      animateActivity = committed && playScene;
+      show(root);
+      const title = root.querySelector("#activityTitle");
+      title?.focus({ preventScroll: true });
+      if (title && root.ownerDocument.defaultView.matchMedia("(max-width: 640px)").matches)
+        title.scrollIntoView({ block: "start" });
+    }
+    if (!record.activity) {
+      session.append(note(p.gameMode
+        ? "This appearance is underway. Activities open again after the final horn."
+        : "Choose one activity before this appearance."));
+      if (!p.gameMode) {
+        const choices = el("div", undefined, "activityChoices");
+        for (const [id, item] of Object.entries(ACTIVITIES)) {
+          const choice = button("", () => apply(scheduleActivity(p, id), true), "activityChoice");
+          choice.dataset.activity = id;
+          choice.append(el("strong", item.name), el("small", item.description), el("span", "›"));
+          choice.lastChild.setAttribute("aria-hidden", "true");
+          choices.append(choice);
+        }
+        session.append(choices);
+      }
+    } else {
+      const clip = careerFilm(p);
+      let scene = activityScene(root.ownerDocument, record.activity, p.appearance, clip, animateActivity);
+      animateActivity = false;
+      session.append(scene);
+      if (record.activity !== "film") {
+        session.append(note(record.activity === "dinner"
+          ? "You shared dinner with the team and coaching staff."
+          : "The team stayed out together. Coach wanted an early night."));
+      } else {
+        const read = el("div", undefined, "filmRead");
+        const replay = button("Replay clip", () => {
+          const next = activityScene(root.ownerDocument, "film", p.appearance, clip, true);
+          scene.replaceWith(next);
+          scene = next;
+        }, "playerLink");
+        const filmHeader = el("div", undefined, "filmReadHead");
+        filmHeader.append(el("h3", clip.title), replay);
+        read.append(filmHeader, note(clip.situation));
+        if (record.answer === null && !p.gameMode) {
+          const answers = el("fieldset", undefined, "filmAnswers");
+          answers.append(el("legend", clip.question));
+          clip.options.forEach((choice, index) => {
+            answers.append(button(choice, () => apply(answerCareerFilm(p, index), false), "filmAnswer"));
+          });
+          read.append(answers, note("One answer. A correct read earns +16 coach chemistry and +2 shooting and defense for this appearance."));
+        } else {
+          const result = el("p", prep.film ? "Correct read" : record.answer === null ? "Film unfinished" : "Missed read", "filmResult");
+          read.append(result, note(clip.why), note(prep.film
+            ? "+16 coach chemistry · +2 shooting and defense this appearance."
+            : "No film bonus this appearance."));
+        }
+        session.append(read);
+      }
+    }
+    const rules = el("details", undefined, "careerDetail chemRules");
+    rules.append(el("summary", "How chemistry works"), note(
+      "At 70%, each relationship boosts your guard’s ratings. Both can be active together. After each appearance, chemistry moves two points toward 55%. Ratings cap at 99.",
+    ));
+    panel.append(session, rules);
+    return panel;
+  }
+
   function careerRoom(p) {
     const rank = rankOf(p),
       { pick, club } = draftPick(p);
@@ -377,7 +484,7 @@ export function createPlayerCareer({
     const tabs = menuTabs(
       root.ownerDocument,
       "Player career sections",
-      ["Play", "Progress"],
+      ["Play", "Off court", "Progress"],
       body,
       section,
       (tab) => {
@@ -412,10 +519,23 @@ export function createPlayerCareer({
       el("p", fixture.goal + " for +3 career XP.", "draftLine"),
       action(p.gameMode ? "Restart appearance →" : "Take the floor →", () => launchGame(p)),
     );
+    const prep = appearancePreparation(p);
+    const buffs = [];
+    if (prep.team) buffs.push("Team chemistry · +2 finishing and speed");
+    if (prep.coach) buffs.push("Coach chemistry · +2 shooting and defense");
+    if (prep.film) buffs.push("Film · +2 shooting and defense");
+    if (buffs.length) {
+      const applied = el("ul", undefined, "gameDayBuffs");
+      applied.setAttribute("aria-label", "Active boosts for this appearance");
+      buffs.forEach((buff) => applied.append(el("li", buff)));
+      panel.append(applied);
+    } else if (p.offCourt.activity === "film" && p.offCourt.answer === null && !p.gameMode) {
+      panel.append(note("Your film question is waiting in Off court. Answer before tipoff for a bonus."));
+    }
     const path = el("section", undefined, "playerProgress");
     const { current, potential, nextXp } = playerDevelopment(p);
     const ratingHead = el("div", undefined, "ratingHead");
-    ratingHead.append(el("h2", "Ratings"), el("span", "Current / potential"));
+    ratingHead.append(el("h2", "Ratings"), el("span", "Base / potential"));
     path.append(ratingHead, scoutIdentity(root.ownerDocument, current));
     for (const [key, title] of Object.entries(ATTRIBUTES)) {
       const row = el("div", undefined, "ratingRow");
@@ -489,7 +609,8 @@ export function createPlayerCareer({
       if (section === "Play") {
         appearanceDifficulty.textContent = properMode(p.gameMode ?? getDifficulty());
         body.replaceChildren(panel);
-      } else body.replaceChildren(path);
+      } else if (section === "Off court") body.replaceChildren(offCourtPanel(p));
+      else body.replaceChildren(path);
     }
     renderSection();
     root.append(head, tabs, body);
@@ -512,6 +633,7 @@ export function createPlayerCareer({
             root.querySelector(".careerSettings")?.focus({ preventScroll: true });
           },
           onSettings,
+          onLeaderboard,
         }),
       );
       createForm(p);
@@ -522,6 +644,7 @@ export function createPlayerCareer({
       careerNav(root, {
         onBack: onHome,
         onSettings,
+        onLeaderboard,
         onRestart: p ? restart : undefined,
       }),
     );
@@ -543,5 +666,5 @@ export function createPlayerCareer({
     const live = store.read();
     if (displayed?.revision !== live?.revision || displayed?.seed !== live?.seed) show(root);
   }
-  return { show, refresh, readSummary, recordDrill, continueDrill, recordGame };
+  return { show, refresh, readSummary, readPlayer: store.read, recordDrill, continueDrill, recordGame };
 }

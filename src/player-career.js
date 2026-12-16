@@ -1,6 +1,7 @@
 // Player career lives separately from the GM's franchise and its replay tapes.
 import { TEAMS } from "./franchise.js";
 import { careerFace } from "./appearance.js";
+import { appearancePreparation, offCourtRecord } from "./career-activities.js";
 
 export const PLAYER_CAREER_KEY = "rimwake.player.v1";
 export const PROSPECT_ID = "0:rw-prospect";
@@ -101,6 +102,7 @@ export function newProspect({ name, build, seed, difficulty, appearance }) {
     xp: 0,
     totals: blankLine(),
     gameMode: null,
+    offCourt: offCourtRecord(),
     last: null,
     plates: [],
     equipped: null,
@@ -135,7 +137,7 @@ export function draftPick(p) {
   return { pick, club, makes };
 }
 
-function homeWithProspect(p, club) {
+function homeWithProspect(p, club, bonuses) {
   let number = 24;
   while (club.players.slice(1).some((mate) => mate.number === number)) number++;
   const player = {
@@ -146,6 +148,9 @@ function homeWithProspect(p, club) {
     position: "PG",
     ...playerDevelopment(p).current,
   };
+  if (bonuses) {
+    for (const key of Object.keys(ATTRIBUTES)) player[key] = Math.min(99, player[key] + bonuses[key]);
+  }
   return { ...club, players: [player, ...club.players.slice(1)] };
 }
 
@@ -189,7 +194,7 @@ export function nextAppearance(p, preference = "medium") {
   const deficit = [1, 0, 3, 2, -1][p.games % 5];
   return {
     id: p.seed + "/game/" + p.games,
-    home: homeWithProspect(p, club),
+    home: homeWithProspect(p, club, appearancePreparation(p).bonuses),
     away,
     label: "Player career · Game " + (p.games + 1),
     difficulty: p.gameMode ?? (mode(preference) ? preference : "medium"),
@@ -203,6 +208,19 @@ export function nextAppearance(p, preference = "medium") {
 }
 
 const validLine = (line) => line && statNames.every((key) => unsigned(line[key]));
+export function appearanceReward(index, avatar, won) {
+  const goalMet = goals[index % goals.length].check(avatar);
+  const involved = avatar.fga > 0 || statNames.some((key) => avatar[key] > 0);
+  const xp = involved
+    ? 2 +
+      Math.min(8, avatar.points) +
+      Math.min(6, 2 * avatar.assists + avatar.rebounds + avatar.steals + avatar.blocks) +
+      (won ? 3 : 0) +
+      (goalMet ? 3 : 0)
+    : 0;
+  return { xp, goalMet };
+}
+
 export function finishAppearance(p, id, state) {
   const fixture = nextAppearance(p);
   const avatar = state?.players?.find((row) => row.id === PROSPECT_ID);
@@ -222,15 +240,7 @@ export function finishAppearance(p, id, state) {
     return null;
   const line = Object.fromEntries(statNames.map((key) => [key, avatar[key]]));
   const won = state.score[0] > state.score[1];
-  const goalMet = goals[p.games % goals.length].check(line);
-  const involved = avatar.fga > 0 || statNames.some((key) => line[key] > 0);
-  const xp = involved
-    ? 2 +
-      Math.min(8, line.points) +
-      Math.min(6, 2 * line.assists + line.rebounds + line.steals + line.blocks) +
-      (won ? 3 : 0) +
-      (goalMet ? 3 : 0)
-    : 0;
+  const { xp, goalMet } = appearanceReward(p.games, avatar, won);
   const last = {
     ...line,
     won,
@@ -245,6 +255,7 @@ export function finishAppearance(p, id, state) {
     wins: p.wins + Number(won),
     xp: p.xp + xp,
     gameMode: null,
+    offCourt: offCourtRecord(p.offCourt, p.games + 1),
     last,
     totals: Object.fromEntries(statNames.map((key) => [key, p.totals[key] + line[key]])),
   };
@@ -293,7 +304,7 @@ export function decodeProspect(raw) {
           !p.last.score.every(unsigned)))
     )
       return null;
-    return { ...p, appearance: careerFace(p.appearance) };
+    return { ...p, appearance: careerFace(p.appearance), offCourt: offCourtRecord(p.offCourt, p.games) };
   } catch {
     return null;
   }

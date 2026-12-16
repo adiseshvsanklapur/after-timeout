@@ -1,4 +1,4 @@
-// Older shared courses still carry a cosmetic code. New players only choose a name.
+// Shared Daily Five links retain their legacy cosmetic field independently of the public portrait.
 export const PROFILE_PREFIX = "rimwake.profile.v1.";
 const legacyFinishes = new Set(["baseline", "orbit", "flight", "eclipse"]);
 const legacyRewards = {
@@ -14,7 +14,8 @@ export const MILESTONES = [
     id: "gameWinner",
     xp: 50,
     title: "Game Winner",
-    description: "A larger release target on go-ahead shots in the final 10 seconds of a career game.",
+    description:
+      "A larger release target on go-ahead shots in the final 10 seconds of a career game.",
   },
   {
     id: "catchAndShoot",
@@ -186,7 +187,7 @@ export function createProfileStore(
     }
     return xp;
   }
-  function read() {
+  function identity() {
     let id = get("id");
     if (!id || !idPattern.test(id)) {
       id = createId();
@@ -200,29 +201,42 @@ export function createProfileStore(
     }
     if (!validPublicProfile({ ...appearance, id })) appearance = null;
     const name = appearance?.name ?? "Player " + id.slice(-4).toUpperCase();
-    let xp = earnedXP();
-    for (const [mode, amount] of Object.entries(legacyRewards))
-      xp += readAward(get("xp." + mode)).count * amount;
+    const avatar = appearance?.avatar;
     return {
       id,
       name,
       rev: appearance?.rev ?? 0,
+      avatar: Number.isInteger(avatar) && avatar >= 0 && avatar < 8 ? avatar : 0,
+    };
+  }
+  function read() {
+    const player = identity();
+    let xp = earnedXP();
+    for (const [mode, amount] of Object.entries(legacyRewards))
+      xp += readAward(get("xp." + mode)).count * amount;
+    return {
+      ...player,
       xp,
       ...progressionAt(xp),
       sessionOnly: !readable || pending.size > 0,
     };
   }
   function publicProfile() {
-    const { id, name, rev } = read();
+    const { id, name, rev } = identity();
     return { id, name, cosmetic: "baseline", rev };
   }
-  function rename(value) {
+  function rename(value, avatar) {
     const name = sanitizeProfileName(value);
     if (!name) return false;
-    const current = read();
-    if (current.name === name) return true;
+    const current = identity();
+    const portrait = avatar === undefined ? current.avatar : avatar;
+    if (!Number.isInteger(portrait) || portrait < 0 || portrait > 7) return false;
+    if (current.name === name && current.avatar === portrait) return true;
     if (current.rev === Number.MAX_SAFE_INTEGER) return false;
-    set("appearance", JSON.stringify({ name, cosmetic: "baseline", rev: current.rev + 1 }));
+    set(
+      "appearance",
+      JSON.stringify({ name, avatar: portrait, cosmetic: "baseline", rev: current.rev + 1 }),
+    );
     return true;
   }
   function award(mode, options) {
@@ -254,5 +268,5 @@ export function createProfileStore(
       .map((m) => m.title);
     return { xp, gained, unlocked };
   }
-  return { read, publicProfile, rename, award };
+  return { read, identity, publicProfile, rename, award };
 }

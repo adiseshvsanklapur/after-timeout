@@ -1,11 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRunStore, runFixture, runMarks, runSelection, runSituation } from "../src/run.js";
+import { createRunStore, runFixture, runMarks, runSelection, runSituation, RUN_PREFIX, RUN_RESET_KEY } from "../src/run.js";
 import { createMatch } from "../src/engine.js";
 
 const db = () => {
   const data = new Map();
-  return { getItem: (k) => data.get(k), setItem: (k, v) => data.set(k, v) };
+  return {
+    getItem: (k) => data.get(k), setItem: (k, v) => data.set(k, v),
+    removeItem: (k) => data.delete(k), key: (i) => [...data.keys()][i],
+    get length() { return data.size; },
+  };
 };
 const win = (fixture) => {
   const s = createMatch(fixture).state;
@@ -83,6 +87,66 @@ test("the first Run briefing is remembered on tipoff and respects earlier wins a
   assert.equal(offline.needsBriefing(), true);
   offline.rememberBriefing();
   assert.equal(offline.needsBriefing(), false);
+});
+
+test("restart removes just the Run, rejects an in-flight game's old marks and resets the first briefing", () => {
+  const disk = db(), a = createRunStore(disk), b = createRunStore(disk);
+  disk.setItem("rimwake.profile.v1.name", "Robin");
+  const stale = b.generation();
+  a.rememberBriefing();
+  for (let i = 1; i <= 7; i++) a.finish(runFixture(i), win(runFixture(i)), true);
+  assert.equal(b.next(), 8);
+  assert.ok(b.reset());
+  assert.equal(a.next(), 1);
+  assert.equal(a.needsBriefing(), true);
+  a.finish(runFixture(1), win(runFixture(1)), true, stale);
+  assert.equal(a.next(), 1);
+  assert.equal(disk.getItem("rimwake.run.v1.1.0"), undefined);
+  assert.equal(disk.getItem("rimwake.profile.v1.name"), "Robin");
+  a.finish(runFixture(1), win(runFixture(1)), true, a.generation());
+  assert.equal(createRunStore(disk).next(), 2);
+  const blocked = createRunStore(null);
+  blocked.finish(runFixture(1), win(runFixture(1)), true);
+  assert.ok(blocked.reset());
+  assert.equal(blocked.next(), 1);
+});
+
+test("resetting while another tab awards a winning play keeps every old mark out of the new circuit", () => {
+  const disk = db(), before = createRunStore(disk), other = createRunStore(disk);
+  const fixture = runFixture(1), state = win(fixture);
+  state.teamStats[0].assists = 1;
+  state.score = [84, 80];
+  const setItem = disk.setItem;
+  disk.setItem = (key, value) => {
+    setItem(key, value);
+    if (key === RUN_PREFIX + "1.1") assert.ok(other.reset());
+  };
+  before.finish(fixture, state, true, before.generation());
+  assert.deepEqual(other.marks(1), [false, false, false]);
+  assert.equal(other.next(), 1);
+});
+
+test("an unwritable save protects durable marks and a session-only restart keeps its new generation", () => {
+  const disk = db(), fixture = runFixture(1), state = win(fixture);
+  const locked = () => { throw Error("Quota exceeded"); };
+  const saved = createRunStore(disk);
+  saved.finish(fixture, state, true);
+  disk.setItem = locked;
+  assert.equal(saved.reset(), false);
+  assert.equal(disk.getItem(RUN_RESET_KEY), undefined);
+  assert.equal(createRunStore(disk).next(), 2);
+
+  const empty = db();
+  empty.setItem = locked;
+  const local = createRunStore(empty), old = local.generation();
+  local.finish(fixture, state, true, old);
+  assert.equal(local.next(), 2);
+  assert.ok(local.reset());
+  assert.notEqual(local.generation(), old);
+  local.finish(fixture, state, true, old);
+  assert.equal(local.next(), 1);
+  local.finish(fixture, state, true, local.generation());
+  assert.equal(local.next(), 2);
 });
 
 test("tactical marks use home team box stats and persist in session when storage is blocked", () => {

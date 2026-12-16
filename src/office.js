@@ -47,6 +47,7 @@ export function mountOffice(
     onRestart,
     onHome,
     onSettings,
+    onLeaderboard,
     hasCheckpoint = false,
     difficultyLabel = "Medium",
     getDifficultyLabel = () => difficultyLabel,
@@ -451,7 +452,7 @@ export function mountOffice(
   render();
   root.classList.remove("clubSelect");
   root.replaceChildren(
-    careerNav(root, { onBack: onHome, onSettings, onRestart }),
+    careerNav(root, { onBack: onHome, onSettings, onRestart, onLeaderboard }),
     head,
     tabs,
     content,
@@ -471,7 +472,7 @@ export function mountOffice(
   }
 }
 
-export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, onSettings }) {
+export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, onSettings, onLeaderboard }) {
   const doc = root.ownerDocument;
   const el = (tag, text, cls) => node(doc, tag, text, cls);
   const button = (label, action, cls) => menuButton(doc, label, action, cls);
@@ -579,6 +580,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   root.replaceChildren(
     careerNav(root, {
       backLabel: previous ? "Franchise" : "Home",
+      onLeaderboard,
       onBack: () => {
         onCancel();
         if (previous) root.querySelector(".careerSettings")?.focus({ preventScroll: true });

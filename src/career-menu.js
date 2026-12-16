@@ -13,7 +13,7 @@ export function menuButton(doc, label, action, cls) {
   return button;
 }
 
-export function careerNav(root, { backLabel = "Home", onBack, onSettings, onRestart }) {
+export function careerNav(root, { backLabel = "Home", onBack, onSettings, onRestart, onLeaderboard }) {
   const doc = root.ownerDocument;
   const nav = node(doc, "nav", undefined, "careerNav");
   nav.setAttribute("aria-label", "Career navigation");
@@ -22,6 +22,7 @@ export function careerNav(root, { backLabel = "Home", onBack, onSettings, onRest
   arrow.setAttribute("aria-hidden", "true");
   back.prepend(arrow);
   nav.append(back);
+  if (onLeaderboard) nav.append(menuButton(doc, "Leaderboard", onLeaderboard, "careerLeaderboard"));
   if (onSettings) {
     const settings = menuButton(
       doc,
@@ -79,7 +80,7 @@ export function menuTabs(doc, label, choices, panel, selected, onSelect) {
   }
   for (const [index, name] of choices.entries()) {
     const tab = menuButton(doc, name, () => select(name, true));
-    tab.id = panel.id.split("-")[0] + "-tab-" + name.toLowerCase();
+    tab.id = panel.id.split("-")[0] + "-tab-" + name.toLowerCase().replaceAll(" ", "-");
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-controls", panel.id);
     tab.addEventListener("keydown", (event) => {

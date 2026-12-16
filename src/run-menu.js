@@ -18,7 +18,7 @@ function circuitPennant(doc, store, circuit) {
   return badge;
 }
 
-export function mountRunMap(root, store, page, play, showCircuit, goHome) {
+export function mountRunMap(root, store, page, play, showCircuit, goHome, restart) {
   const doc = root.ownerDocument;
   const el = (tag, content, cls) => node(doc, tag, content, cls);
   const button = (label, action, cls) => menuButton(doc, label, action, cls);
@@ -26,9 +26,10 @@ export function mountRunMap(root, store, page, play, showCircuit, goHome) {
     active = runFixture(current);
   const nav = el("nav");
   nav.append(button("← Home", goHome, "resultHome"));
+  if (restart) nav.append(button("Restart The Run", restart, "restartRun"));
   const hero = el("header", undefined, "runMapHero");
   hero.append(el("p", "The Run  /  Circuit " + page, "eyebrow"), el("h1", "Court map"));
-  const subtitle = el("p", "Six short fourth quarters. A win opens the next court.");
+  const subtitle = el("p", "Play the final possessions as Backspin. Beat six teams in order to win the circuit.");
   const rules = el("details", undefined, "runRules");
   rules.append(
     el("summary", "How to play The Run"),

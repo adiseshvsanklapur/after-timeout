@@ -1,0 +1,40 @@
+import { rankedFixture } from "./ranked.js";
+
+const modes = { daily: "comeback", playerGame: "career", career: "franchise" };
+export const rankedLabels = { comeback: "Comeback XP", career: "Career XP", franchise: "League points" };
+
+// Start a ticket alongside the game. A slow or unavailable service must never hold tipoff.
+export function trackRankedMatch(world, fixture, tape, today) {
+  const kind = modes[fixture.type];
+  if (!kind) return null;
+  let note;
+  if (kind === "comeback" && fixture.dateKey !== today) note = "Practice game · archived challenge.";
+  if (tape.v !== 9 || tape.lanesFrom !== 0) note = "This saved game uses an earlier ruleset.";
+  const ticket = note ? null : (async () => {
+    try {
+      await world.ready();
+      if (world.configured) return await world.startMatch(kind, rankedFixture(fixture));
+    } catch {
+      // The local game can still award XP and advance the season.
+    }
+    return null;
+  })();
+  return { kind, ticket, note, tape };
+}
+
+export async function postRankedMatch(world, match, status) {
+  if (match.note) return status(match.note);
+  status("Checking your result…");
+  const ticket = await match.ticket;
+  if (!ticket) return status("Local result · no ranked ticket was available at tipoff.");
+  try {
+    const { tick, changes } = match.tape;
+    const { self, gained } = await world.finishMatch(ticket.id, { tick, changes });
+    const score = match.kind === "franchise" ? "+" + gained + " league points" : "Verified";
+    status(score + " · Ranked #" + self.rank + " · " + self.xp + " " + rankedLabels[match.kind] + " total");
+  } catch (error) {
+    if (!error.status || error.status >= 500 || error.status === 429 || error.code === "TOO_EARLY")
+      status("Saved for submission. Open the leaderboard when connected.");
+    else status(error.message || "This result could not be ranked.");
+  }
+}

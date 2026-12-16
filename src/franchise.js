@@ -332,6 +332,8 @@ export function rivalryRecord(career, opponentId) {
   };
 }
 
+export const franchiseFixtureSeed = (id) => hash(fixtureSeedKey(id), "tip");
+
 export function nextFixture(career) {
   if (career.stage === "offseason") return null;
   let pairs, roundLabel;
@@ -349,7 +351,7 @@ export function nextFixture(career) {
   const id = fixtureId(career, career.stage, career.round, career.teamId, opponent);
   return {
     id,
-    seed: hash(fixtureSeedKey(id), "tip"),
+    seed: franchiseFixtureSeed(id),
     stage: career.stage,
     roundLabel,
     rivalry:

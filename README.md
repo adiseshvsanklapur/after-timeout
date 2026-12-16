@@ -6,19 +6,37 @@ Take over a tied fourth quarter on Gate Court. Carry Backspin through six closin
 
 ![A player swipes down for a layup, then up for a dunk from the same spot in Rimwake Shootaround](media/gameplay.webp)
 
-## The Run
+## Fourth-quarter campaign · The Run
 
 You control Backspin for the closing minutes of six games. At Gate Court you have the ball against Crosscut, tied 58–58 with 36 seconds left. Win to open the next court. Your first briefing shows the teams, opening score, time left and optional bonus before you choose **Tip off**.
 
-Each court has a different closing situation. Both teams check the ball at the arc after a change of possession. Keep an offensive rebound and play on. Score two unassisted threes with the same player and their defender will crowd the next perimeter gather. Drive, use a screen or move the ball to another shooter. Earn additional marks by completing the bonus and winning by the posted margin. Open **Court map** to see the rules, replay a cleared court or see your next opponent. Win Crown Court to hang a championship pennant and open the next circuit. All 18 marks earn a gold pennant. Difficulty rises within fixed bounds and objectives rotate. Court marks are saved in this browser.
+Each court has a different closing situation. Both teams check the ball at the arc after a change of possession. Keep an offensive rebound and play on. Score two unassisted threes with the same player and their defender will crowd the next perimeter gather. Drive, use a screen or move the ball to another shooter. Earn additional marks by completing the bonus and winning by the posted margin. Open **Court map** to see the rules, replay a cleared court or see your next opponent. Win Crown Court to hang a championship pennant and open the next circuit. All 18 marks earn a gold pennant. Difficulty rises within fixed bounds and objectives rotate. Court marks are saved in this browser. To start over, select the red **Restart The Run** in Timeout or on the court map. Confirm to clear your courts, marks and pennants and return Home.
 
 The live desktop player sheet sits to the right of the game. On a phone, open **Timeout → Player stats**. Select an athlete for their full line, role, tactical strengths and underlying ratings. Expand Reserves for each bench player’s role, OVR and DNP status. Overall is the rounded average of shooting, finishing, speed and defense. The same six role symbols appear over the athletes during play.
 
-## Daily Five and worldwide XP
+## Player profile and leaderboards
+
+Select your portrait on Home to change the display name and portrait shown beside your ranked results. The same device profile represents you in each competition. Restarting a player or franchise preserves its online record. Profiles and saves are specific to the browser and site where you play.
+
+| Where to open the board | How to climb |
+| --- | --- |
+| Home or Daily Comeback | Every ranked finish contributes to that UTC day. Wins earn 18 XP plus twice the winning margin (up to 14 points of margin). Losses earn 14 minus the losing margin, with a floor of 3. Add 2 per assist and 1 per steal or block, and subtract 1 per turnover, each capped at three. Apply a minimum of 1, then multiply by 1 on Easy, 1.25 on Medium or 1.5 on Hard and round. |
+| Player Career | Earn global career XP by completing ranked appearances with your guard. Each award uses the same box-score formula as the local career. |
+| Franchise | Each played ranked win earns 3 league points and each played ranked loss earns 1. Simulated league fixtures award no points. |
+
+Equal totals on these three boards go to wins, cumulative point differential, assists, defensive stops, then fewer turnovers. The time the total was reached and a stable player ID settle exact statistical ties. Ranked credit starts with online, ticketed games in this release. The server replays the controls and calculates the award. Earlier device saves continue locally. [Today’s Comeback standings](https://rimwake.adivsanklapur.workers.dev/?mode=leaderboard)
+
+### Career off days
+
+Between appearances, **Player Career → Off court** offers one activity. A team dinner raises both Team and Coach chemistry by 8. A party raises Team by 18 and costs 10 Coach. In a film session, watch the illustrated possession and answer the coach’s question. A correct read earns 16 Coach chemistry and +2 shooting and defense for the next appearance. A wrong answer uses the session and earns zero.
+
+At 70% Team chemistry your guard gains +2 speed and finishing. At 70% Coach chemistry your guard gains +2 shooting and defense. These bonuses affect play and appear on the game sheet. Both meters start at 55% and move two points toward 55 after each completed appearance.
+
+## Daily Five and its XP standings
 
 Everyone plays the same five shots on Medium for each UTC day. Finish a round to earn **10 XP plus 2 per make**. Every new round counts. Your best on that course is saved separately. Archived courses are available for practice. A finished score slip shares the five outcomes and a link to the exact course. The recipient can try to beat the shared makes and precision. The seven-day strip counts completed, on-date courses on this device. Your next target advances from makes to precision.
 
-When you start Daily Five online, the server issues the round, grades the five releases and adds the earned XP to the worldwide leaderboard. Equal XP totals share a rank. Play under an automatic player name, or edit the name under **Leaderboard → Progress**. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [World leaderboard](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard)
+When you start Daily Five online, the server issues the round, grades the five releases and adds the earned XP to the separate Daily Five standings. Equal Daily Five XP totals share a rank. Edit your public identity from your portrait on Home. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [Daily Five standings](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard&board=dailyFive)
 
 The game also runs offline. Completed rounds and played matches grow personal milestones on that device. An online Daily Five round grows both personal progress and ranked XP. Quick, friend, franchise, player-career and comeback matches earn 10 personal XP per played finish. The Run awards court marks. Older saves keep their XP. Player Career has its own development record for the guard’s ratings.
 
@@ -29,7 +47,7 @@ The game also runs offline. Completed rounds and played matches grow personal mi
 | 500 | **Rim Echo** adds expanding rings to a dunk call. |
 | 1,000 | **Afterglow** lights up a made three. Each additional 1,000 XP earns a new colorway. |
 
-GitHub Pages and the Worker-hosted game share one worldwide leaderboard at `rimwake.adivsanklapur.workers.dev`. The Worker stores scores in SQLite. Each browser keeps its player identity on the site where that player started. [Deployment steps](backend/README.md)
+GitHub Pages and the Worker-hosted game share the same worldwide standings service at `rimwake.adivsanklapur.workers.dev`. The Worker stores scores in SQLite. Each browser keeps its player identity on the site where that player started. [Deployment steps](backend/README.md)
 
 ## Clubs and city franchises
 
@@ -65,7 +83,7 @@ Open **Timeout → Film Room** to scrub the current stretch of play or the three
 
 ## Game modes
 
-**Play The Run** opens the briefing on your first visit. Later visits launch your next court directly. **Game modes** opens Quick game, Franchise, Player career, Shootaround and Daily Five. **More challenges & court map** contains Daily comeback, The Run’s court map and the Signature book. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
+**Fourth-quarter campaign** opens the briefing on your first visit. Later visits launch your next court directly. **Game modes** opens Quick game, Franchise, Player career, Shootaround and Daily Five. **More challenges & court map** contains Daily comeback, The Run’s court map and the Signature book. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
 
 | Mode | What carries over |
 | --- | --- |

@@ -29,6 +29,7 @@ export function createWorldConnection({
   cachedEndpoint,
   saveEndpoint,
   storage,
+  profile,
   fetcher = globalThis.fetch,
 }) {
   const page = new URL(pageUrl);
@@ -38,7 +39,7 @@ export function createWorldConnection({
     (page.origin === "https://adiseshvsanklapur.github.io" &&
       page.pathname.startsWith("/after-timeout/"));
   let base = official ? worker : endpointBase(cachedEndpoint, pageUrl);
-  let client = createWorldClient({ endpoint: base, storage, fetcher });
+  let client = createWorldClient({ endpoint: base, storage, profile, fetcher });
   let discovering;
   async function discover() {
     if (page.protocol === "file:") return;
@@ -56,7 +57,7 @@ export function createWorldConnection({
       if (!next && apiBase !== "") return;
       if (next !== base) {
         base = next;
-        client = createWorldClient({ endpoint: base, storage, fetcher });
+        client = createWorldClient({ endpoint: base, storage, profile, fetcher });
       }
       saveEndpoint?.(apiBase);
     } catch {
@@ -80,18 +81,28 @@ export function createWorldConnection({
     },
     ready,
     reconnect,
-    async board() {
+    async reconnectProfile() {
+      await reconnect();
+      if (client.configured && profile?.identity().rev > 0) {
+        try {
+          await client.syncProfile();
+        } catch {
+          /* Preserve the most recent device edit. */
+        }
+      }
+    },
+    async board(kind) {
       await ready();
       const attempted = client;
       try {
-        const result = await attempted.board();
+        const result = await attempted.board(kind);
         if (attempted === client) return result;
       } catch (error) {
         // A cached address can fail while this host is discovering its new one.
         await discovering;
         if (attempted === client) throw error;
       }
-      return client.board();
+      return client.board(kind);
     },
     async start(day) {
       await ready();
@@ -101,21 +112,37 @@ export function createWorldConnection({
       await ready();
       return client.finish(id, shots);
     },
-    async rename(name) {
+    async startMatch(kind, fixture) {
       await ready();
-      return client.rename(name);
+      return client.startMatch(kind, fixture);
+    },
+    async finishMatch(id, replay) {
+      await ready();
+      return client.finishMatch(id, replay);
+    },
+    async syncProfile() {
+      await ready();
+      return client.syncProfile();
+    },
+    async rename(name, avatar) {
+      await ready();
+      return client.rename(name, avatar);
     },
   };
 }
 
-export function createWorldClient({ endpoint, storage, fetcher = globalThis.fetch } = {}) {
+export function createWorldClient({ endpoint, storage, profile, fetcher = globalThis.fetch } = {}) {
   const base = endpointBase(endpoint, globalThis.location?.href);
   const prefix = "rimwake.world.v1." + base + ".";
   const secretKey = prefix + "secret";
   const outbox = prefix + "round.";
+  const matchOutbox = prefix + "match.";
+  const profileKey = prefix + "profile";
   const memory = new Map();
   let joinedHash = null;
-  let drain = null;
+  const drains = new Map();
+  let syncing = null;
+  let joinedSelf = null;
 
   function get(key) {
     if (memory.has(key)) return memory.get(key);
@@ -165,7 +192,7 @@ export function createWorldClient({ endpoint, storage, fetcher = globalThis.fetc
   async function request(method, path, token, body) {
     if (!base) throw problem("World rankings aren’t connected yet.", "NOT_CONFIGURED");
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5500);
+    const timer = setTimeout(() => controller.abort(), path.startsWith("matches") ? 15000 : 5500);
     try {
       const response = await fetcher(base + "/v1/" + path, {
         method,
@@ -199,107 +226,178 @@ export function createWorldClient({ endpoint, storage, fetcher = globalThis.fetc
   async function member() {
     const token = await keyForPlay();
     if (joinedHash !== token) {
-      await request("POST", "players", token);
+      const result = await request("POST", "players", token);
+      joinedSelf = result.self;
       joinedHash = token;
     }
     return token;
   }
-  function pending() {
-    const keys = new Set([...memory.keys()].filter((key) => key.startsWith(outbox)));
+  function profileStamp(player) {
+    return JSON.stringify([player.name, player.avatar, player.rev]);
+  }
+  async function publishProfile() {
+    const token = await member();
+    let local = profile.identity();
+    // Older clients could set a public name before saving it on the device.
+    if (
+      !get(profileKey) &&
+      local.rev === 0 &&
+      joinedSelf?.name &&
+      !/^Player [A-F0-9]{6}$/.test(joinedSelf.name)
+    ) {
+      profile.rename(joinedSelf.name, joinedSelf.avatar ?? local.avatar);
+      local = profile.identity();
+    }
+    let stamp = profileStamp(local);
+    while (get(profileKey) !== stamp) {
+      const response = await request("PATCH", "me", token, {
+        name: local.name,
+        avatar: local.avatar,
+      });
+      joinedSelf = response.self;
+      save(profileKey, stamp);
+      // Editing during a slow save must send the last choice too.
+      local = profile.identity();
+      stamp = profileStamp(local);
+    }
+  }
+  function syncProfile() {
+    if (!profile) return Promise.resolve();
+    if (!syncing) {
+      // Serialize network writes across tabs. A tab checks the shared local edit
+      // inside the lock, so a delayed response cannot publish an older portrait.
+      const task = globalThis.navigator?.locks
+        ? navigator.locks.request(prefix + "profile-sync", publishProfile)
+        : publishProfile();
+      syncing = task.finally(() => {
+        syncing = null;
+      });
+    }
+    return syncing;
+  }
+  async function playerForMatch() {
+    const token = await member();
+    if (profile) {
+      try {
+        await syncProfile();
+      } catch {
+        /* Retry on the next connected game or standings visit. */
+      }
+    }
+    return token;
+  }
+  function pending(box) {
+    const keys = new Set([...memory.keys()].filter((key) => key.startsWith(box)));
     try {
       for (let i = 0; i < storage.length; i++) {
         const key = storage.key(i);
-        if (key?.startsWith(outbox)) keys.add(key);
+        if (key?.startsWith(box)) keys.add(key);
       }
     } catch {
       /* Session-only queue. */
     }
     return [...keys];
   }
-  async function submit(key, shots) {
+  async function submit(box, key, payload) {
     const token = current();
     if (!token) {
       forget(key);
-      throw problem("This round belongs to a different device session.", "SESSION_INVALID", 401);
+      throw problem("This result belongs to a different device session.", "SESSION_INVALID", 401);
     }
     try {
-      const result = await request("POST", "rounds/" + key.slice(outbox.length), token, { shots });
+      const isMatch = box === matchOutbox;
+      const route = (isMatch ? "matches/" : "rounds/") + key.slice(box.length);
+      const result = await request("POST", route, token, isMatch ? payload : { shots: payload });
       forget(key);
       return result;
     } catch (error) {
-      if (
-        [
-          "TICKET_EXPIRED",
-          "TICKET_NOT_FOUND",
-          "INVALID_ROUND",
-          "INVALID_BODY",
-          "SESSION_INVALID",
-        ].includes(error.code)
-      )
-        forget(key);
+      if (error.status >= 400 && error.status < 500 && error.status !== 429) forget(key);
       throw error;
     }
   }
-  async function flush() {
+  async function flush(box) {
     let waiting = null;
-    for (const key of pending()) {
-      let shots;
+    for (const key of pending(box)) {
+      let payload;
       try {
-        shots = JSON.parse(get(key));
+        payload = JSON.parse(get(key));
       } catch {
         forget(key);
         continue;
       }
       try {
-        await submit(key, shots);
+        await submit(box, key, payload);
       } catch (error) {
-        if (error.code === "TOO_EARLY") {
-          waiting = error;
-          continue;
-        }
-        if (error.status === 0 || error.status >= 500 || error.status === 429) throw error;
+        if (error.code === "TOO_EARLY") waiting = error;
+        else if (error.status === 0 || error.status >= 500 || error.status === 429) throw error;
       }
     }
     return waiting;
   }
-  async function flushPending() {
-    drain ??= flush().finally(() => {
-      drain = null;
-    });
-    return drain;
+  function flushPending(box) {
+    if (!drains.has(box))
+      drains.set(
+        box,
+        flush(box).finally(() => drains.delete(box)),
+      );
+    return drains.get(box);
   }
   return {
     configured: Boolean(base),
-    async board() {
+    syncProfile,
+    async board(kind = "dailyFive") {
+      if (!["dailyFive", "comeback", "career", "franchise"].includes(kind))
+        throw problem("Unknown leaderboard.", "INVALID_BOARD", 400);
+      const dailyFive = kind === "dailyFive";
+      const path = dailyFive ? "board" : "boards/" + kind;
       // A rate-limited or unavailable write route must leave public reads usable.
       try {
-        await flushPending();
+        await flushPending(dailyFive ? outbox : matchOutbox);
       } catch {
         /* The receipt stays in the outbox. */
       }
+      if (profile && (current() || profile.identity().rev > 0)) {
+        try {
+          await syncProfile();
+        } catch {
+          /* Leave public reads available. */
+        }
+      }
       const token = current();
       try {
-        return await request("GET", "board", token);
+        return await request("GET", path, token);
       } catch (error) {
         // A saved device secret can predate its first successful online registration.
-        if (error.code === "SESSION_INVALID") return request("GET", "board", null);
+        if (error.code === "SESSION_INVALID") return request("GET", path, null);
         throw error;
       }
     },
     async start(day) {
-      const waiting = await flushPending();
+      const waiting = await flushPending(outbox);
       if (waiting) throw waiting;
-      return request("POST", "rounds", await member(), { day });
+      return request("POST", "rounds", await playerForMatch(), { day });
     },
     async finish(id, shots) {
       if (!TICKET.test(id) || !Array.isArray(shots) || shots.length !== 5)
         throw problem("This ranked round is incomplete.", "INVALID_ROUND", 400);
       const key = outbox + id;
       save(key, JSON.stringify(shots));
-      return submit(key, shots);
+      return submit(outbox, key, shots);
     },
-    async rename(name) {
-      return request("PATCH", "me", await member(), { name });
+    async startMatch(kind, fixture) {
+      await flushPending(matchOutbox).catch(() => {});
+      return request("POST", "matches", await playerForMatch(), { kind, fixture });
+    },
+    async finishMatch(id, replay) {
+      if (!TICKET.test(id) || !Number.isInteger(replay?.tick) || !Array.isArray(replay.changes))
+        throw problem("This ranked match is incomplete.", "INVALID_MATCH", 400);
+      const key = matchOutbox + id;
+      const payload = { tick: replay.tick, changes: replay.changes };
+      save(key, JSON.stringify(payload));
+      return submit(matchOutbox, key, payload);
+    },
+    async rename(name, avatar) {
+      return request("PATCH", "me", await member(), { name, avatar });
     },
   };
 }

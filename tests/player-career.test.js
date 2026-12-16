@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createMatch } from "../src/engine.js";
 import { TEAMS } from "../src/franchise.js";
+import { answerCareerFilm, appearancePreparation, careerFilm, scheduleActivity } from "../src/career-activities.js";
 import {
   ATTRIBUTES,
   BUILDS,
@@ -258,4 +259,70 @@ test("a custom face survives combine, a draft, a later edit and a reload while r
     ),
     fallback,
   );
+});
+
+test("each pregame choice is saved once and chemistry affects only the guard's live ratings", () => {
+  const baseline = enterDraft(finishCombine());
+  const old = { ...baseline };
+  delete old.offCourt;
+  const migrated = decodeProspect(JSON.stringify(old));
+  assert.deepEqual(migrated.offCourt, { game: 0, team: 55, coach: 55, activity: null, answer: null });
+  const dinner = scheduleActivity(migrated, "dinner");
+  assert.deepEqual(dinner.offCourt, { game: 0, team: 63, coach: 63, activity: "dinner", answer: null });
+  assert.equal(scheduleActivity(dinner, "dinner"), null);
+  assert.equal(scheduleActivity(prospect(), "dinner"), null);
+  const party = scheduleActivity(migrated, "party");
+  assert.deepEqual(party.offCourt, { game: 0, team: 73, coach: 45, activity: "party", answer: null });
+  const before = createMatch(nextAppearance(migrated)).state.players;
+  const after = createMatch(nextAppearance(party)).state.players;
+  assert.equal(after[0].finish, before[0].finish + 2);
+  assert.equal(after[0].speed, before[0].speed + 2);
+  assert.equal(after[0].shoot, before[0].shoot);
+  assert.deepEqual(after.slice(1), before.slice(1));
+  assert.deepEqual(playerDevelopment(party), playerDevelopment(migrated));
+  assert.equal(scheduleActivity(issueAppearance(migrated, "hard"), "film"), null);
+
+  const current = createProspectStore(memory());
+  assert.ok(current.commit(null, migrated));
+  const stale = current.read();
+  assert.ok(current.commit(stale, scheduleActivity(stale, "party")));
+  assert.equal(current.commit(stale, scheduleActivity(stale, "film")), false);
+});
+
+test("the film read survives reload, a wrong answer earns nothing, and a correct one expires at the horn", () => {
+  const drafted = enterDraft(finishCombine());
+  const clip = careerFilm(drafted);
+  const pending = decodeProspect(JSON.stringify(scheduleActivity(drafted, "film")));
+  assert.deepEqual(careerFilm(pending), clip);
+  assert.equal(pending.offCourt.answer, null);
+  const wrong = answerCareerFilm(pending, (clip.correct + 1) % clip.options.length);
+  assert.equal(wrong.offCourt.coach, 55);
+  assert.deepEqual(appearancePreparation(wrong), appearancePreparation(drafted));
+  assert.equal(answerCareerFilm(decodeProspect(JSON.stringify(wrong)), clip.correct), null);
+  assert.equal(answerCareerFilm(pending, 99), null);
+  assert.equal(answerCareerFilm(issueAppearance(pending, "hard"), clip.correct), null);
+
+  const prepared = issueAppearance(answerCareerFilm(pending, clip.correct), "medium");
+  const resumed = decodeProspect(JSON.stringify(prepared));
+  const fixture = nextAppearance(resumed);
+  const state = createMatch(fixture).state;
+  const base = playerDevelopment(drafted).current;
+  assert.equal(resumed.offCourt.coach, 71);
+  assert.equal(state.players[0].shoot, base.shoot + 4);
+  assert.equal(state.players[0].defense, base.defense + 4);
+  assert.equal(state.players[0].finish, base.finish);
+  assert.deepEqual(nextAppearance(prepared), fixture);
+  state.phase = "final";
+  state.score = [74, 76];
+  const next = finishAppearance(resumed, fixture.id, state).next;
+  assert.deepEqual(next.offCourt, { game: 1, team: 55, coach: 69, answer: null, activity: null });
+  const completedInOldTab = { ...next, offCourt: resumed.offCourt };
+  assert.deepEqual(decodeProspect(JSON.stringify(completedInOldTab)).offCourt, next.offCourt);
+  assert.equal(nextAppearance(next).home.players[0].shoot, base.shoot);
+  assert.notEqual(careerFilm(next).title, clip.title);
+  assert.ok(scheduleActivity(next, "film"));
+  const high = { ...drafted, build: "shooter", xp: 150, offCourt: { team: 99, coach: 99 } };
+  const maxed = answerCareerFilm(scheduleActivity(high, "film"), careerFilm(high).correct);
+  assert.equal(maxed.offCourt.coach, 100);
+  assert.equal(nextAppearance(maxed).home.players[0].shoot, 99);
 });

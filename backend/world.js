@@ -1,5 +1,6 @@
 import { gradeRivalsShot } from "../src/rivals.js";
 import { sanitizeProfileName } from "../src/profile.js";
+import { createModeBoards } from "./mode-boards.js";
 
 const HOUR = 3_600_000;
 const MIN_ROUND_MS = 5_000;
@@ -21,6 +22,9 @@ export function createWorldService(db, { now = Date.now } = {}) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, secret_hash TEXT UNIQUE NOT NULL, name TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0 CHECK(xp >= 0))",
   );
+  if (!db.exec("PRAGMA table_info(players)").some((column) => column.name === "avatar"))
+    db.exec("ALTER TABLE players ADD COLUMN avatar INTEGER NOT NULL DEFAULT 0");
+  const modes = createModeBoards(db, now, key);
   db.exec("CREATE INDEX IF NOT EXISTS scores ON players(xp DESC, id)");
   db.exec(
     "CREATE TABLE IF NOT EXISTS rounds (id TEXT PRIMARY KEY, player_id TEXT NOT NULL, day TEXT NOT NULL, started INTEGER NOT NULL, completed INTEGER, makes INTEGER, precision INTEGER, gained INTEGER)",
@@ -34,7 +38,8 @@ export function createWorldService(db, { now = Date.now } = {}) {
 
   function player(secretHash) {
     return (
-      secretHash && db.exec("SELECT id, name, xp FROM players WHERE secret_hash = ?", secretHash)[0]
+      secretHash &&
+      db.exec("SELECT id, name, avatar, xp FROM players WHERE secret_hash = ?", secretHash)[0]
     );
   }
   function standing(p) {
@@ -61,7 +66,7 @@ export function createWorldService(db, { now = Date.now } = {}) {
   }
   function join(secretHash, scope, bucketEnd) {
     const known = player(secretHash);
-    if (known) return { self: standing(known) };
+    if (known) return { self: { ...standing(known), avatar: known.avatar } };
     const used = db.exec("SELECT count FROM joins WHERE bucket = ?", scope)[0];
     if (used?.count >= 20) {
       throw rule(
@@ -84,7 +89,7 @@ export function createWorldService(db, { now = Date.now } = {}) {
       secretHash,
       "Player " + id.slice(0, 6).toUpperCase(),
     );
-    return { self: standing(player(secretHash)) };
+    return { self: { ...standing(player(secretHash)), avatar: 0 } };
   }
   function start(p, day) {
     const time = now();
@@ -160,7 +165,7 @@ export function createWorldService(db, { now = Date.now } = {}) {
     };
   }
   async function route(request, network) {
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
     const method = request.method;
     const auth = request.headers.get("Authorization");
     const token = auth?.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -168,6 +173,10 @@ export function createWorldService(db, { now = Date.now } = {}) {
       throw rule(401, "SESSION_INVALID", "This player session could not be read.");
     const hash = token ? await digest(token) : null;
     const p = player(hash);
+    if (method === "GET" && pathname.startsWith("/v1/boards/")) {
+      if (hash && !p) throw rule(401, "SESSION_INVALID", "This player session could not be found.");
+      return modes.board(p, pathname.slice("/v1/boards/".length), searchParams.get("day"));
+    }
     if (method === "GET" && pathname === "/v1/board") {
       if (hash && !p) throw rule(401, "SESSION_INVALID", "This player session could not be found.");
       return board(p);
@@ -181,16 +190,26 @@ export function createWorldService(db, { now = Date.now } = {}) {
       return db.transaction(() => join(hash, bucket, (hour + 1) * HOUR));
     }
     if (!p) throw rule(401, "SESSION_INVALID", "This player session could not be found.");
-    const args = await readJson(request);
+    const matchId = pathname.startsWith("/v1/matches/")
+      ? pathname.slice("/v1/matches/".length)
+      : "";
+    const finishMatch = method === "POST" && ID.test(matchId);
+    const args = await readJson(request, finishMatch ? 1_500_000 : 4096);
+    if (finishMatch) return modes.finish(player(hash), matchId, args);
     return db.transaction(() => {
       // Refresh after the async body read; overlapping requests may have changed XP.
       const current = player(hash);
+      if (method === "POST" && pathname === "/v1/matches")
+        return modes.start(current, args.kind, args.fixture);
       if (method === "POST" && pathname === "/v1/rounds") return start(current, args.day);
       if (method === "PATCH" && pathname === "/v1/me") {
-        const name = sanitizeProfileName(args.name);
+        const name = args.name === undefined ? current.name : sanitizeProfileName(args.name);
+        const avatar = args.avatar === undefined ? current.avatar : args.avatar;
+        if (!Number.isInteger(avatar) || avatar < 0 || avatar > 7)
+          throw rule(400, "INVALID_AVATAR", "Choose a profile icon.");
         if (!name) throw rule(400, "INVALID_NAME", "Use a player name of 1–20 characters.");
-        db.exec("UPDATE players SET name = ? WHERE id = ?", name, current.id);
-        return { self: standing({ ...current, name }) };
+        db.exec("UPDATE players SET name = ?, avatar = ? WHERE id = ?", name, avatar, current.id);
+        return { self: { ...standing({ ...current, name }), avatar } };
       }
       const id = pathname.slice("/v1/rounds/".length);
       if (method === "POST" && pathname.startsWith("/v1/rounds/") && ID.test(id))
@@ -222,11 +241,10 @@ export function createWorldService(db, { now = Date.now } = {}) {
   };
 }
 
-const MAX_BODY = 4096;
-async function readJson(request) {
+async function readJson(request, maxBody) {
   if (request.headers.get("Content-Type")?.split(";")[0].trim() !== "application/json")
     throw rule(415, "INVALID_BODY", "Send a JSON request.");
-  if (Number(request.headers.get("Content-Length")) > MAX_BODY)
+  if (Number(request.headers.get("Content-Length")) > maxBody)
     throw rule(413, "INVALID_BODY", "The request is too large.");
   const reader = request.body?.getReader();
   let size = 0;
@@ -236,7 +254,7 @@ async function readJson(request) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > MAX_BODY) {
+      if (size > maxBody) {
         await reader.cancel();
         throw rule(413, "INVALID_BODY", "The request is too large.");
       }
