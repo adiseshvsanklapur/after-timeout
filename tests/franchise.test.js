@@ -23,13 +23,19 @@ import {
 
 function memoryStorage() {
   const data = new Map();
-  return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => data.set(key, value),
+  };
 }
 
 function play(career, win) {
   const fixture = nextFixture(career);
   assert.ok(fixture);
-  return recordResult(career, fixture.id, { homeScore: win ? 42 : 21, awayScore: win ? 21 : 42 });
+  return recordResult(career, fixture.id, {
+    homeScore: win ? 42 : 21,
+    awayScore: win ? 21 : 42,
+  });
 }
 
 function regularSeason(career, win) {
@@ -176,7 +182,14 @@ test("playoffs pair first with fourth, then award one trophy and carry growth an
   assert.equal(champion.stage, "offseason");
   assert.equal(champion.funds, final.funds + 5);
   assert.deepEqual(champion.honors, [
-    { season: 1, result: "champion", championId: "backspin", wins: 5, losses: 0, rank: 1 },
+    {
+      season: 1,
+      result: "champion",
+      championId: "backspin",
+      wins: 5,
+      losses: 0,
+      rank: 1,
+    },
   ]);
   assert.equal(nextFixture(champion), null);
   assert.equal(champion.games.length, 18);
@@ -343,4 +356,105 @@ test("restart replaces a migrated legacy slot and a failed write preserves the c
   assert.deepEqual(loadFranchise(slot), previous);
   assert.equal(replaceFranchise(slot, previous, next), "saved");
   assert.deepEqual(loadFranchise(slot), next);
+});
+
+test("the city franchise has 30 distinct markets, intact original rosters and persistent fictional players", async () => {
+  const { CITY_TEAMS, createCityFranchise } = await import("../src/franchise.js");
+  assert.equal(CITY_TEAMS.length, 30);
+  assert.equal(CITY_TEAMS.filter((t) => t.conference === "East").length, 15);
+  for (const key of ["id", "short", "name"])
+    assert.equal(new Set(CITY_TEAMS.map((t) => t[key])).size, 30);
+  for (const name of [
+    "San Francisco",
+    "Los Angeles A",
+    "Los Angeles B",
+    "Salt Lake City",
+    "Indianapolis",
+    "Minneapolis",
+  ]) {
+    assert.ok(CITY_TEAMS.some((team) => team.name === name));
+  }
+  const players = CITY_TEAMS.flatMap((team) => team.players);
+  assert.equal(players.length, 210);
+  for (const key of ["id", "name"]) assert.equal(new Set(players.map((p) => p[key])).size, 210);
+  for (const team of TEAMS)
+    assert.deepEqual(team.players, CITY_TEAMS.find((city) => city.id === team.id).players);
+  for (const team of CITY_TEAMS) {
+    const career = createCityFranchise(team.id, 19);
+    const fixture = nextFixture(career);
+    assert.equal(fixture.home.name, team.name);
+    assert.equal(fixture.away.id, team.rivalId);
+    assert.equal(fixture.away.rivalId, team.id);
+    assert.equal(fixture.rivalry, team.rivalry);
+    assert.ok(saveFranchise(memoryStorage(), career));
+    assert.equal(new Set(seasonSchedule(career).map((game) => game.opponentId)).size, 10);
+  }
+});
+
+test("city league simulates 150 distinct regular games and correctly resolves every playoff exit", async () => {
+  const { createCityFranchise, playoffPairings } = await import("../src/franchise.js");
+  for (const [regularWins, playoffWins, finish] of [
+    [0, 0, "missed playoffs"],
+    [10, 0, "quarterfinalist"],
+    [10, 1, "semifinalist"],
+    [10, 2, "runner-up"],
+    [10, 3, "champion"],
+  ]) {
+    const store = memoryStorage();
+    let career = createCityFranchise("citytor", 421);
+    for (let i = 0; i < 10; i++) {
+      career = play(career, i < regularWins);
+      assert.ok(saveFranchise(store, career));
+      const week = career.games.filter((g) => g.stage === "regular" && g.round === i);
+      assert.equal(week.length, 15);
+      assert.equal(new Set(week.flatMap((g) => [g.homeId, g.awayId])).size, 30);
+    }
+    assert.equal(
+      new Set(
+        career.games
+          .filter((g) => g.stage === "regular")
+          .map((g) => [g.homeId, g.awayId].sort().join("/")),
+      ).size,
+      150,
+    );
+    assert.equal(career.playoffSeeds.length, 8);
+    assert.equal(playoffPairings(career, "quarterfinal")[0][1], career.playoffSeeds[7]);
+    assert.ok(getStandings(career).every((row) => row.wins + row.losses === 10));
+    let round = 0;
+    while (career.stage !== "offseason") {
+      career = play(career, round++ < playoffWins);
+      assert.ok(saveFranchise(store, career));
+      assert.deepEqual(loadFranchise(store), career);
+    }
+    assert.equal(career.games.length, 157);
+    assert.equal(career.honors[0].result, finish);
+    assert.equal(career.honors[0].championId === career.teamId, finish === "champion");
+    const next = startNextSeason(career);
+    assert.ok(saveFranchise(store, next));
+    assert.deepEqual(next.history, career.history);
+    const { rivalryRecord } = await import("../src/franchise.js");
+    const ledger = rivalryRecord(next, nextFixture(next).away.id);
+    assert.ok(ledger.last && ledger.wins + ledger.losses >= 1);
+  }
+});
+
+test("a previous slot finishes on its original schedule and expands without stale older writes", async () => {
+  const { createCityFranchise, PREVIOUS_FRANCHISE_SAVE_KEY } = await import("../src/franchise.js");
+  const store = memoryStorage();
+  let old = createFranchise("backspin", 21);
+  old = play(old, true);
+  const fixture = nextFixture(old);
+  store.setItem(PREVIOUS_FRANCHISE_SAVE_KEY, JSON.stringify(old));
+  const loaded = loadFranchise(store);
+  assert.deepEqual(nextFixture(loaded), fixture);
+  assert.equal(getTeam(loaded).name, "San Francisco");
+  while (old.stage !== "offseason") old = play(old, true);
+  const next = startNextSeason(old);
+  assert.ok(saveFranchise(store, next));
+  assert.equal(next.league, createCityFranchise("backspin", 123).league);
+  assert.equal(next.honors[0].wins, 5);
+  assert.equal(seasonSchedule(next).length, 10);
+  store.setItem(PREVIOUS_FRANCHISE_SAVE_KEY, JSON.stringify(old));
+  assert.deepEqual(loadFranchise(store), next);
+  assert.deepEqual(getTeam(next).players, getTeam(old).players);
 });

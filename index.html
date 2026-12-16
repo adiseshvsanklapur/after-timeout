@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#191917" />
+    <meta name="theme-color" content="#101419" />
     <meta
       name="description"
       content="Play The Run, a six-court basketball circuit. Take the last shot, challenge a friend, or build a career."
@@ -12,7 +12,7 @@
     <meta property="og:title" content="Rimwake Basketball" />
     <meta
       property="og:description"
-      content="Win the fourth quarter. Six courts to clear. Shoot, drive and pass in a five-on-five basketball game for phone and desktop."
+      content="Win the fourth quarter. Six courts to clear. Move, shoot and pass in a five-on-five basketball game for phone and desktop."
     />
     <meta
       property="og:image"
@@ -20,7 +20,7 @@
     />
     <meta
       property="og:image:alt"
-      content="The Run in Rimwake. Backspin faces Crosscut at Gate Court."
+      content="Rimwake Basketball. A guard rises for a dunk at Gate Court."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Rimwake · Basketball</title>
@@ -34,6 +34,7 @@
     <link rel="stylesheet" href="profile.css" />
     <link rel="stylesheet" href="rivals.css" />
     <link rel="stylesheet" href="stat-sheet.css" />
+    <link rel="stylesheet" href="film-room.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -42,7 +43,7 @@
         <div class="mastBrand"><img src="icon.svg" width="35" height="35" alt="" /><span>Basketball</span></div>
         <nav aria-label="Player menu">
           <a class="homeProfile" data-act="profile" href="?mode=leaderboard">Leaderboard</a>
-          <button class="homeSettings" data-act="settings" aria-haspopup="dialog">Settings</button>
+          <a class="homeSettings" data-act="settings" href="?mode=settings" aria-haspopup="dialog">Settings</a>
         </nav>
       </div>
     </header>
@@ -56,43 +57,18 @@
             <nav id="hubModes" class="modeMenu" aria-label="Game modes">
               <a class="modeMain featuredMode" data-act="run" href="?mode=run">
                 <span><b id="runCardTitle">Play The Run</b><small id="runCardText">Gate Court · Tie game · 36s left</small></span>
-                <span class="runBall" aria-hidden="true"></span>
-                <span class="modeArrow" aria-hidden="true">→</span>
+                <span class="modeArrow playGlyph" aria-hidden="true">▶</span>
               </a>
-              <a
-                class="modeMain"
-                data-act="quick"
-                href="?mode=quick"
-                aria-haspopup="dialog"
-              >
-                <span><b>Quick game</b><small>Solo or head-to-head</small></span>
-                <span class="modeArrow" aria-hidden="true">→</span>
+              <a class="modeMain otherModes" data-act="modes" href="?mode=modes" aria-haspopup="dialog">
+                <b>Game modes</b><span class="modeArrow" aria-hidden="true">›</span>
               </a>
-              <a class="modeMain" data-act="franchise" href="?mode=franchise" hidden>
-                <span
-                  ><b id="careerCardTitle">Franchise</b
-                  ><small id="careerCardText">Manage a club through the season</small></span
-                >
-                <span class="modeArrow" aria-hidden="true">→</span>
-              </a>
-              <a class="modeMain" data-act="player" href="?mode=player" hidden>
-                <span
-                  ><b id="playerCardTitle">Player career</b
-                  ><small id="prospectCardText">Enter the combine and draft</small></span
-                >
-                <span class="modeArrow" aria-hidden="true">→</span>
-              </a>
-              <button class="modeMain" data-act="careers" aria-haspopup="dialog">
-                <span><b>Careers</b><small>Franchise and Player career</small></span>
+              <a class="modeMain savedMode" data-act="franchise" href="?mode=franchise" hidden>
+                <span><b id="careerCardTitle">Continue Franchise</b><small id="careerCardText"></small></span>
                 <span class="modeArrow" aria-hidden="true">›</span>
-              </button>
-              <button class="modeMain" data-act="challenges" aria-haspopup="dialog">
-                <span><b>Challenges</b><small>Daily Five and Daily comeback</small></span>
+              </a>
+              <a class="modeMain savedMode" data-act="player" href="?mode=player" hidden>
+                <span><b id="playerCardTitle">Continue player career</b><small id="prospectCardText"></small></span>
                 <span class="modeArrow" aria-hidden="true">›</span>
-              </button>
-              <a class="modeMain" data-act="practice" href="?mode=shootaround&amp;spot=open">
-                <span><b>Shootaround</b><small>Open Court and shooting drills</small></span>
-                <span class="modeArrow" aria-hidden="true">→</span>
               </a>
             </nav>
           </div>
@@ -102,6 +78,10 @@
               tabindex="-1"
               aria-label="Basketball court. Move with the stick or arrow keys. Pull straight down or hold K. Release when the ball enters the box above the rim. At the rim, swipe down for a layup or up for a dunk."
             ></canvas>
+            <div id="broadcastOverlay" hidden>
+              <div class="broadcastCaption"><small id="broadcastSub"></small><strong id="broadcastTitle"></strong></div>
+              <button id="skipBroadcast" type="button">Skip</button>
+            </div>
             <div id="arenaCredit">
               <span class="previewLabel">Today's matchup</span>
               <b id="todayMatch"></b>
@@ -195,8 +175,8 @@
               <button data-input="pass" id="passControl" aria-keyshortcuts="j" title="Pass or flick toward a teammate">
                 <span id="passLabel">Pass</span><kbd aria-hidden="true">J</kbd>
               </button>
-              <button data-input="action" id="driveControl" aria-keyshortcuts="l">
-                <span id="driveLabel">Drive</span><kbd aria-hidden="true">L</kbd>
+              <button data-input="steal" id="stealControl" aria-keyshortcuts="l" hidden>
+                <span>Steal</span><kbd aria-hidden="true">L</kbd>
               </button>
               <button data-input="screen" id="screenCall" aria-keyshortcuts="q" title="Call pick and roll">
                 <span id="screenLabel">Screen</span><kbd aria-hidden="true">Q</kbd>

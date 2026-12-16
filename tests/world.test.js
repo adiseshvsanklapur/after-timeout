@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createWorldService, withCors } from "../backend/world.js";
 import { openWorldDatabase } from "../backend/sqlite.js";
-import { createWorldClient } from "../src/world-client.js";
+import { createWorldClient, createWorldConnection } from "../src/world-client.js";
 import { gradeRivalsShot } from "../src/rivals.js";
 
 const endpoint = "https://world.example";
@@ -217,4 +217,102 @@ test("service permits the game origin, rejects unknown origins and omits secrets
   const offline = createWorldClient({ endpoint: "", storage: localStorage() });
   assert.equal(offline.configured, false);
   await assert.rejects(offline.board(), { code: "NOT_CONFIGURED" });
+});
+
+test("blocked pending writes leave authoritative standings readable and preserve the receipt", async (t) => {
+  const env = setup(t);
+  const storage = localStorage();
+  const first = env.client(storage);
+  const round = await first.start(day);
+  env.advance(6000);
+  const blocked = env.client(storage, (url, options) =>
+    options.method === "POST"
+      ? Promise.reject(new Error("Writes unavailable"))
+      : env.fetcher(url, options),
+  );
+  await assert.rejects(blocked.finish(round.id, shots));
+  assert.deepEqual((await blocked.board()).rows, []);
+  assert.equal(storage.length, 2);
+  assert.equal((await first.board()).self.xp, award);
+  assert.equal(storage.length, 1);
+});
+
+test("official hosts can read before config returns and third-party copies retry local discovery", async () => {
+  const worker = "https://rimwake.adivsanklapur.workers.dev";
+  for (const pageUrl of [
+    worker + "/?mode=leaderboard",
+    "https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard",
+  ]) {
+    const seen = [];
+    const connection = createWorldConnection({
+      pageUrl,
+      fetcher: async (url) => {
+        seen.push(String(url));
+        return Response.json({ rows: [], self: null });
+      },
+    });
+    assert.ok(connection.configured);
+    await connection.board();
+    assert.deepEqual(seen, [worker + "/v1/board"]);
+  }
+  for (const pageUrl of [
+    "http://127.0.0.1:8000/index.html",
+    "https://other.example/rimwake/",
+    "https://adiseshvsanklapur.github.io/other/",
+  ]) {
+    let online = false;
+    const seen = [];
+    const connection = createWorldConnection({
+      pageUrl,
+      fetcher: async (url) => {
+        seen.push(String(url));
+        if (!online) throw new Error("Network unavailable");
+        return Response.json(
+          String(url).endsWith("/world-config.json") ? { apiBase: "." } : { rows: [], self: null },
+        );
+      },
+    });
+    assert.equal(connection.configured, false);
+    await assert.rejects(connection.board(), { code: "NOT_CONFIGURED" });
+    online = true;
+    await connection.board();
+    assert.equal(seen.at(-1), new URL("v1/board", pageUrl).href);
+    assert.ok(seen.every((url) => !url.startsWith(worker)));
+  }
+});
+
+test("a cold Pages visit with a stale cache and a mirror changing endpoints both find the live board", async () => {
+  const canonical = "https://rimwake.adivsanklapur.workers.dev";
+  const pages = createWorldConnection({
+    pageUrl: "https://adiseshvsanklapur.github.io/after-timeout/",
+    cachedEndpoint: ".",
+    fetcher: async (url) => {
+      assert.equal(String(url), canonical + "/v1/board");
+      return Response.json({ rows: [], self: null });
+    },
+  });
+  assert.deepEqual((await pages.board()).rows, []);
+  let releaseDiscovery;
+  const waitForConfig = new Promise((resolve) => {
+    releaseDiscovery = resolve;
+  });
+  const connection = createWorldConnection({
+    pageUrl: "https://game.example/",
+    cachedEndpoint: "https://old.example",
+    fetcher: async (url) => {
+      if (String(url).endsWith("world-config.json")) {
+        await waitForConfig;
+        return Response.json({ apiBase: "https://new.example" });
+      }
+      if (String(url).startsWith("https://old.example/")) {
+        releaseDiscovery();
+        throw Error("Old origin went away");
+      }
+      assert.equal(String(url), "https://new.example/v1/board");
+      return Response.json({ rows: [], self: null });
+    },
+  });
+  const config = connection.reconnect();
+  assert.deepEqual((await connection.board()).rows, []);
+  await config;
 });

@@ -229,7 +229,7 @@ test("holding the desktop Shoot button times one shot and interrupted mouse hold
   h.up(h.shoot, 8, 140, 839);
   const release = h.inputs.poll();
   assert.equal(release.pullShot.phase, "release");
-  assert.equal(release.pullShot.power, 0.57 / 0.92);
+  assert.equal(release.pullShot.power, 0.57 / 0.78);
   assert.equal(h.inputs.poll().pullShot, undefined);
   assert.equal(release.cancelShot, undefined);
   for (const [where, event] of [[h.win, "pointercancel"], [h.root, "lostpointercapture"]]) {
@@ -568,7 +568,7 @@ test("straight thumb and keyboard strokes center both wings, and graded shots ma
       } else {
         h.win.send("keydown", { code: "KeyK" });
         if (offset) h.win.send("keydown", { code: offset > 0 ? "KeyD" : "KeyA" });
-        h.context.time = 920 * middle;
+        h.context.time = 780 * middle;
       }
       const preview = h.inputs.getPullGesture();
       const guide = aimShotGuide(p, preview);
@@ -724,4 +724,59 @@ test("the Run scouts repeated unassisted K threes; real J passes and movement fr
       h.inputs.destroy();
     }
   }
+});
+
+test("a button has one release window, from the same preview as the shot, while a drag stays set", () => {
+  for (const kind of ["jump", "dunk", "layup"]) {
+    for (const device of ["keyboard", "mouse", "activation"]) {
+      const h = controls();
+      const near = kind !== "jump";
+      const m = createMatch({
+        home: TEAMS[0], away: TEAMS[1], seed: 11,
+        practiceSpot: { x: near ? 11 : 4.9, z: 0 },
+      });
+      h.context.shotMode = near ? "dunk" : "jump";
+      const p = h.context.player = m.state.players[0];
+      if (kind === "dunk") h.win.send("keydown", { code: "ShiftLeft" });
+      const activate = () => h.root.send("click", { target: h.shoot, detail: 0 });
+      if (device === "activation") activate();
+      else if (device === "mouse") h.down(h.shoot, 1, 200, 400, "mouse");
+      else h.win.send("keydown", { code: "KeyK" });
+      let windows = 0, wasReady = false;
+      for (let t = 0; t <= 1200; t += 10) {
+        h.context.time = t;
+        const { power, aim } = h.inputs.getPullGesture();
+        const guide = kind !== "dunk" ? aimShotGuide(p, { power, aim }, kind) : null;
+        const cue = skillReleaseCue(m.state, p, kind, power, guide);
+        if (cue.ready && !wasReady) windows++;
+        wasReady = cue.ready;
+      }
+      assert.equal(windows, 1, kind + " / " + device);
+      assert.equal(wasReady, false);
+      assert.equal(h.inputs.getPullGesture().expired, true);
+      if (device === "activation") activate();
+      else if (device === "mouse") h.up(h.shoot, 1, 200, 400);
+      else h.win.send("keyup", { code: "KeyK" });
+      const late = h.inputs.poll();
+      assert.equal(late.pullShot.power, 0);
+      m.update(1 / 60, late);
+      for (let t = 0; t < 110; t++) m.update(1 / 60);
+      assert.equal(p.fga, 1);
+      assert.equal(p.fgm, 0);
+      h.inputs.destroy();
+    }
+  }
+  const h = controls();
+  h.down(h.shoot, 3, 110, 450);
+  h.move(h.shoot, 3, 110, 505);
+  const sample = h.inputs.poll().pullShot;
+  h.context.time = 1200;
+  assert.deepEqual(h.inputs.poll().pullShot, sample);
+  h.up(h.shoot, 3, 110, 505);
+  assert.equal(h.inputs.poll().pullShot.power, sample.power);
+  h.win.send("keydown", { code: "KeyL" });
+  const offense = h.inputs.poll();
+  assert.equal(offense.steal, false);
+  assert.equal(offense.action, false);
+  h.inputs.destroy();
 });

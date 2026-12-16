@@ -73,15 +73,15 @@
   width: 100%;
   min-height: 44px;
   border-radius: 5px;
-  border: 1px solid #71695a;
+  border: 1px solid #666a6d;
   padding: 11px 12px;
-  background: #272219;
+  background: #1f2326;
   color: var(--paper);
   font: inherit;
   font-size: 16px;
 }
 .playerForm input::placeholder {
-  color: #c7bfae;
+  color: #bcc0c3;
 }
 .playerForm fieldset {
   display: grid;
@@ -128,14 +128,14 @@
   justify-self: start;
 }
 .playerAction:hover {
-  background: #fddfa9;
+  background: #dde1e4;
 }
 .playerFixture {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(120deg, #514635, #2c271d);
-  border: 1px solid #655c4c;
+  background: linear-gradient(120deg, #44484b, #24282b);
+  border: 1px solid #595d60;
   border-radius: 2px;
   padding: clamp(18px, 3vw, 29px);
 }
@@ -147,7 +147,7 @@
   right: -105px;
   width: 210px;
   height: 210px;
-  border: 1px solid #fcda9c25;
+  border: 1px solid #d8dcdf25;
   border-radius: 50%;
   transform: translateY(-50%);
 }
@@ -194,7 +194,7 @@
   height: 20px;
   width: 20px;
   border-radius: 50%;
-  background: #41392c;
+  background: #363a3d;
   font: 700 0.9rem var(--score);
 }
 .combineMarks i[data-made="true"] {
@@ -239,7 +239,7 @@
 }
 .playerForm {
   display: grid;
-  grid-template-areas: "name" "build" "scout" "mode" "submit";
+  grid-template-areas: "name" "build" "face" "scout" "mode" "submit";
   gap: 14px;
 }
 .playerForm > label {
@@ -264,11 +264,11 @@
 .buildChoice {
   border: 1px solid var(--career-line);
   border-radius: 7px;
-  background: #28231a;
+  background: #202427;
 }
 .buildChoice:has(input:checked) {
   border-color: var(--career-accent);
-  background: #393226;
+  background: #2f3336;
 }
 .buildScout {
   border-block: 1px solid var(--career-line);
@@ -315,8 +315,8 @@
   color: var(--career-accent);
 }
 .playerRoom .playerFixture {
-  background: linear-gradient(114deg, #373128, #25231e 68%);
-  border-color: #534c3e;
+  background: linear-gradient(114deg, #2e3235, #202427 68%);
+  border-color: #494d50;
   border-radius: 12px;
 }
 .playerFixture::before {
@@ -328,13 +328,13 @@
   font:
     italic 800 clamp(6rem, 17vw, 14rem) / 1 Broadcast,
     var(--score);
-  -webkit-text-stroke: 1px #fddea830;
+  -webkit-text-stroke: 1px #dce0e330;
   color: transparent;
   pointer-events: none;
 }
 .playerRoom .appearanceClock {
   display: inline-block;
-  background: #181510;
+  background: #121619;
   color: var(--career-accent);
   padding: 2px 7px;
   font: 700 1.05rem/1.15 var(--score);
@@ -357,12 +357,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: #221d16cd;
+  background: #1a1e21cd;
   border-left: 3px solid var(--career-accent);
   padding: 4px 12px;
 }
 .appearanceScore > div:last-child {
-  border-left-color: #c1baac;
+  border-left-color: #b7bbbe;
 }
 .appearanceScore span {
   font: 700 1.24rem var(--score);
@@ -409,14 +409,14 @@
   appearance: none;
   border: 0;
   border-radius: 6px;
-  background: #443d31;
+  background: #3a3e41;
   accent-color: var(--career-accent);
 }
 .ratingRow meter::-webkit-meter-bar {
   height: 6px;
   border: 0;
   border-radius: 6px;
-  background: #443d31;
+  background: #3a3e41;
 }
 .ratingRow meter::-webkit-meter-optimum-value {
   border-radius: 6px;
@@ -451,11 +451,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-left: 2px solid #584f40;
+  border-left: 2px solid #4c5053;
   border-bottom: 1px solid var(--career-line);
 }
 .rankLadder li[aria-current] {
-  background: #433a2c;
+  background: #383c3f;
 }
 .rankLadder .reached {
   border-left-color: var(--career-accent);
@@ -485,7 +485,7 @@
 }
 @media (max-width: 620px) {
   .playerForm {
-    grid-template-areas: "name" "build" "scout" "mode" "submit";
+    grid-template-areas: "name" "build" "face" "scout" "mode" "submit";
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
@@ -543,10 +543,48 @@
 }
 
 .playerRoom .playerFixture {
-  border: 1px solid #a36142;
+  border: 1px solid #6c7073;
   border-left: 5px solid var(--accent);
   border-radius: 3px;
-  background: linear-gradient(112deg,#4a3023,#302720);
+  background: linear-gradient(112deg,#323639,#262a2d);
 }
 .playerRoom .playerFixture .playerAction { border-radius: 3px; }
 .playerHeading { border-bottom: 1px solid var(--career-line); padding-bottom: 18px; }
+
+.faceControls {
+  display: grid;
+  grid-template-columns: minmax(70px, .72fr) minmax(0, 1.4fr);
+  gap: clamp(12px, 4vw, 28px);
+  align-items: center;
+  margin-block: 12px;
+}
+.faceFields { display: grid; gap: 8px; }
+.faceFields label { display: grid; gap: 3px; font-size: .8rem; font-weight: 600; }
+.faceFields select { width: 100%; min-height: 38px; }
+.prospectPortrait {
+  width: 100%;
+  max-width: 128px;
+  height: auto;
+  display: block;
+  margin-inline: auto;
+  background: radial-gradient(ellipse at 50% 85%, #334955, var(--ink) 75%);
+  border-radius: 8px;
+}
+.editAppearance {
+  appearance: none;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-size: .71rem;
+  cursor: pointer;
+}
+.editAppearance .prospectPortrait { width: 56px; }
+.appearanceStudio { width: min(100%, 26rem); }
+.appearanceStudio .playerAction { margin-block-start: 10px; width: 100%; }
+
+.playerForm .faceDisclosure { grid-area: face; }

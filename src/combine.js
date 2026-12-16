@@ -1,3 +1,4 @@
+import { careerFace, drawPortrait, faceOptions } from "./appearance.js";
 import { scoutIdentity } from "./stat-sheet.js";
 import {
   careerNav,
@@ -117,6 +118,76 @@ export function createPlayerCareer({
     if (!finish || !update(p, finish.next)) return null;
     return finish.result;
   }
+  function portrait(face) {
+    const canvas = el("canvas", undefined, "prospectPortrait");
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Your player's face");
+    drawPortrait(canvas, face);
+    return canvas;
+  }
+
+  function faceControls(initial) {
+    const face = careerFace(initial);
+    const panel = el("div", undefined, "faceControls");
+    const canvas = portrait(face);
+    const fields = el("div", undefined, "faceFields");
+    for (const [key, title] of [
+      ["skin", "Skin tone"],
+      ["hair", "Hairstyle"],
+      ["beard", "Facial hair"],
+    ]) {
+      const row = el("label", title);
+      const select = el("select");
+      select.id = "face-" + key;
+      row.htmlFor = select.id;
+      faceOptions[key].forEach((value, index) => {
+        const option = el("option", value);
+        option.value = String(index);
+        select.append(option);
+      });
+      select.value = String(face[key]);
+      select.onchange = () => {
+        face[key] = Number(select.value);
+        drawPortrait(canvas, face);
+      };
+      row.append(select);
+      fields.append(row);
+    }
+    panel.append(canvas, fields);
+    return { panel, face };
+  }
+
+  function editAppearance(p) {
+    const restore = () => {
+      show(root);
+      root.querySelector(".editAppearance")?.focus({ preventScroll: true });
+    };
+    const controls = faceControls(p.appearance);
+    const header = el("header", undefined, "playerHeading");
+    header.append(overline(p.name), el("h1", "Appearance"));
+    const settings = el("section", undefined, "appearanceStudio");
+    settings.append(
+      controls.panel,
+      action("Save appearance", () => {
+        update(p, { ...p, appearance: controls.face });
+        restore();
+      }),
+    );
+    root.replaceChildren(
+      careerNav(root, { backLabel: "Player career", onBack: restore }),
+      header,
+      settings,
+    );
+    root.querySelector("#face-skin")?.focus({ preventScroll: true });
+  }
+
+  function editFaceButton(p) {
+    const edit = button("", () => editAppearance(p), "editAppearance");
+    edit.setAttribute("aria-label", "Edit appearance");
+    edit.append(portrait(p.appearance), el("span", "Edit face"));
+    return edit;
+  }
+
   function createForm(previous = null) {
     const intro = el("header", undefined, "playerHeading");
     intro.append(
@@ -178,7 +249,10 @@ export function createPlayerCareer({
       difficultyText(root.ownerDocument, properMode(getDifficulty())),
       " difficulty for all nine attempts",
     );
-    form.append(nameRow, field, scouting, mode, submit);
+    const options = el("details", undefined, "buildScout faceDisclosure");
+    const appearance = faceControls();
+    options.append(el("summary", "Appearance"), appearance.panel);
+    form.append(nameRow, field, options, scouting, mode, submit);
     form.onsubmit = (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
@@ -193,6 +267,7 @@ export function createPlayerCareer({
         seed,
         build: form.elements.build.value,
         difficulty: getDifficulty(),
+        appearance: appearance.face,
       });
       const enter = () => {
         if (update(previous, profile)) {
@@ -247,10 +322,13 @@ export function createPlayerCareer({
   function combine(p) {
     const pick = draftPick(p);
     const header = el("header", undefined, "playerHeading");
-    header.append(
+    const titles = el("div", undefined, "playerTitles");
+    titles.append(
       overline("Player career · " + p.name),
       el("h1", pick ? "Draft night" : "The combine"),
     );
+    header.classList.add("rosterIdentity");
+    header.append(editFaceButton(p), titles);
     const panel = el("section", undefined, "playerFixture");
     if (pick) {
       panel.dataset.club = pick.club.short;
@@ -292,7 +370,7 @@ export function createPlayerCareer({
     );
     titles.append(identity);
     const fixture = nextAppearance(p, getDifficulty());
-    head.append(jersey(root.ownerDocument, club.short, fixture.home.players[0].number), titles);
+    head.append(editFaceButton(p), titles);
     head.classList.add("rosterIdentity");
     const body = el("section", undefined, "playerMenuPane");
     body.id = "player-content";

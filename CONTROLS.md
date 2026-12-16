@@ -2,9 +2,9 @@
 
 ## Playing on a phone or computer
 
-On a phone, move with the round stick and push to its edge to sprint. The other thumb works the Shoot, Pass, Drive and Screen buttons. On defense, the same positions become Contest, Switch and Steal. Choose a shooting hand in Pause → Settings to mirror the controls.
+On a phone, move with the round stick and push to its edge to sprint. The other thumb works the Shoot, Pass and Screen buttons. On defense, Contest, Switch and Steal appear. Stand in a passing lane for a chance to intercept the ball. Tap Steal as the pass approaches to reach farther. Choose a shooting hand in Pause → Settings to mirror the controls.
 
-On a computer the court controls show their keyboard shortcuts. Hold Shoot, K or Space to gather. Release when the ball enters the box just above the rim. You can also drag directly on the court with a mouse or pen.
+On a computer the court controls show their keyboard shortcuts. Hold Shoot, K or Space to gather. Release as the ball rises into the box just above the rim. The button gives one release window per gather. Holding past full extension loses the lift. You can also drag directly on the court with a mouse or pen.
 
 ## Backboard shooting
 

@@ -114,8 +114,8 @@ test("a completed game's scorecard draws both kits and downloads the PNG", (t) =
   assert.deepEqual(
     printed.filter(([value]) => value === "81" || value === "79"),
     [
-      ["81", "#ffbb47"],
-      ["79", "#191917"],
+      ["81", "#94d7fa"],
+      ["79", "#101419"],
     ],
   );
 });

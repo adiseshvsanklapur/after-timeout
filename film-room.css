@@ -1,0 +1,70 @@
+.filmRoom {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.filmRoom select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.filmRoom canvas {
+  width: 100%;
+  aspect-ratio: 25 / 14;
+  height: auto;
+  display: block;
+  background: #162129;
+  border-radius: 6px;
+}
+.filmLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  color: var(--on-dark-muted);
+  font-size: 0.8rem;
+}
+.filmLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.filmLegend span::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 100%;
+  background: #334955;
+  border: 1px solid #94d7fa;
+}
+.filmLegend span:nth-child(2)::before {
+  background: #f3f5f7;
+  border-color: #778993;
+}
+.filmLegend span:nth-child(3)::before {
+  background: #f6a872;
+  border-color: #19232a;
+}
+.filmRoom .filmCaption {
+  margin: 0;
+}
+.filmTransport {
+  display: grid;
+  grid-template-columns: auto minmax(40px, 1fr) auto;
+  gap: 0.65rem;
+  align-items: center;
+}
+.filmTransport button {
+  min-height: 44px;
+}
+.filmTransport input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  cursor: pointer;
+  accent-color: #94cbe5;
+}
+.filmTransport output {
+  min-width: 3.5ch;
+  font-variant-numeric: tabular-nums;
+}

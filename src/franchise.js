@@ -1,10 +1,12 @@
-// House league: five round-robin fixtures, followed by a four-team seeded playoff.
+// A saved franchise keeps its original format until the next offseason.
+import { cityLeague } from "./cities.js";
 import { clubSeedKey, fixtureSeedKey, migrateFranchiseV1 } from "./league-ids.js";
 const POSITIONS = ["PG", "SG", "SF", "PF", "C", "G", "F"];
 const ATTRIBUTES = ["shoot", "defense", "speed", "finish"];
 const MAX_RATING = 99;
 export const TRAINING_COST = 3;
-export const FRANCHISE_SAVE_KEY = "rimwake.franchise.v2";
+export const FRANCHISE_SAVE_KEY = "rimwake.franchise.v3";
+export const PREVIOUS_FRANCHISE_SAVE_KEY = "rimwake.franchise.v2";
 export const LEGACY_FRANCHISE_SAVE_KEY = "after-timeout.franchise.v1";
 
 function club(id, name, short, roster) {
@@ -86,9 +88,20 @@ export const TEAMS = Object.freeze([
   ]),
 ]);
 
-const CLUBS = new Map(TEAMS.map((team) => [team.id, team]));
-const stages = new Set(["regular", "semifinal", "final", "offseason"]);
-const outcomeNames = new Set(["champion", "runner-up", "semifinalist", "missed playoffs"]);
+export const CITY_TEAMS = cityLeague(TEAMS);
+const CLUBS = new Map(CITY_TEAMS.map((team) => [team.id, team]));
+const originalMarkets = TEAMS.map((team) => CLUBS.get(team.id));
+export const franchiseTeams = (career) =>
+  career.league === "cities" ? CITY_TEAMS : originalMarkets;
+const seasonLength = (career) => (career.league === "cities" ? 10 : 5);
+const stages = new Set(["regular", "quarterfinal", "semifinal", "final", "offseason"]);
+const outcomeNames = new Set([
+  "champion",
+  "runner-up",
+  "semifinalist",
+  "quarterfinalist",
+  "missed playoffs",
+]);
 const unsigned = (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 
 // Stable across page loads. A fixture always consumes the same random sequence.
@@ -108,25 +121,34 @@ function randomStream(seed) {
   };
 }
 
-function newSchedule(seed, season) {
-  const random = randomStream(hash(seed, season, "fixture-order"));
-  const ring = TEAMS.map((team) => team.id);
-  for (let i = ring.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [ring[i], ring[j]] = [ring[j], ring[i]];
+function scheduleFor(career) {
+  const random = randomStream(hash(career.seed, career.season, "fixture-order"));
+  function shuffle(items) {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  }
+  let ring;
+  if (career.league === "cities") {
+    const pairs = shuffle(
+      CITY_TEAMS.filter((team) => team.id < team.rivalId).map((team) =>
+        random() < 0.5 ? [team.id, team.rivalId] : [team.rivalId, team.id],
+      ),
+    );
+    ring = [...pairs.map(([left]) => left), ...pairs.map(([, right]) => right).reverse()];
+  } else {
+    ring = shuffle(TEAMS.map((team) => team.id));
   }
   const schedule = [];
-  for (let round = 0; round < ring.length - 1; round++) {
+  for (let round = 0; round < seasonLength(career); round++) {
     const games = [];
     for (let i = 0; i < ring.length / 2; i++) games.push([ring[i], ring[ring.length - 1 - i]]);
     schedule.push(games);
     ring.splice(1, 0, ring.pop());
   }
   return schedule;
-}
-
-function scheduleFor(career) {
-  return newSchedule(career.seed, career.season);
 }
 
 export function seasonSchedule(career) {
@@ -152,12 +174,19 @@ export function seasonSchedule(career) {
   });
 }
 
-export function createFranchise(teamId = TEAMS[0].id, seed) {
+export function createCityFranchise(teamId = CITY_TEAMS[0].id, seed) {
+  return createFranchise(teamId, seed, "cities");
+}
+
+export function createFranchise(teamId = TEAMS[0].id, seed, league) {
   const team = CLUBS.get(teamId);
   if (!team) throw new RangeError("Unknown franchise team.");
   const careerSeed = unsigned(seed) ? seed : Math.floor(Math.random() * 4294967296);
   return {
     version: 2,
+    ...(league === "cities" || !originalMarkets.includes(team)
+      ? { league: "cities", semifinalists: [] }
+      : {}),
     revision: 0,
     teamId,
     seed: careerSeed,
@@ -214,7 +243,7 @@ export function trainPlayer(career, playerId, stat) {
 
 export function getStandings(career) {
   const table = new Map(
-    TEAMS.map((team) => [
+    franchiseTeams(career).map((team) => [
       team.id,
       {
         rank: 0,
@@ -255,12 +284,30 @@ export function getStandings(career) {
   return rows.map((row, i) => ({ ...row, rank: i + 1 }));
 }
 
-function semiPairings(career) {
-  const [one, two, three, four] = career.playoffSeeds;
-  return [
-    [one, four],
-    [two, three],
-  ];
+export function playoffPairings(career, stage) {
+  const seeds = career.playoffSeeds;
+  if (stage === "quarterfinal" && seeds.length === 8) {
+    return [
+      [seeds[0], seeds[7]],
+      [seeds[3], seeds[4]],
+      [seeds[1], seeds[6]],
+      [seeds[2], seeds[5]],
+    ];
+  }
+  if (stage === "semifinal" && seeds.length === 4)
+    return [
+      [seeds[0], seeds[3]],
+      [seeds[1], seeds[2]],
+    ];
+  if (stage === "semifinal" && career.semifinalists?.length === 4) {
+    const [a, b, c, d] = career.semifinalists;
+    return [
+      [a, b],
+      [c, d],
+    ];
+  }
+  if (stage === "final" && career.finalists.length === 2) return [career.finalists];
+  return [];
 }
 
 function fixtureId(career, stage, round, homeId, awayId) {
@@ -269,18 +316,26 @@ function fixtureId(career, stage, round, homeId, awayId) {
   );
 }
 
+export function rivalryRecord(career, opponentId) {
+  if (CLUBS.get(career.teamId)?.rivalId !== opponentId) return null;
+  const meetings = career.history.filter((entry) => entry.opponentId === opponentId);
+  const wins = meetings.filter((game) => game.won).length;
+  return {
+    wins,
+    losses: meetings.length - wins,
+    last: meetings.at(-1) ?? null,
+  };
+}
+
 export function nextFixture(career) {
   if (career.stage === "offseason") return null;
   let pairs, roundLabel;
   if (career.stage === "regular") {
     pairs = scheduleFor(career)[career.round];
-    roundLabel = "Game " + (career.round + 1) + " of 5";
-  } else if (career.stage === "semifinal") {
-    pairs = semiPairings(career);
-    roundLabel = "League semifinal";
+    roundLabel = "Game " + (career.round + 1) + " of " + seasonLength(career);
   } else {
-    pairs = [career.finalists];
-    roundLabel = "League final";
+    pairs = playoffPairings(career, career.stage);
+    roundLabel = "League " + career.stage;
   }
   const opponent = pairs
     .find((pair) => pair.includes(career.teamId))
@@ -292,6 +347,8 @@ export function nextFixture(career) {
     seed: hash(fixtureSeedKey(id), "tip"),
     stage: career.stage,
     roundLabel,
+    rivalry:
+      CLUBS.get(career.teamId).rivalId === opponent ? CLUBS.get(career.teamId).rivalry : null,
     home: getTeam(career),
     away: getTeam(career, opponent),
   };
@@ -342,19 +399,43 @@ function closeSeason(career, result, championId) {
   };
 }
 
-function enterPlayoffs(career) {
-  const playoffSeeds = getStandings(career)
-    .slice(0, 4)
-    .map((row) => row.teamId);
-  let next = { ...career, playoffSeeds, stage: "semifinal" };
-  if (playoffSeeds.includes(career.teamId)) return next;
-  const semifinals = semiPairings(next).map(([home, away]) =>
-    simulate(next, "semifinal", next.round, home, away),
+function advanceBracket(career, userGame = null) {
+  const games = playoffPairings(career, career.stage).map(([home, away]) =>
+    userGame && (home === career.teamId || away === career.teamId)
+      ? userGame
+      : simulate(career, career.stage, career.round, home, away),
   );
-  const finalists = semifinals.map(winnerOf);
-  const final = simulate(next, "final", next.round, ...finalists);
-  next = { ...next, finalists, games: [...next.games, ...semifinals, final] };
-  return closeSeason(next, "missed playoffs", winnerOf(final));
+  const winners = games.map(winnerOf);
+  // The original four-seed format placed the player's semifinal first.
+  if (career.league !== "cities" && userGame && games[1] === userGame) winners.reverse();
+  const next = {
+    ...career,
+    games: [...career.games, ...games.filter((game) => game !== userGame)],
+  };
+  if (career.stage === "quarterfinal")
+    return { ...next, stage: "semifinal", semifinalists: winners };
+  if (career.stage === "semifinal") return { ...next, stage: "final", finalists: winners };
+  return next;
+}
+
+function simulateFinish(career, finish) {
+  let next = career;
+  while (next.stage !== "final") next = advanceBracket(next);
+  next = advanceBracket(next);
+  return closeSeason(next, finish, winnerOf(next.games.at(-1)));
+}
+
+function enterPlayoffs(career) {
+  const city = career.league === "cities";
+  const playoffSeeds = getStandings(career)
+    .slice(0, city ? 8 : 4)
+    .map((row) => row.teamId);
+  const next = {
+    ...career,
+    playoffSeeds,
+    stage: city ? "quarterfinal" : "semifinal",
+  };
+  return playoffSeeds.includes(career.teamId) ? next : simulateFinish(next, "missed playoffs");
 }
 
 function validScores(home, away) {
@@ -375,9 +456,25 @@ export function recordResult(career, id, result) {
   if (!fixture || fixture.id !== id) return career;
   const { homeScore, awayScore } = result;
   const { stage, round, season, teamId } = career;
-  const game = { id, stage, round, homeId: teamId, awayId: fixture.away.id, homeScore, awayScore };
+  const game = {
+    id,
+    stage,
+    round,
+    homeId: teamId,
+    awayId: fixture.away.id,
+    homeScore,
+    awayScore,
+  };
   const won = homeScore > awayScore;
-  const entry = { id, stage, season, opponentId: fixture.away.id, homeScore, awayScore, won };
+  const entry = {
+    id,
+    stage,
+    season,
+    opponentId: fixture.away.id,
+    homeScore,
+    awayScore,
+    won,
+  };
   let next = {
     ...career,
     revision: career.revision + 1,
@@ -390,16 +487,13 @@ export function recordResult(career, id, result) {
       [round].filter((pair) => !pair.includes(teamId))
       .map(([home, away]) => simulate(career, stage, round, home, away));
     next = { ...next, games: [...next.games, ...otherGames], round: round + 1 };
-    return next.round === 5 ? enterPlayoffs(next) : next;
+    return next.round === seasonLength(career) ? enterPlayoffs(next) : next;
   }
-  if (stage === "semifinal") {
-    const otherPair = semiPairings(career).find((pair) => !pair.includes(teamId));
-    const otherGame = simulate(career, stage, round, ...otherPair);
-    const finalists = [winnerOf(game), winnerOf(otherGame)];
-    next = { ...next, stage: "final", games: [...next.games, otherGame], finalists };
-    if (won) return next;
-    const final = simulate(career, "final", round, ...finalists);
-    return closeSeason({ ...next, games: [...next.games, final] }, "semifinalist", winnerOf(final));
+  if (stage !== "final") {
+    next = advanceBracket(next, game);
+    return won
+      ? next
+      : simulateFinish(next, stage === "quarterfinal" ? "quarterfinalist" : "semifinalist");
   }
   return closeSeason(next, won ? "champion" : "runner-up", winnerOf(game));
 }
@@ -410,6 +504,8 @@ export function startNextSeason(career) {
     ...career,
     revision: career.revision + 1,
     season: career.season + 1,
+    league: "cities",
+    semifinalists: [],
     stage: "regular",
     round: 0,
     playoffSeeds: [],
@@ -425,7 +521,8 @@ function validSave(career) {
   if (
     !object(career) ||
     career.version !== 2 ||
-    !CLUBS.has(career.teamId) ||
+    (career.league !== undefined && career.league !== "cities") ||
+    !franchiseTeams(career).some((team) => team.id === career.teamId) ||
     !stages.has(career.stage) ||
     !safeCount(career.revision) ||
     !unsigned(career.seed) ||
@@ -433,10 +530,11 @@ function validSave(career) {
     !safeCount(career.season) ||
     career.season < 1 ||
     !safeCount(career.round) ||
-    career.round > 5 ||
-    (career.stage === "regular") !== career.round < 5
+    career.round > seasonLength(career) ||
+    (career.stage === "regular") !== career.round < seasonLength(career)
   )
     return false;
+  const eligible = new Set(franchiseTeams(career).map((team) => team.id));
   const ids = CLUBS.get(career.teamId).players.map((p) => p.id);
   if (
     !Array.isArray(career.rotation) ||
@@ -461,33 +559,55 @@ function validSave(career) {
     !career.games.every(
       (g) =>
         object(g) &&
-        ["regular", "semifinal", "final"].includes(g.stage) &&
+        stages.has(g.stage) &&
+        g.stage !== "offseason" &&
+        (g.stage !== "quarterfinal" || career.league === "cities") &&
         typeof g.id === "string" &&
-        CLUBS.has(g.homeId) &&
-        CLUBS.has(g.awayId) &&
+        eligible.has(g.homeId) &&
+        eligible.has(g.awayId) &&
         g.homeId !== g.awayId &&
         safeCount(g.round) &&
-        g.round <= 5 &&
+        g.round <= seasonLength(career) &&
         validScores(g.homeScore, g.awayScore),
     )
   )
     return false;
   if (
     new Set(career.games.map((game) => game.id)).size !== career.games.length ||
-    career.games.filter((g) => g.stage === "regular").length !== career.round * 3
+    career.games.filter((g) => g.stage === "regular").length !== (career.round * eligible.size) / 2
   )
     return false;
   const teamList = (list, length) =>
     Array.isArray(list) &&
     list.length === length &&
     new Set(list).size === length &&
-    list.every((id) => CLUBS.has(id));
+    list.every((id) => eligible.has(id));
   if (
-    !teamList(career.playoffSeeds, career.round < 5 ? 0 : 4) ||
+    !teamList(
+      career.playoffSeeds,
+      career.round < seasonLength(career) ? 0 : career.league === "cities" ? 8 : 4,
+    ) ||
     !teamList(career.finalists, ["final", "offseason"].includes(career.stage) ? 2 : 0)
   )
     return false;
-  if (career.stage === "semifinal" && !career.playoffSeeds.includes(career.teamId)) return false;
+  if (
+    career.league === "cities" &&
+    !teamList(
+      career.semifinalists,
+      ["semifinal", "final", "offseason"].includes(career.stage) ? 4 : 0,
+    )
+  )
+    return false;
+  if (
+    career.stage === "quarterfinal" &&
+    (career.league !== "cities" || !career.playoffSeeds.includes(career.teamId))
+  )
+    return false;
+  if (
+    career.stage === "semifinal" &&
+    !(career.semifinalists ?? career.playoffSeeds).includes(career.teamId)
+  )
+    return false;
   if (career.stage === "final" && !career.finalists.includes(career.teamId)) return false;
   if (
     !Array.isArray(career.history) ||
@@ -499,7 +619,8 @@ function validSave(career) {
         entry.season >= 1 &&
         entry.season <= career.season &&
         CLUBS.has(entry.opponentId) &&
-        ["regular", "semifinal", "final"].includes(entry.stage) &&
+        stages.has(entry.stage) &&
+        entry.stage !== "offseason" &&
         validScores(entry.homeScore, entry.awayScore) &&
         entry.won === entry.homeScore > entry.awayScore,
     )
@@ -516,11 +637,18 @@ function validSave(career) {
         CLUBS.has(honor.championId) &&
         safeCount(honor.rank) &&
         honor.rank >= 1 &&
-        honor.rank <= TEAMS.length &&
+        honor.rank <= (honor.wins + honor.losses === 5 ? TEAMS.length : CITY_TEAMS.length) &&
         safeCount(honor.wins) &&
         safeCount(honor.losses) &&
-        honor.wins + honor.losses === 5,
+        [5, seasonLength(career)].includes(honor.wins + honor.losses),
     )
+  );
+}
+
+function readPrevious(storage) {
+  return (
+    safelyRead(storage.getItem(PREVIOUS_FRANCHISE_SAVE_KEY)) ??
+    safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY))
   );
 }
 
@@ -528,10 +656,7 @@ export function loadFranchise(storage) {
   try {
     // Older open tabs can keep writing their slot without overwriting this
     // release's progress. Until the first modern write, see their latest save.
-    return (
-      safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ??
-      safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY))
-    );
+    return safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ?? readPrevious(storage);
   } catch {
     return null;
   }
@@ -543,7 +668,7 @@ export function saveFranchise(storage, career) {
     const raw = storage.getItem(FRANCHISE_SAVE_KEY);
     const serialized = JSON.stringify(career);
     if (raw === serialized) return true;
-    const earlier = safelyRead(raw) ?? safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY));
+    const earlier = safelyRead(raw) ?? readPrevious(storage);
     // The single slot belongs to the first club created on this device.
     // Reject another tab's new career or conflicting write to the same revision.
     if (
@@ -565,9 +690,7 @@ export function saveFranchise(storage, career) {
 export function replaceFranchise(storage, previous, next) {
   if (!validSave(next) || next.revision !== 0 || next.seed === previous?.seed) return "stale";
   try {
-    const latest =
-      safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ??
-      safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY));
+    const latest = safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ?? readPrevious(storage);
     if (JSON.stringify(latest) !== JSON.stringify(previous ?? null)) return "stale";
     storage.setItem(FRANCHISE_SAVE_KEY, JSON.stringify(next));
     return "saved";

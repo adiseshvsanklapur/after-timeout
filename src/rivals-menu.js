@@ -24,20 +24,20 @@ function courseMap(doc, course, grades) {
     if (content !== undefined) element.textContent = content;
     svg.append(element);
   }
-  shape("rect", { x: -110, y: 0, width: 220, height: 165, fill: "#383124", stroke: "#877e6e" });
-  shape("rect", { x: -36, y: 0, width: 72, height: 85, fill: "#4d4332", stroke: "#877e6e" });
+  shape("rect", { x: -110, y: 0, width: 220, height: 165, fill: "#2e3235", stroke: "#7b7f82" });
+  shape("rect", { x: -36, y: 0, width: 72, height: 85, fill: "#404447", stroke: "#7b7f82" });
   shape("path", { d: "M-26.5 85a26.5 26.5 0 0 0 53 0 M-97 0v44a99.2 99.2 0 0 0 194 0V0",
-    fill: "none", stroke: "#877e6e" });
+    fill: "none", stroke: "#7b7f82" });
   shape("path", { d: "M-7 19.5h14 M3 23.5a3 3 0 1 0-6 0a3 3 0 1 0 6 0",
-    fill: "none", stroke: "#f59b62", "stroke-width": 2 });
+    fill: "none", stroke: "#a5c3d4", "stroke-width": 2 });
   for (const [i, station] of course.entries()) {
     const x = station.practiceSpot.z * 14.7;
     const y = (14 - station.practiceSpot.x) * 14.7;
     const grade = grades[i];
-    shape("circle", { cx: x, cy: y, r: 14, fill: grade?.made === false ? "#2b261c" : "#ffbb47", stroke: "#cbc0ab" });
+    shape("circle", { cx: x, cy: y, r: 14, fill: grade?.made === false ? "#23272a" : "#94d7fa", stroke: "#bdc1c4" });
     const mark = grade ? (grade.made ? "✓" : "×") : String(i + 1);
     shape("text", { x, y: y + 0.6, "text-anchor": "middle", "dominant-baseline": "central",
-      fill: grade?.made === false ? "#f6f0df" : "#191917" }, mark);
+      fill: grade?.made === false ? "#f3f5f7" : "#101419" }, mark);
   }
   return svg;
 }

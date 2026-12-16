@@ -16,11 +16,13 @@ import {
   courtPacket,
   applyCourt,
 } from "./friend-match.js";
+import { createBroadcast } from "./broadcast.js";
 import { createArena } from "./arena.js";
+import { createGameFilm, mountFilmRoom } from "./film-room.js";
 import { createStatSheet } from "./stat-sheet.js";
 import {
   TEAMS,
-  createFranchise,
+  createCityFranchise,
   loadFranchise,
   saveFranchise,
   replaceFranchise,
@@ -33,12 +35,13 @@ import {
   startNextSeason,
   FRANCHISE_SAVE_KEY,
   LEGACY_FRANCHISE_SAVE_KEY,
+  PREVIOUS_FRANCHISE_SAVE_KEY,
 } from "./franchise.js";
 import { HIGHLIGHTS } from "./highlights.js";
 import { createSignatureBook } from "./signature-book.js";
 import { createProfileStore, PROFILE_PREFIX, sanitizeProfileName } from "./profile.js";
-import { createWorldClient } from "./world-client.js";
-import { mountProfileMenu, showLeaderboardLoading } from "./profile-menu.js";
+import { createWorldConnection } from "./world-client.js";
+import { mountProfileMenu } from "./profile-menu.js";
 import {
   courseAwardDay,
   createRivalsStore,
@@ -75,6 +78,7 @@ import {
   clearTape,
   canExtend,
   CHECKPOINT_KEY,
+  SKILL_CHECKPOINT_KEY,
   AIM_CHECKPOINT_KEY,
   DIFFICULTY_CHECKPOINT_KEY,
   SHOOTING_CHECKPOINT_KEY,
@@ -130,6 +134,9 @@ const modal = el("modal"),
 let sound = readSetting("after-timeout.sound", true),
   camera = readSetting("rimwake.camera", "follow") === "high" ? "high" : "follow",
   leftHanded = readSetting("rimwake.left-handed", false) === true;
+let broadcastOn = readSetting("rimwake.broadcast", true) !== false;
+const broadcast = createBroadcast();
+let displayedCut = null;
 let difficulty = normalizeDifficulty(readSetting("rimwake.difficulty", "medium"));
 const difficultyName = (value) => value[0].toUpperCase() + value.slice(1);
 const releaseWindow = {
@@ -170,6 +177,7 @@ let career = loadFranchise(storage),
 const desktopSheet = matchMedia("(min-width: 960px) and (pointer: fine) and (hover: hover)");
 let liveSheetState = null;
 let liveStats = null;
+let gameFilm = null;
 let screen = "hub",
   accumulator = 0,
   lastFrame = 0,
@@ -195,33 +203,14 @@ const dunkCalls = new Map([
 const book = createSignatureBook(storage);
 const profile = createProfileStore(storage);
 const endpointKey = "rimwake.world.endpoint." + new URL(".", location.href).href;
-let world = createWorldClient({ endpoint: readSetting(endpointKey, ""), storage });
-let worldLoaded = false;
-async function connectWorld() {
-  if (location.protocol !== "file:") {
-    const controller = new AbortController();
-    const deadline = setTimeout(() => controller.abort(), 2500);
-    try {
-      const response = await fetch("world-config.json", {
-        cache: "no-store",
-        signal: controller.signal,
-      });
-      if (response.ok) {
-        const { apiBase } = await response.json();
-        if (typeof apiBase === "string") {
-          world = createWorldClient({ endpoint: apiBase, storage });
-          saveSetting(endpointKey, apiBase);
-        }
-      }
-    } catch {
-      /* A previously configured host remains available on reconnect. */
-    } finally {
-      clearTimeout(deadline);
-    }
-  }
-  worldLoaded = true;
-}
-const worldReady = connectWorld();
+const world = createWorldConnection({
+  pageUrl: location.href,
+  cachedEndpoint: readSetting(endpointKey, null),
+  saveEndpoint: (value) => saveSetting(endpointKey, value),
+  storage,
+});
+let worldLoaded = world.configured;
+const worldReady = world.reconnect().then(() => { worldLoaded = true; });
 const rivals = createRivalsStore(storage);
 const runStore = createRunStore(storage);
 let mapCircuit = 1;
@@ -361,6 +350,7 @@ function receiveFriend(room, message) {
   } else if (room.side === 0 && message.t === "input" && !room.remotePaused && !room.localPaused) {
     room.remoteControls.push(message, performance.now());
   } else if (room.side === 1 && message.t === "court" && applyCourt(match.state, message)) {
+    gameFilm?.capture(match.state);
     if (match.state.phase === "final" && modal.open) close();
     requestDraw();
   }
@@ -394,6 +384,7 @@ function childDialog(open) {
   open();
 }
 function dialog(html, after) {
+  endBroadcast();
   audio.resetDribble();
   if (screen === "game" && friend) setLocalTimeout(true);
   inputs.clear();
@@ -476,6 +467,7 @@ function updatePracticeControls() {
   el("playKeys").hidden = onCourt && !openCourt;
 }
 function showScreen(next) {
+  endBroadcast();
   const previous = screen;
   screen = next;
   const route = {
@@ -568,8 +560,8 @@ function updateHubCareers() {
   const nextCourt = runFixture(runStore.next());
   text(el("runCardTitle"), nextCourt.stage === 1 ? "Play The Run" : "Continue The Run");
   text(el("runCardText"), nextCourt.venue + " · " + runSituation(nextCourt));
-  choice("careers").hidden = !!(career || player);
-  choice("franchise").hidden = choice("player").hidden = !(career || player);
+  choice("franchise").hidden = !career;
+  choice("player").hidden = !player;
   text(el("playerCardTitle"), player ? "Continue player career" : "Player career");
   text(el("prospectCardText"), player || "Enter the combine and draft");
   const clubRecord = career && getStandings(career).find((row) => row.teamId === career.teamId);
@@ -643,6 +635,7 @@ function startGame(game) {
     }
   }
   lastEvent = match.state.lastEvent?.id ?? 0;
+  gameFilm = practice ? null : createGameFilm(match.state);
   audio.resetDribble();
   feedbackText = practice
     ? practiceTip()
@@ -651,6 +644,8 @@ function startGame(game) {
       : coarse.matches ? "Drag Shoot down. Lift when the ball enters the box." : "Hold K. Release when the ball enters the box.";
   feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
+  broadcast.begin(config, {motion: broadcastOn && !motion.matches, resumed: !!saved});
+  syncBroadcast();
   drawRequested = true;
   text(el("modeLabel"), config.label + " · " + difficultyName(config.difficulty));
   const courtGoal = el("runLiveGoal");
@@ -893,30 +888,20 @@ function openProfile(onBack = hub, backLabel = "Home") {
   tape = null;
   showScreen("profile");
   const root = el("profileView");
-  const render = (loadingFrame) => {
-    if (screen !== "profile") return;
-    profileMenu = mountProfileMenu(root, {
-      store: profile,
-      world,
-      loadingFrame,
-      onBack,
-      backLabel,
-      onPlay: () => selectRivalsDay(),
-      onRename: async (value) => {
-        const name = sanitizeProfileName(value);
-        if (!name) return false;
-        if (world.configured) await world.rename(name);
-        return profile.rename(name);
-      },
-    });
-  };
-  if (worldLoaded) render();
-  else {
-    const pending = showLeaderboardLoading(root, onBack, backLabel);
-    worldReady.then(() => {
-      if (root.contains(pending)) render(pending);
-    });
-  }
+  profileMenu = mountProfileMenu(root, {
+    store: profile,
+    world,
+    onBack,
+    backLabel,
+    onPlay: () => selectRivalsDay(),
+    onRename: async (value) => {
+      const name = sanitizeProfileName(value);
+      if (!name) return false;
+      await world.ready();
+      if (world.configured) await world.rename(name);
+      return profile.rename(name);
+    },
+  });
 }
 async function beginRivals() {
   if (startingRound) return;
@@ -927,7 +912,7 @@ async function beginRivals() {
   if (!location.hash.startsWith("#rivals=")) setRivalsAddress(rivalsDay, false);
   const day = rivalsDay;
   renderRivals();
-  await worldReady;
+  await world.ready();
   if (startingRound !== launch || screen !== "rivals" || day !== rivalsDay) return;
   const saved = readRivalsRound(day);
   if (saved?.shots.length === 5) postRivalsRound(saved);
@@ -1041,6 +1026,8 @@ function respot(spot) {
   practice.resetAt = null;
   practice.spot = spot;
   config = { ...config, practiceSpot: practiceSpots[spot], seed: randomSeed() };
+  broadcast.begin(config, { motion: broadcastOn && !motion.matches });
+  syncBroadcast();
   updatePracticeControls();
   inputs.clear();
   match = createMatch(config);
@@ -1083,23 +1070,15 @@ function modeChoice(action, mode, label, detail) {
     "</small></a>"
   );
 }
-function careersMenu() {
-  updateHubCareers();
+function modesMenu() {
   dialog(
-    '<h2>Careers</h2><div class="modeChoices">' +
-      modeChoice(
-        "franchise",
-        "franchise",
-        el("careerCardTitle").textContent,
-        el("careerCardText").textContent,
-      ) +
-      modeChoice(
-        "player",
-        "player",
-        el("playerCardTitle").textContent,
-        el("prospectCardText").textContent,
-      ) +
-      "</div>",
+    '<h2>Game modes</h2><div class="modeChoices">' +
+      modeChoice("quick", "quick", "Quick game", "Play solo or head-to-head") +
+      modeChoice("franchise", "franchise", "Franchise", "Manage a city through the season") +
+      modeChoice("player", "player", "Player career", "Combine, draft and career") +
+      modeChoice("practice", "shootaround&amp;spot=open", "Shootaround", "Open Court and shooting drills") +
+      modeChoice("rivals", "rivals", "Daily Five", "Five shots on today’s course") +
+      '</div><button class="smallLink setupLink" data-act="challenges">More challenges &amp; court map</button>'
   );
 }
 function challengesMenu() {
@@ -1145,9 +1124,9 @@ function showSoloFixture() {
 function matchup() {
   const saved = quickSelection;
   dialog(
-    '<h2>Matchup settings</h2><label for="teamHome">Your club · Rust</label><select id="teamHome">' +
+    '<h2>Matchup settings</h2><label for="teamHome">Your club · Graphite</label><select id="teamHome">' +
       optionList(saved.home.id) +
-      '</select><label for="teamAway">Opponent · Chalk</label><select id="teamAway">' +
+      '</select><label for="teamAway">Opponent · White</label><select id="teamAway">' +
       optionList(saved.away.id, saved.home.id) +
       '</select><label for="length">Quarter length</label><select id="length"><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option></select>' +
       '<label for="quickDifficulty">Difficulty</label><select id="quickDifficulty">' +
@@ -1299,7 +1278,7 @@ function chooseClub(previous) {
     onSign(teamId) {
       let seed = randomSeed();
       if (seed === previous?.seed) seed = (seed + 1) >>> 0;
-      const next = createFranchise(teamId, seed);
+      const next = createCityFranchise(teamId, seed);
       const expected = previous && previous.seed === sessionOnlySeed ? null : previous;
       const status = replaceFranchise(storage, expected, next);
       if (status === "stale") {
@@ -1360,7 +1339,6 @@ function openOffice() {
     getDifficultyLabel: () => difficultyName(difficulty),
     career,
     view: officeView,
-    teamList: TEAMS,
     hasCheckpoint: !!saved,
     difficultyLabel: difficultyName(saved ? normalizeDifficulty(saved.difficulty) : difficulty),
     saveMessage,
@@ -1414,6 +1392,7 @@ function gameSettings(onRestart, trigger) {
         : "") +
       row("sound", "Sound", "soundSetting") +
       row("camera", "Camera", "cameraSetting") +
+      row("broadcast", "Broadcast cuts", "broadcastSetting") +
       row("thumbs", "Shooting hand", "thumbSetting") +
       '<button class="settingRow" data-act="controls">How to play <span aria-hidden="true">›</span></button>' +
       (document.fullscreenEnabled
@@ -1494,7 +1473,7 @@ function refreshControlGuide() {
     rows.push(
       [
         "K or Space",
-        "Hold to gather. Release when the ball enters the box above the rim. Left/right steers. At the rim, hold Shift as you start for a dunk.",
+        "Hold to gather. Release as the ball rises through the box above the rim. Holding past full extension loses the lift. Left/right steers. At the rim, hold Shift as you start for a dunk.",
       ],
       [
         "Mouse",
@@ -1507,13 +1486,9 @@ function refreshControlGuide() {
     const passContext = locked
       ? " Call for the ball when a teammate has it."
       : " Switch defenders on defense.";
-    const driveHelp =
-      "Drive past a defender. " +
-      (locked ? "Cut to the rim when a teammate has the ball. " : "") +
-      "Attempt a steal on defense.";
     rows.push(
       [touch ? "Pass" : "J", passHelp + passContext],
-      [touch ? "Drive" : "L", driveHelp],
+      [touch ? "Steal" : "L on defense", "Reach for the ball or step into a passing lane."],
       [
         touch ? "Contest" : "K on defense",
         "Contest the shooter at release to try to block the shot.",
@@ -1523,11 +1498,6 @@ function refreshControlGuide() {
         "Call a pick-and-roll once per quarter. Pass to find the rolling teammate.",
       ],
     );
-  } else if (!fixedStation) {
-    rows.push([
-      touch ? "Drive" : "L",
-      "Burst toward the basket. After a shot, the ball returns to you.",
-    ]);
   }
   if (!touch) rows.push(["Esc or P", "Pause play. Escape goes back through the menu."]);
   guide.innerHTML = rows
@@ -1617,11 +1587,19 @@ function pause() {
       (practice ? "session" : "game") +
       "</button>" +
       link("matchStats", "Player stats") +
+      (gameFilm?.available ? link("film", "Film Room") : "") +
       link("settings", "Settings") +
       '<button class="pauseLeave" data-act="quit">' +
       escapeHtml(leaveActions[type]) +
       "</button></div>",
   );
+}
+
+function openFilmRoom() {
+  if (!gameFilm?.available) return;
+  dialog('<h2>Film Room</h2><div class="filmRoom" id="filmRoom"></div>', () => {
+    mountFilmRoom(el("filmRoom"), gameFilm, screen === "game");
+  });
 }
 
 function matchStats() {
@@ -1707,6 +1685,13 @@ function refreshPreferences() {
   el("touchControls").classList.toggle("leftHanded", leftHanded);
   el("liveHud").classList.toggle("leftHanded", leftHanded);
   if (el("cameraSetting")) text(el("cameraSetting"), camera === "high" ? "High" : "Follow");
+  const cutToggle = el("broadcastSetting");
+  if (cutToggle) {
+    text(cutToggle, motion.matches ? "Reduced motion" : broadcastOn ? "On" : "Off");
+    const button = cutToggle.closest("button");
+    button.disabled = motion.matches;
+    button.setAttribute("aria-pressed", String(broadcastOn && !motion.matches));
+  }
   const thumb = el("thumbSetting");
   if (thumb) {
     const row = thumb.closest("button");
@@ -1829,7 +1814,9 @@ function drawChemistry(state) {
     text(nodes.delta, recent ? (change.delta > 0 ? "+" : "−") + Math.abs(change.delta) : "");
   }
 }
-function releaseInstruction(cue, guide, timed) {
+function releaseInstruction(cue, guide, pull) {
+  const { timed, expired } = pull;
+  if (expired) return "Late";
   if (cue.blocked) return "Blocked";
   if (cue.ready) return "Release";
   if (cue.phase === "rising") return timed ? "Hold" : cue.mode === "dunk" ? "Swipe up" : "Pull down";
@@ -1861,7 +1848,7 @@ function drawHud() {
   const gathering = offense && p && pull && pull.kind !== "finish";
   const guide = gathering && pull.kind !== "dunk" ? aimShotGuide(p, pull, pull.kind) : null;
   const cue = gathering ? skillReleaseCue(s, p, pull.kind, pull.power, guide) : null;
-  const instruction = cue ? releaseInstruction(cue, guide, pull.timed) : "";
+  const instruction = cue ? releaseInstruction(cue, guide, pull) : "";
   const mode = cue?.mode ?? (nearRim ? "finish" : "jump");
   const playerLocked = config.type === "playerGame";
   const offBall = playerLocked && offense && s.ball.holder !== s.controlled;
@@ -1874,7 +1861,6 @@ function drawHud() {
       ? "Tap to pass or flick toward a teammate"
       : "Switch defender";
   if (el("passControl").title !== passTitle) el("passControl").title = passTitle;
-  text(el("driveLabel"), offBall ? "Cut" : offense ? "Drive" : "Steal");
   const pressured = offense && s.shotPressure?.warning === true;
   text(
     el("gripLabel"),
@@ -1908,7 +1894,9 @@ function drawHud() {
   if (grip.title !== gripLabel) grip.title = gripLabel;
   const deadBall = s.phase !== "live";
   grip.disabled = deadBall || (offense && !shooterKey());
-  el("driveControl").disabled = deadBall;
+  const steal = el("stealControl");
+  steal.hidden = offense || !!practice;
+  steal.disabled = deadBall || offense;
   el("passControl").disabled = deadBall;
   const dock = el("touchControls");
   const recovery = !offense && p?.cooldown > 0 ? Math.ceil(p.cooldown * 10) : 0;
@@ -2000,6 +1988,7 @@ function consumeEvents() {
   if (s.lastEvent && s.lastEvent.id > lastEvent) {
     for (const event of s.events) {
       if (event.id <= lastEvent) continue;
+      broadcast.observe(event, s);
       audio.event(event);
       if (config.type === "run" && event.team === 0 && ["score", "steal", "block"].includes(event.type) &&
           runMarks(config, s)[1].earned) text(el("runLiveGoal"), "✓ " + config.objective);
@@ -2172,6 +2161,7 @@ function finish() {
     '<div class="resultExtras">' +
     (config.type === "daily" ? '<button data-act="shareDaily">Challenge a friend ↗</button>' : '') +
     (runResult ? '<button data-act="runMap">Court map</button>' : '') +
+    (gameFilm?.available ? '<button data-act="film">Film Room</button>' : '') +
     '<button data-act="card">Download scorecard</button></div>' +
     '<details class="boxDisclosure"><summary>Box score</summary><div id="finalPlayers"></div></details>';
   if (runResult) mountRunResult(el("runReceipt"), config, runResult, runStore, won && participated);
@@ -2221,6 +2211,42 @@ function requestDraw() {
   framePending = true;
   requestAnimationFrame(frame);
 }
+function syncBroadcast() {
+  const scene = broadcast.scene;
+  if (displayedCut === scene) return;
+  displayedCut = scene;
+  const skipFocused = document.activeElement === el("skipBroadcast");
+  el("broadcastOverlay").hidden = !scene;
+  if (!scene && skipFocused) el("arena").focus({preventScroll: true});
+  el("stage").classList.toggle("broadcasting", !!scene);
+  if (scene) {
+    text(el("broadcastTitle"), scene.title);
+    text(el("broadcastSub"), scene.subtitle);
+  }
+}
+function endBroadcast() {
+  if (!broadcast.scene && !displayedCut) return;
+  broadcast.cancel();
+  syncBroadcast();
+  drawRequested = true;
+}
+// A game action keeps its normal meaning and cuts immediately back to play.
+window.addEventListener("pointerdown", (event) => {
+  if (broadcast.scene && !event.target.closest?.("#skipBroadcast")) endBroadcast();
+}, {capture: true, passive: true});
+window.addEventListener("keydown", (event) => {
+  if (!broadcast.scene || event.repeat || ["Tab","Shift","Control","Alt","Meta"].includes(event.key)) return;
+  const skipButtonKey = event.target === el("skipBroadcast") && ["Enter"," "].includes(event.key);
+  if (event.key === "Escape" || skipButtonKey) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+  endBroadcast();
+}, true);
+el("skipBroadcast").addEventListener("click", () => {
+  endBroadcast();
+  el("arena").focus({preventScroll:true});
+});
 function frame(now) {
   framePending = false;
   const dt = lastFrame ? Math.max(0, Math.min(0.15, (now - lastFrame) / 1000)) : STEP;
@@ -2233,7 +2259,7 @@ function frame(now) {
     return;
   }
   if (!playing && motion.matches && !drawRequested) return;
-  accumulator += dt;
+  accumulator += dt * (playing ? broadcast.advance(dt, match.state) : 1);
   if (accumulator >= STEP) {
     const owner = playing ? shooterKey() : null;
     let input = playing ? inputs.poll() : { auto: true };
@@ -2269,6 +2295,7 @@ function frame(now) {
         friend.cancelRemote = false;
       }
       match.update(STEP, control, remote);
+      if (playing) gameFilm?.capture(match.state);
       accumulator -= STEP;
       if (playing && tape && tape.tick % 360 === 0) checkpoint();
       if (match.state.phase === "final") break;
@@ -2299,6 +2326,7 @@ function frame(now) {
   }
   if (playing) {
     consumeEvents();
+    syncBroadcast();
     if (practice?.resetAt != null && match.state.elapsed >= practice.resetAt) {
       if (config.type === "rivals") {
         nextRivalsShot();
@@ -2326,6 +2354,7 @@ function frame(now) {
   if (drawRequested || now - lastDraw >= (playing ? 14 : 32)) {
     const releaseTarget = playing ? drawHud() : null;
     arena.render(match.state, {
+      scene: playing ? broadcast.scene : null,
       releaseTarget,
       home: config.home,
       away: config.away,
@@ -2350,13 +2379,14 @@ const actions = {
   rivals: () => selectRivalsDay(),
   profile: () => openProfile(),
   player: openPlayerCareer,
-  careers: careersMenu,
-  challenges: challengesMenu,
+  modes: modesMenu,
+  challenges: () => childDialog(challengesMenu),
   settings: () => childDialog(() => gameSettings()),
   matchStats: () => childDialog(matchStats),
+  film: () => childDialog(openFilmRoom),
   book: () => childDialog(openBook),
   practice: beginPractice,
-  quick: quickMenu,
+  quick: () => childDialog(quickMenu),
   solo: () => quick(quickSelection.home, quickSelection.away, quickSelection.quarterSeconds),
   friend: () => {
     unlock();
@@ -2378,6 +2408,13 @@ const actions = {
     saveSetting("rimwake.camera", camera);
     refreshPreferences();
     drawRequested = true;
+  },
+  broadcast: () => {
+    broadcastOn = !broadcastOn;
+    saveSetting("rimwake.broadcast", broadcastOn);
+    broadcast.setEnabled(broadcastOn && !motion.matches, config?.type);
+    syncBroadcast();
+    refreshPreferences();
   },
   thumbs: () => {
     leftHanded = !leftHanded;
@@ -2489,6 +2526,11 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", checkpoint);
+window.addEventListener("online", () => {
+  world.reconnect();
+  profileMenu?.loadBoard();
+});
+window.addEventListener("offline", () => profileMenu?.loadBoard());
 coarse.addEventListener("change", refreshPreferences);
 document.addEventListener("fullscreenchange", refreshPreferences);
 window.addEventListener("resize", () => {
@@ -2496,6 +2538,9 @@ window.addEventListener("resize", () => {
   requestDraw();
 });
 motion.addEventListener("change", () => {
+  broadcast.setEnabled(broadcastOn && !motion.matches, config?.type);
+  syncBroadcast();
+  refreshPreferences();
   drawRequested = true;
   requestDraw();
 });
@@ -2513,14 +2558,16 @@ window.addEventListener("storage", (event) => {
     if (screen === "runMap") openRunMap(mapCircuit);
   }
   if (event.key === PLAYER_CAREER_KEY && screen === "player") playerCareer.refresh();
-  if (screen === "hub" && (event.key === PLAYER_CAREER_KEY || event.key === FRANCHISE_SAVE_KEY)) {
+  if (screen === "hub" && [PLAYER_CAREER_KEY, FRANCHISE_SAVE_KEY, PREVIOUS_FRANCHISE_SAVE_KEY, LEGACY_FRANCHISE_SAVE_KEY].includes(event.key)) {
     updateHubCareers();
   }
   if (
     [
       FRANCHISE_SAVE_KEY,
       LEGACY_FRANCHISE_SAVE_KEY,
+      PREVIOUS_FRANCHISE_SAVE_KEY,
       CHECKPOINT_KEY,
+      SKILL_CHECKPOINT_KEY,
       AIM_CHECKPOINT_KEY,
       DIFFICULTY_CHECKPOINT_KEY,
       SHOOTING_CHECKPOINT_KEY,
@@ -2552,6 +2599,8 @@ else if (location.hash.startsWith("#friend=")) {
 else if (route.get("mode") === "run") beginRun(runSelection(route, "stage", runStore.next()));
 else if (route.get("mode") === "courts") openRunMap(runSelection(route, "circuit", runFixture(runStore.next()).circuit));
 else if (route.get("mode") === "quick") quickMenu();
+else if (route.get("mode") === "modes") modesMenu();
+else if (route.get("mode") === "settings") gameSettings();
 else if (["player", "combine"].includes(route.get("mode"))) openPlayerCareer();
 else if (route.get("mode") === "franchise") office();
 else if (route.get("mode") === "rivals") {

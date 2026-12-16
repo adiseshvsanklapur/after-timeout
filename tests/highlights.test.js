@@ -127,7 +127,7 @@ test("a late contest interrupts a clean layup at contact and names the defender 
   }
 });
 
-test("the 360 Eastbay can be chained from a live catch, Drive and a full diagonal swipe", () => {
+test("the 360 Eastbay can be chained from a live catch, a sprint step and a full diagonal swipe", () => {
   const m = build(3, { difficulty: "easy" });
   onCatch(m);
   const p = handler(m);
@@ -137,9 +137,11 @@ test("the 360 Eastbay can be chained from a live catch, Drive and a full diagona
     d.x = -9;
     d.z = -2;
   }
-  tick(m, { action: true });
+  tick(m, { sprint: true, x: 1 });
   const stroke = { kind: "dunk", power: 1, aim: -0.78 };
-  tick(m, { pullShot: { ...stroke, phase: "aim" } });
+  // Plant after the sprint, then take a button-length gather to full extension.
+  for (let i = 1; i <= 46; i++)
+    tick(m, { pullShot: { ...stroke, phase: "aim", power: i / 46 } });
   tick(m, { pullShot: { ...stroke, phase: "release" } });
   assert.equal(m.state.lastEvent.highlight, "spinEastbay");
   assert.equal(m.state.lastEvent.dunkStyle, "reverse");

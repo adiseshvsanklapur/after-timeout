@@ -9,7 +9,10 @@ import {
   node,
 } from "./career-menu.js";
 import {
-  TEAMS,
+  CITY_TEAMS,
+  franchiseTeams,
+  playoffPairings,
+  rivalryRecord,
   TRAINING_COST,
   getTeam,
   getStandings,
@@ -26,6 +29,7 @@ const skills = {
 const outcomes = {
   champion: "League champions",
   "runner-up": "League runners-up",
+  quarterfinalist: "Quarterfinal finish",
   semifinalist: "Semifinal finish",
   "missed playoffs": "Missed playoffs",
 };
@@ -35,7 +39,7 @@ export function mountOffice(
   root,
   {
     career,
-    teamList = TEAMS,
+    teamList = franchiseTeams(career),
     onPlay,
     onTrain,
     onRotate,
@@ -120,7 +124,11 @@ export function mountOffice(
     if (fixture) {
       const fixtureHead = el("div", undefined, "fixtureHead");
       fixtureHead.append(
-        el("h2", hasCheckpoint ? "Game in progress" : "Next game", "officeKicker"),
+        el(
+          "h2",
+          hasCheckpoint ? "Game in progress" : fixture.rivalry || "Next game",
+          "officeKicker",
+        ),
         el("span", fixture.roundLabel),
       );
       const matchup = el("div", undefined, "fixtureTeams");
@@ -142,7 +150,23 @@ export function mountOffice(
         button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "officePlay"),
         mode,
       );
-      card.append(fixtureHead, matchup, actions);
+      card.append(fixtureHead, matchup);
+      if (fixture.rivalry) {
+        const record = rivalryRecord(career, fixture.away.id);
+        const line = record.last
+          ? "Series " +
+            record.wins +
+            "–" +
+            record.losses +
+            " · Last meeting " +
+            (record.last.won ? "W " : "L ") +
+            record.last.homeScore +
+            "–" +
+            record.last.awayScore
+          : "First meeting";
+        card.append(el("p", line, "officeNote derbyLedger"));
+      }
+      card.append(actions);
     } else {
       const honor = career.honors.at(-1);
       card.append(
@@ -154,9 +178,13 @@ export function mountOffice(
     }
     const calendar = el("details", undefined, "seasonCalendar");
     calendar.open = view.scheduleOpen ?? false;
-    const round = career.stage === "regular" ? career.round : 5;
+    const schedule = seasonSchedule(career);
+    const playoffLabel = (stage) => stage[0].toUpperCase() + stage.slice(1);
     const summary = el("summary");
-    summary.append(el("b", "Season schedule"), el("span", round + " / 5 played"));
+    summary.append(
+      el("b", "Season schedule"),
+      el("span", career.round + " / " + schedule.length + " played"),
+    );
     calendar.append(summary);
     calendar.ontoggle = () => {
       view.scheduleOpen = calendar.open;
@@ -172,31 +200,26 @@ export function mountOffice(
       );
       list.append(row);
     }
-    seasonSchedule(career).forEach((row, i) =>
+    schedule.forEach((row, i) =>
       addFixture("Game " + (i + 1), row.opponentId, row.score && scoreText(row.score), row.upNext),
     );
     for (const game of career.history.filter(
       (g) => g.season === career.season && g.stage !== "regular",
     )) {
       addFixture(
-        game.stage === "semifinal" ? "Semifinal" : "Final",
+        playoffLabel(game.stage),
         game.opponentId,
         scoreText([game.homeScore, game.awayScore]),
         false,
       );
     }
     if (fixture && fixture.stage !== "regular") {
-      addFixture(
-        fixture.stage === "semifinal" ? "Semifinal" : "Final",
-        fixture.away.id,
-        null,
-        true,
-      );
+      addFixture(playoffLabel(fixture.stage), fixture.away.id, null, true);
     }
-    if (fixture && career.stage === "regular") {
+    if (fixture && career.stage === "regular" && schedule.length === 5) {
       const runway = el("ol", undefined, "seasonTrack");
       runway.setAttribute("aria-label", "Regular season games");
-      for (const [i, game] of seasonSchedule(career).entries()) {
+      for (const [i, game] of schedule.entries()) {
         const mark = el("li", clubs.get(game.opponentId).short);
         if (game.upNext) mark.setAttribute("aria-current", "step");
         const result = game.score
@@ -337,10 +360,39 @@ export function mountOffice(
   function league() {
     const board = section(
       "League standings",
-      "The top four qualify. Ties go to point differential, then points scored.",
+      (career.league === "cities" ? "The top eight cities qualify." : "The top four qualify.") +
+        " Ties go to point differential, then points scored.",
     );
     const ranking = table("League standings", ["Rank", "Club", "W", "L", "+/−"]);
-    for (const row of standings) {
+    const cityLeague = career.league === "cities";
+    const leagueFilter = view.leagueFilter ?? (career.round ? "cut" : team.conference);
+    if (cityLeague) {
+      const filter = select(
+        "Show",
+        "office-standings-filter",
+        [
+          ["cut", "Playoff places"],
+          ["all", "All 30 cities"],
+          ["East", "Eastern conference"],
+          ["West", "Western conference"],
+        ],
+        leagueFilter,
+      );
+      filter.control.onchange = () => {
+        view.leagueFilter = filter.control.value;
+        render();
+        doc.getElementById("office-standings-filter")?.focus({ preventScroll: true });
+      };
+      board.append(filter.wrapper);
+    }
+    const visible = standings.filter((row) => {
+      if (!cityLeague || leagueFilter === "all") return true;
+      if (leagueFilter === "East" || leagueFilter === "West") {
+        return clubs.get(row.teamId).conference === leagueFilter;
+      }
+      return row.rank <= 8 || row.teamId === career.teamId;
+    });
+    for (const row of visible) {
       const tr = ranking.rows.insertRow();
       if (row.teamId === career.teamId) tr.className = "yourTeam";
       tr.append(
@@ -352,11 +404,9 @@ export function mountOffice(
       );
     }
     board.append(ranking.node);
-    content.append(board);
     if (career.playoffSeeds.length) {
       const bracket = section("Playoff bracket");
       const sheet = table("Playoff bracket", ["Round", "Matchup", "Score"]);
-      const [a, b, c, d] = career.playoffSeeds;
       function pairing(stage, label, pair) {
         const game = career.games.find(
           (g) => g.stage === stage && pair.includes(g.homeId) && pair.includes(g.awayId),
@@ -369,12 +419,14 @@ export function mountOffice(
           el("td", game ? game.homeScore + "–" + game.awayScore : "Upcoming"),
         );
       }
-      pairing("semifinal", "Semifinal", [a, d]);
-      pairing("semifinal", "Semifinal", [b, c]);
-      if (career.finalists.length === 2) pairing("final", "Final", career.finalists);
+      for (const stage of ["quarterfinal", "semifinal", "final"]) {
+        for (const pair of playoffPairings(career, stage))
+          pairing(stage, stage[0].toUpperCase() + stage.slice(1), pair);
+      }
       bracket.append(sheet.node);
       content.append(bracket);
     }
+    content.append(board);
     if (career.honors.length) {
       const history = section("Season history");
       const archive = table("Season history", ["Season", "Record", "Finish"]);
@@ -434,14 +486,22 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   control.id = "club";
   const pick = el("label", "Club", "officeField");
   pick.htmlFor = "club";
-  for (const team of TEAMS) {
-    const option = el("option", team.name);
-    option.value = team.id;
-    control.append(option);
+  for (const conference of ["East", "West"]) {
+    const group = el("optgroup");
+    group.label = conference === "East" ? "Eastern conference" : "Western conference";
+    const teams = CITY_TEAMS.filter((team) => team.conference === conference).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const team of teams) {
+      const option = el("option", team.name);
+      option.value = team.id;
+      group.append(option);
+    }
+    control.append(group);
   }
-  control.value = TEAMS.find((t) => t.id === selectedId)?.id ?? TEAMS[0].id;
+  control.value = CITY_TEAMS.find((t) => t.id === selectedId)?.id ?? "backspin";
   const step = (direction) => {
-    control.selectedIndex = (control.selectedIndex + direction + TEAMS.length) % TEAMS.length;
+    control.selectedIndex = (control.selectedIndex + direction + control.length) % control.length;
     render();
   };
   const arrows = el("div", undefined, "clubSelector");
@@ -453,7 +513,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   const sign = button(
     previous ? "Review restart →" : "Start franchise →",
     () => {
-      const team = TEAMS[control.selectedIndex];
+      const team = CITY_TEAMS.find((team) => team.id === control.value);
       if (!previous) return onSign(team.id);
       confirmReplacement(
         root,
@@ -473,7 +533,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   const choice = el("section", undefined, "clubSelectControls");
   choice.append(pick, arrows);
   function render() {
-    const team = TEAMS[control.selectedIndex];
+    const team = CITY_TEAMS.find((team) => team.id === control.value);
     const starters = team.players.slice(0, 5);
     let skill = "shoot",
       star = starters[0];
@@ -509,7 +569,12 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   }
   render();
   control.onchange = render;
-  setup.append(choice, scout, sign);
+  setup.append(
+    choice,
+    scout,
+    sign,
+    el("p", "30 cities · 10 games · 8 playoff spots", "officeNote"),
+  );
   root.classList.add("clubSelect");
   root.replaceChildren(
     careerNav(root, {

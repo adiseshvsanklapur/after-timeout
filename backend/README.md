@@ -2,6 +2,8 @@
 
 Rimwake’s website and the leaderboard can share one Cloudflare Worker. The Worker serves the game files and sends ranking requests to one SQLite-backed Durable Object, so players in different regions see the same standings. GitHub Pages can use that same service.
 
+The official Worker and Pages entry points can open the live board before the game downloads its configuration. Other deployments discover the service from their own `world-config.json`. The standings screen retries on reconnect and offers a manual retry. It reads current XP from the server and keeps pending score receipts on the originating device.
+
 ## Deploy
 
 1. [Deploy Rimwake to your Cloudflare account](https://deploy.workers.cloudflare.com/?url=https%3A%2F%2Fgithub.com%2Fadiseshvsanklapur%2Fafter-timeout). Review the project and deploy it. The repository’s Wrangler configuration creates the `WORLD` binding and its SQLite migration. The asset build sets the Worker-hosted game to use its own API. [Cloudflare’s deployment guide](https://developers.cloudflare.com/workers/platform/deploy-buttons/)

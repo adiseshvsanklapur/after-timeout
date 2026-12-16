@@ -46,21 +46,12 @@ function leaderboardFrame(root, onBack, backLabel) {
   return shell;
 }
 
-export function showLeaderboardLoading(root, onBack, backLabel) {
-  const shell = leaderboardFrame(root, onBack, backLabel);
-  const message = node(root.ownerDocument, "p", "Loading standings…", "worldStatus");
-  message.setAttribute("role", "status");
-  shell.append(message);
-  root.replaceChildren(shell);
-  return shell;
-}
-
 export function mountProfileMenu(
   root,
-  { store, onBack, backLabel = "Home", world, onPlay, onRename, onChange, loadingFrame },
+  { store, onBack, backLabel = "Home", world, onPlay, onRename, onChange },
 ) {
   const doc = root.ownerDocument;
-  const shell = loadingFrame || leaderboardFrame(root, onBack, backLabel);
+  const shell = leaderboardFrame(root, onBack, backLabel);
   const el = (tag, content, cls) => node(doc, tag, content, cls);
   const button = (label, run, cls) => menuButton(doc, label, run, cls);
   const entry = el("section", undefined, "worldEntry");
@@ -68,9 +59,7 @@ export function mountProfileMenu(
   yourRank.hidden = true;
   const description = el(
     "p",
-    world?.configured
-      ? "Finish Daily Five online for 10 global XP, plus 2 per make. Replays count."
-      : "Play Daily Five to earn XP.",
+    "Finish Daily Five online for 10 global XP, plus 2 per make. Replays count.",
     "worldDescription",
   );
   entry.append(yourRank, description);
@@ -101,12 +90,7 @@ export function mountProfileMenu(
   save.type = "submit";
   const fields = el("div");
   fields.append(input, save);
-  const help = el(
-    "small",
-    world?.configured
-      ? "Save to show this name on the worldwide leaderboard."
-      : "Saves your player name on this device.",
-  );
+  const help = el("small");
   help.id = "worldNameHelp";
   input.setAttribute("aria-describedby", help.id);
   const nameNotice = el("p", "", "worldNotice");
@@ -141,7 +125,6 @@ export function mountProfileMenu(
   );
   retry.hidden = true;
   standings.append(status, scores, retry);
-  if (loadingFrame) loadingFrame.querySelector(".worldStatus").remove();
   const panel = el("div");
   panel.id = "world-panel";
   function select(section) {
@@ -153,7 +136,7 @@ export function mountProfileMenu(
   panel.append(entry, standings, progressArea);
   select("Rankings");
   shell.append(tabs, panel);
-  if (!loadingFrame) root.replaceChildren(shell);
+  root.replaceChildren(shell);
 
   let self = null;
   let latestRequest = 0;
@@ -161,6 +144,9 @@ export function mountProfileMenu(
   let savingName = false;
   function refresh() {
     const data = store.read();
+    help.textContent = world?.configured
+      ? "Save to show this name on the worldwide leaderboard."
+      : "Saves your player name on this device.";
     if (!editing && !savingName) input.value = self?.name || data.name;
     xp.textContent = points.format(data.xp) + " XP";
     const upcoming = data.nextMilestone;
@@ -198,14 +184,11 @@ export function mountProfileMenu(
 
   async function loadBoard() {
     const request = ++latestRequest;
-    if (!world?.configured) {
-      status.textContent = "Worldwide standings aren’t connected on this site yet.";
-      return;
-    }
     retry.setAttribute("aria-disabled", "true");
     status.textContent = "Loading standings…";
     standings.setAttribute("aria-busy", "true");
     try {
+      if (doc.defaultView.navigator.onLine === false) throw new Error("Offline");
       const board = await world.board();
       if (request !== latestRequest || !root.contains(shell)) return;
       self = board.self;
@@ -229,12 +212,16 @@ export function mountProfileMenu(
         destination.focus({ preventScroll: true });
       }
       retry.hidden = true;
-    } catch {
+    } catch (error) {
       if (request !== latestRequest || !root.contains(shell)) return;
+      scores.replaceChildren();
+      yourRank.hidden = true;
       const offline = doc.defaultView.navigator.onLine === false;
       status.textContent = offline
         ? "You’re offline. Reconnect to see worldwide standings."
-        : "Couldn’t load worldwide standings.";
+        : error?.code === "NOT_CONFIGURED"
+          ? "This copy hasn’t connected to a standings server."
+          : "Couldn’t load worldwide standings.";
       retry.hidden = false;
     } finally {
       if (request === latestRequest) {
@@ -288,5 +275,5 @@ export function mountProfileMenu(
   });
   refresh();
   loadBoard();
-  return { refresh };
+  return { refresh, loadBoard };
 }

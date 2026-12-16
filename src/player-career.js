@@ -1,5 +1,6 @@
 // Player career lives separately from the GM's franchise and its replay tapes.
 import { TEAMS } from "./franchise.js";
+import { careerFace } from "./appearance.js";
 
 export const PLAYER_CAREER_KEY = "rimwake.player.v1";
 export const PROSPECT_ID = "0:rw-prospect";
@@ -59,7 +60,13 @@ const goals = [
   },
 ];
 const statNames = ["points", "assists", "rebounds", "steals", "blocks"];
-const blankLine = () => ({ points: 0, assists: 0, rebounds: 0, steals: 0, blocks: 0 });
+const blankLine = () => ({
+  points: 0,
+  assists: 0,
+  rebounds: 0,
+  steals: 0,
+  blocks: 0,
+});
 const unsigned = (n) => Number.isSafeInteger(n) && n >= 0;
 const mode = (s) => ["easy", "medium", "hard"].includes(s);
 const cleanName = (s) => (typeof s === "string" ? s.trim().replace(/\s+/gu, " ").slice(0, 24) : "");
@@ -69,7 +76,7 @@ const seedFor = (seed, step) => {
   return (n ^ (n >>> 13)) >>> 0;
 };
 
-export function newProspect({ name, build, seed, difficulty }) {
+export function newProspect({ name, build, seed, difficulty, appearance }) {
   const who = cleanName(name);
   if (
     !who ||
@@ -83,6 +90,7 @@ export function newProspect({ name, build, seed, difficulty }) {
     v: 1,
     revision: 0,
     name: who,
+    appearance: careerFace(appearance),
     build,
     seed,
     difficulty,
@@ -133,6 +141,7 @@ function homeWithProspect(p, club) {
   const player = {
     id: "rw-prospect",
     name: p.name,
+    appearance: careerFace(p.appearance),
     number,
     position: "PG",
     ...playerDevelopment(p).current,
@@ -222,7 +231,14 @@ export function finishAppearance(p, id, state) {
       (won ? 3 : 0) +
       (goalMet ? 3 : 0)
     : 0;
-  const last = { ...line, won, goalMet, xp, score: [...state.score], opponent: fixture.away.id };
+  const last = {
+    ...line,
+    won,
+    goalMet,
+    xp,
+    score: [...state.score],
+    opponent: fixture.away.id,
+  };
   const next = {
     ...p,
     games: p.games + 1,
@@ -277,7 +293,7 @@ export function decodeProspect(raw) {
           !p.last.score.every(unsigned)))
     )
       return null;
-    return p;
+    return { ...p, appearance: careerFace(p.appearance) };
   } catch {
     return null;
   }

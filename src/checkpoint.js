@@ -4,7 +4,8 @@ import { canonicalFixtureId } from "./league-ids.js";
 import { normalizeDifficulty } from "./engine.js";
 
 export const STEP = 1 / 60;
-export const CHECKPOINT_KEY = "rimwake.match.v8";
+export const CHECKPOINT_KEY = "rimwake.match.v9";
+export const SKILL_CHECKPOINT_KEY = "rimwake.match.v8";
 export const AIM_CHECKPOINT_KEY = "rimwake.match.v7";
 export const DIFFICULTY_CHECKPOINT_KEY = "rimwake.match.v6";
 export const SHOOTING_CHECKPOINT_KEY = "rimwake.match.v5";
@@ -26,7 +27,8 @@ const flags = [
 
 export function newTape(fixture, career) {
   return {
-    v: 8,
+    v: 9,
+    lanesFrom: 0,
     skillFrom: 0,
     aimFrom: 0,
     difficulty: normalizeDifficulty(fixture.difficulty),
@@ -46,6 +48,7 @@ const shootingStart = (tape) => (tape.v >= 5 ? tape.shootingFrom : Infinity);
 const difficultyStart = (tape) => (tape.v >= 6 ? tape.difficultyFrom : Infinity);
 const aimStart = (tape) => (tape.v >= 7 ? tape.aimFrom : Infinity);
 const skillStart = (tape) => (tape.v >= 8 ? tape.skillFrom : Infinity);
+const lanesStart = (tape) => (tape.v >= 9 ? tape.lanesFrom : Infinity);
 function encode(input) {
   const quantize = (n) => Math.round(100 * Math.max(-1, Math.min(1, Number(n) || 0)));
   const sample = [
@@ -109,6 +112,10 @@ export function recordStep(tape, input) {
     tape.skillFrom = tape.tick;
     tape.v = 8;
   }
+  if (tape.v === 8) {
+    tape.lanesFrom = tape.tick;
+    tape.v = 9;
+  }
   const sample = encode(input);
   const last = tape.changes.at(-1);
   if (
@@ -125,6 +132,7 @@ export function recordStep(tape, input) {
 export function readTape(storage, fixture, career) {
   return (
     readFrom(CHECKPOINT_KEY) ??
+    readFrom(SKILL_CHECKPOINT_KEY) ??
     readFrom(AIM_CHECKPOINT_KEY) ??
     readFrom(DIFFICULTY_CHECKPOINT_KEY) ??
     readFrom(SHOOTING_CHECKPOINT_KEY) ??
@@ -139,7 +147,7 @@ export function readTape(storage, fixture, career) {
       const tape = JSON.parse(storage.getItem(key));
       if (
         !tape ||
-        ![1, 2, 3, 4, 5, 6, 7, 8].includes(tape.v) ||
+        ![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(tape.v) ||
         typeof tape.fixture !== "string" ||
         canonicalFixtureId(tape.fixture) !== canonicalFixtureId(fixture.id) ||
         tape.revision !== career.revision ||
@@ -171,6 +179,10 @@ export function readTape(storage, fixture, career) {
           (!Number.isInteger(tape.skillFrom) ||
             tape.skillFrom < tape.aimFrom ||
             tape.skillFrom > tape.tick)) ||
+        (tape.v >= 9 &&
+          (!Number.isInteger(tape.lanesFrom) ||
+            tape.lanesFrom < tape.skillFrom ||
+            tape.lanesFrom > tape.tick)) ||
         !Array.isArray(tape.changes) ||
         !tape.changes.length ||
         tape.changes.length > tape.tick
@@ -230,6 +242,7 @@ export function canExtend(saved, tape) {
     difficultyStart,
     aimStart,
     skillStart,
+    lanesStart,
   ]) {
     if (Math.min(boundary(saved), saved.tick) !== Math.min(boundary(tape), saved.tick))
       return false;
@@ -259,6 +272,7 @@ export function saveTape(storage, tape) {
 export function clearTape(storage, fixtureId, revision) {
   for (const key of [
     CHECKPOINT_KEY,
+    SKILL_CHECKPOINT_KEY,
     AIM_CHECKPOINT_KEY,
     DIFFICULTY_CHECKPOINT_KEY,
     SHOOTING_CHECKPOINT_KEY,
@@ -286,6 +300,7 @@ export function restoreMatch(match, tape) {
   const firstDifficultyTick = difficultyStart(tape);
   const firstAimTick = aimStart(tape);
   const firstSkillTick = skillStart(tape);
+  const firstLaneTick = lanesStart(tape);
   match.state.difficulty = normalizeDifficulty(tape.v >= 6 ? tape.difficulty : null);
   let next = 0,
     input = {};
@@ -299,15 +314,16 @@ export function restoreMatch(match, tape) {
     }
     match.update(
       STEP,
-      t < firstSkillTick
+      t < firstLaneTick
         ? {
+            legacyPassing: true,
             ...input,
             legacyPhysics: t < firstChemistryTick,
             legacyPressure: t < firstPressureTick,
             legacyShooting: t < firstShootingTick,
             legacyDifficulty: t < firstDifficultyTick,
             legacyAim: t < firstAimTick,
-            legacySkill: true,
+            legacySkill: t < firstSkillTick,
           }
         : input,
     );

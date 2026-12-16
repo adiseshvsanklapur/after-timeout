@@ -301,6 +301,7 @@ function makePlayer(data, team, slot) {
   return {
     id: team + ":" + String(data.id ?? slot),
     rosterId: data.id ?? slot,
+    ...(data.appearance ? { appearance: data.appearance } : {}),
     team,
     shootingSide: team === 0 ? 1 : -1,
     slot,
@@ -457,6 +458,8 @@ export function createMatch({
   let assistedShooting = true;
   let directionalShooting = true;
   let skillShooting = true;
+  let laneRules = true;
+  const recentSprint = new Map();
   // Only one player can gather the ball, but each controller owns its own edges.
   const humanTeams = multiplayer ? [0, 1] : [0];
   const inputs = humanTeams.map(() => ({
@@ -832,6 +835,16 @@ export function createMatch({
       let quality =
         Math.min(space, 4) * 0.7 + forward * 0.3 + (mate.shoot - 70) * 0.02 - len * 0.09;
       if (aim > 0.2) quality += (10 * (dx * xDir + dz * zDir)) / (aim * len);
+      else if (laneRules) {
+        // Untargeted passes favor a clear route. A directional pass still goes
+        // where the player asks, including into a defender's reach.
+        for (const d of defense) {
+          const along = ((d.x - holder.x) * dx + (d.z - holder.z) * dz) / (len * len);
+          if (along < 0.12 || along > 0.90) continue;
+          const gap = Math.hypot(d.x - holder.x - along * dx, d.z - holder.z - along * dz);
+          quality -= 1.6 * Math.max(0, 1 - gap);
+        }
+      }
       if (lastPass?.from === mate && state.elapsed - lastPass.time < 1.5) quality -= 4;
       if (quality > high) {
         best = mate;
@@ -853,7 +866,11 @@ export function createMatch({
     holder.heading = Math.atan2(mate.z - holder.z, mate.x - holder.x);
     const passSpeed = chemistryEnabled ? 1 + state.chemistry[holder.team].value * 0.0012 : 1;
     const duration = clamp(len / 19, 0.14, 0.56) / passSpeed;
-    offerBall(holder, "pass", mate.x, mate.z, 1.15, duration, 0.3 + len * 0.015, { to: mate });
+    offerBall(holder, "pass", mate.x, mate.z, 1.15, duration, 0.3 + len * 0.015, {
+      to: mate,
+      // A pass already airborne on an older save keeps its original rules.
+      ...(laneRules && !practice && { triedMask: 0 }),
+    });
     if (inputs[holder.team]) select(holder.team, mate.id);
     event("pass", surn(holder) + " to " + surn(mate), holder.team, holder);
   }
@@ -1046,7 +1063,8 @@ export function createMatch({
             dunkStyle,
             reachPower,
             finishInput?.aim ?? 0,
-            p.burst > 0,
+            p.burst > 0 ||
+              (laneRules && state.elapsed - chargeTime - (recentSprint.get(p.id) ?? -Infinity) <= 0.6),
             onCatch,
             practice,
           )
@@ -1296,7 +1314,7 @@ export function createMatch({
     event("rebound", surn(winner) + " takes the rebound", winner.team, winner);
   }
 
-  function steal(defender, holder) {
+  function steal(defender, holder, receiver = null) {
     stat(defender, "steals");
     stat(holder, "turnovers");
     changeChemistry(holder.team, -8, "Turnover");
@@ -1306,7 +1324,13 @@ export function createMatch({
       catchBall(defender);
     }
     actionAnim(defender, "steal", 0.3);
-    event("steal", surn(defender) + " picks the ball loose", defender.team, defender);
+    if (receiver) {
+      event("steal", surn(defender) + " intercepts " + surn(holder) + "’s pass", defender.team, defender, {
+        interception: true, passerId: holder.id, receiverId: receiver.id,
+      });
+      feedback(holder.team, "Pass intercepted by " + surn(defender));
+      feedback(defender.team, "Interception", "good");
+    } else event("steal", surn(defender) + " picks the ball loose", defender.team, defender);
   }
 
   // Old tapes and CPU defenders use the contextual action. Fresh user input
@@ -1329,7 +1353,8 @@ export function createMatch({
     }
     if (intent === "steal") {
       actionAnim(p, "reach", 0.36);
-      feedback(p.team, "Missed reach", "neutral");
+      const playingLane = flight?.triedMask != null && flight.from.team !== p.team;
+      feedback(p.team, playingLane ? "Playing the lane" : "Missed reach", "neutral");
       return;
     }
     // A well-timed block can also meet a shot immediately after its release.
@@ -1349,6 +1374,35 @@ export function createMatch({
     actionAnim(p, "block", 0.57);
   }
 
+  // Test the swept segment, at the instant it passes each defender. Checking
+  // every frame inside a radius would give slower passes dozens of steal rolls.
+  function interceptPass(f, previousT, t, x, z) {
+    if (t < 0.12 || previousT > 0.90) return false;
+    const dx = state.ball.x - x, dz = state.ball.z - z;
+    const lengthSq = dx * dx + dz * dz;
+    if (lengthSq < 0.00001) return false;
+    for (const d of sides[1 - f.from.team]) {
+      const bit = 1 << d.slot;
+      if (f.triedMask & bit) continue;
+      const along = ((d.x - x) * dx + (d.z - z) * dz) / lengthSq;
+      if (along < 0 || along > 1) continue;
+      const contact = previousT + along * (t - previousT);
+      if (contact < 0.12 || contact > 0.90) continue;
+      const gap = Math.hypot(d.x - x - along * dx, d.z - z - along * dz);
+      const reaching = d.anim === "reach" && d.actionTimer > 0;
+      const reach = reaching ? 1.12 : 0.73;
+      const height = f.sy + (f.ey - f.sy) * contact + 4 * f.arcHeight * contact * (1 - contact);
+      if (gap > reach || height > 2.18 + d.jump) continue;
+      f.triedMask |= bit;
+      const chance = 0.13 + 0.34 * (1 - gap / reach) + (d.defense - 70) * 0.0035 + (reaching ? 0.24 : 0);
+      if (random() < clamp(chance, 0.08, 0.82)) {
+        steal(d, f.from, f.to);
+        return true;
+      }
+    }
+    return false;
+  }
+
   function flightTick() {
     if (!flight) return;
     const f = flight;
@@ -1360,6 +1414,8 @@ export function createMatch({
       finishShot(f);
       return;
     }
+    const previousT = f.t / f.duration;
+    const previousX = state.ball.x, previousZ = state.ball.z;
     f.t += TICK;
     const t = clamp(f.t / f.duration, 0, 1);
     if (f.kind === "return") {
@@ -1406,6 +1462,7 @@ export function createMatch({
     }
     if (f.dunkStyle && f.highlight)
       Object.assign(state.ball, signatureBall(f.highlight, t, f.from, f));
+    if (f.triedMask != null && interceptPass(f, previousT, t, previousX, previousZ)) return;
     if (t < 1) return;
     if (f.kind === "shot") finishShot(f);
     else if (f.kind === "loose") rebound(f);
@@ -1725,8 +1782,11 @@ export function createMatch({
       }
     }
     const sprint = Boolean(controls.sprint) && p.stamina > 0.12;
+    const running = sprint && Math.hypot(x, z) > 0.3;
+    if (laneRules && running && heldCharge !== p.id && (!practice || openCourt))
+      recentSprint.set(p.id, state.elapsed);
     p.stamina = clamp(
-      p.stamina + TICK * (sprint && Math.hypot(x, z) > 0.3 ? -0.21 : 0.13),
+      p.stamina + TICK * (running ? -0.21 : 0.13),
       0.06,
       1,
     );
@@ -1802,6 +1862,7 @@ export function createMatch({
     assistedShooting = modernShooting && !homeInput.legacyDifficulty;
     directionalShooting = assistedShooting && !homeInput.legacyAim;
     skillShooting = directionalShooting && !homeInput.legacySkill;
+    laneRules = skillShooting && !homeInput.legacyPassing;
     if (!assistedShooting && state.elapsed === 0) updateBall();
     chemistryEnabled = !practice && !homeInput.legacyPhysics;
     pressureEnabled =

@@ -1,7 +1,7 @@
 import { drawWake, RIMWAKE } from "./mark.js";
 
-const LANE = "#954c34";
-const INK = "#4a382b";
+const LANE = "#687c87";
+const INK = "#434b4d";
 const CHALK = RIMWAKE.paper;
 const LEDGE = RIMWAKE.ink;
 const LATERAL_EXTENT = 9;
@@ -43,8 +43,8 @@ export function createCourtTexture() {
 // Basket-weave blocks alternate the direction of five maple strips. Both the
 // timber and the painted inlays are baked once, outside the rendering loop.
 function paintParquet(c) {
-  const light = ["#dfaf76", "#e2b57e", "#e0b37b", "#dbad76", "#dfb37e"];
-  const dark = ["#daac76", "#deb17b", "#dbae77", "#d9ac76", "#dbae79"];
+  const light = ["#bfbdb4", "#c2bfb8", "#c0bdb6", "#bdbbb4", "#bfbdb7"];
+  const dark = ["#b9b7af", "#bebcb5", "#bcbab3", "#b8b7b0", "#bcbab4"];
   const tile = .94;
   const strip = tile / 5;
   let state = 81;
@@ -54,7 +54,7 @@ function paintParquet(c) {
   c.rect(-7.5,-14,15,28);
   c.clip();
   // Antialiased edges between rotated strips should reveal timber.
-  c.fillStyle = "#deaf78";
+  c.fillStyle = "#bfbbb2";
   c.fillRect(-7.5, -14, 15, 28);
   for (let row = 0; row < Math.ceil(28 / tile); row++) {
     for (let col = 0; col < Math.ceil(15 / tile); col++) {
@@ -67,7 +67,7 @@ function paintParquet(c) {
         const y = -tile / 2 + plank * strip;
         c.fillStyle = colors[Math.floor(random() * colors.length)];
         c.fillRect(-tile / 2, y, tile + .012, strip + .012);
-        c.fillStyle = "rgba(90,58,30,.11)";
+        c.fillStyle = "rgba(67,69,70,.11)";
         c.fillRect(-tile / 2,y,tile,.012);
         const start = random() * .45;
         c.fillRect(-tile * .48 + start * .5, y + .06 + random() * .06, tile * (.35 + random() * .35), .009);
@@ -81,7 +81,7 @@ function paintParquet(c) {
 function paintEnd(c) {
   c.fillStyle = LANE;
   c.fillRect(-2.45, -14, 4.9, 5.8);
-  c.fillStyle = "#7d402e";
+  c.fillStyle = "#596c77";
   for (const side of [-1, 1]) {
     const edge = side < 0 ? -2.43 : 2.3;
     c.fillRect(edge, -13.94, .13, 5.7);

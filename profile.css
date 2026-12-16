@@ -1,8 +1,8 @@
 body:has(#profileView:not([hidden])) {
-  background: #191917;
+  background: #101419;
 }
 .worldMenu {
-  --world-line: #4a4337;
+  --world-line: #404447;
   max-width: 680px;
   min-height: 100svh;
   margin: 0 auto;
@@ -71,7 +71,7 @@ body:has(#profileView:not([hidden])) {
   border: 1px solid var(--accent);
   border-radius: 5px;
   background: var(--accent);
-  color: #191917;
+  color: #101419;
   font: 700 0.86rem/1.2 var(--display);
 }
 .worldPlay {
@@ -79,7 +79,7 @@ body:has(#profileView:not([hidden])) {
 }
 .worldPlay:hover,
 .worldNameSave:hover {
-  background: #fddca3;
+  background: #dadee1;
 }
 .worldMenu summary {
   display: flex;
@@ -138,11 +138,11 @@ body:has(#profileView:not([hidden])) {
   width: 100%;
   height: 5px;
   border: 0;
-  background: #4c4538;
+  background: #424649;
   color: var(--accent);
 }
 .worldMeter progress::-webkit-progress-bar {
-  background: #4c4538;
+  background: #424649;
 }
 .worldMeter progress::-webkit-progress-value {
   background: var(--accent);
@@ -193,10 +193,10 @@ body:has(#profileView:not([hidden])) {
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid #6e6659;
+  border: 1px solid #63676a;
   border-radius: 5px;
   color: var(--paper);
-  background: #2a251b;
+  background: #222629;
   font: 1rem/1.2 var(--display);
 }
 .worldNameSave {
@@ -253,7 +253,7 @@ body:has(#profileView:not([hidden])) {
   overflow-wrap: anywhere;
 }
 .worldSelf {
-  background: #2d281e;
+  background: #25292c;
 }
 .worldSelf td:first-child {
   box-shadow: inset 2px 0 var(--accent);

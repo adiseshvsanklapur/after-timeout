@@ -1,3 +1,5 @@
+import { skinTones, tint, ellipse, headSprite } from "./appearance.js";
+import { broadcastCamera, entrancePose } from "./broadcast.js";
 import { createCourtTexture, drawCourtLines } from "./court.js";
 import { BALL_RADIUS } from "./engine.js";
 import { recentScore, signatureTurn } from "./highlights.js";
@@ -7,17 +9,6 @@ import { ARCHETYPES, scoutingReport } from "./scouting.js";
 
 const TAU = Math.PI * 2;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-const skinTones = [
-  "#915534",
-  "#673e30",
-  "#c18660",
-  "#74412d",
-  "#a56741",
-  "#573626",
-  "#cb9979",
-  "#814d34",
-];
-
 function rng(initial) {
   let s = initial >>> 0;
   return () => {
@@ -29,20 +20,6 @@ function hash(word) {
   let h = 5381;
   for (const ch of String(word)) h = Math.imul(h, 33) ^ ch.charCodeAt(0);
   return h >>> 0;
-}
-function tint(value, amount) {
-  let hex = String(value || "#746c66").replace("#", "");
-  if (hex.length === 3)
-    hex = hex
-      .split("")
-      .map((c) => c + c)
-      .join("");
-  const color = Number.parseInt(hex, 16);
-  const channel = (n) => {
-    const v = (color >>> n) & 255;
-    return Math.round(amount < 0 ? v * (1 + amount) : v + (255 - v) * amount);
-  };
-  return "rgb(" + channel(16) + "," + channel(8) + "," + channel(0) + ")";
 }
 function poly(ctx, points, color, edge, width = 1) {
   if (!points.length) return;
@@ -67,13 +44,6 @@ function segment(ctx, a, b, color, width) {
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.stroke();
-}
-function ellipse(ctx, x, y, rx, ry, color, angle = 0) {
-  if (rx <= 0 || ry <= 0) return;
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, angle, 0, TAU);
-  ctx.fillStyle = color;
-  ctx.fill();
 }
 // The horizontal basis always points to the ball handler's right. Positional
 // tracking never changes that basis, so the thumbstick stays camera-relative.
@@ -208,12 +178,12 @@ function makeEndWall(venue) {
   wall.height = 420;
   const c = wall.getContext("2d");
   const grad = c.createLinearGradient(0, 0, 0, 420);
-  grad.addColorStop(0, "#171511");
-  grad.addColorStop(0.63, "#362d23");
-  grad.addColorStop(1, "#211e18");
+  grad.addColorStop(0, "#121619");
+  grad.addColorStop(0.63, "#2b2f32");
+  grad.addColorStop(1, "#1b1f22");
   c.fillStyle = grad;
   c.fillRect(0, 0, 1200, 420);
-  c.strokeStyle = "#463a2f";
+  c.strokeStyle = "#393d40";
   c.lineWidth = 3;
   for (let x = -160; x < 1350; x += 140) {
     c.beginPath();
@@ -223,88 +193,75 @@ function makeEndWall(venue) {
     c.stroke();
   }
   const glow = c.createRadialGradient(600, 165, 0, 600, 165, 245);
-  glow.addColorStop(0, "rgba(255,196,114,.1)");
-  glow.addColorStop(1, "rgba(255,196,114,0)");
+  glow.addColorStop(0, "rgba(179,216,239,.1)");
+  glow.addColorStop(1, "rgba(179,216,239,0)");
   c.fillStyle = glow;
   c.fillRect(200, 0, 800, 370);
   for (const x of [132, 360, 689, 917]) {
-    c.fillStyle = "#755e47";
+    c.fillStyle = "#5e6265";
     c.fillRect(x, 72, 151, 5);
-    c.fillStyle = "#f2dcb4";
+    c.fillStyle = "#dadee1";
     c.fillRect(x + 2, 72, 147, 2);
   }
-  // Club pennants give the gallery scale even on a narrow screen.
+  // Directional arena lights leave a quiet silhouette above the crowd.
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = 'italic 800 19px Broadcast, "Arial Narrow", sans-serif';
-  TEAMS.forEach((club, i) => {
-    const x = 265 + i * 132;
-    const colors = ["#9c5137", "#d6af70", "#735441"];
-    c.fillStyle = colors[i % colors.length];
-    c.beginPath();
-    c.moveTo(x - 23,82); c.lineTo(x + 23,82);
-    c.lineTo(x + 23,131); c.lineTo(x,144); c.lineTo(x - 23,131);
-    c.closePath(); c.fill();
-    c.fillStyle = i % 3 === 1 ? "#443323" : "#f2dfbd";
-    c.fillRect(x - 20,87,40,2);
-    c.fillText(club.short, x,111);
-  });
+  for (const x of [320, 600, 880]) {
+    c.fillStyle = "#394651";
+    c.fillRect(x - 65, 108, 130, 5);
+    c.fillStyle = "#b9d2df";
+    c.fillRect(x - 40, 109, 80, 2);
+  }
   const rand = rng(3267);
-  const coats = ["#463428", "#4d3a2f", "#70513d", "#5a5242", "#80715a", "#34322a"];
+  const coats = ["#34383b", "#3b3f42", "#54585b", "#4f5356", "#6f7376", "#2e3235"];
   for (let row = 0; row < 7; row++) {
     const y = 167 + row * 19;
-    c.fillStyle = "#554837";
+    c.fillStyle = "#464a4d";
     c.fillRect(0, y + 12, 1200, 2);
     for (let col = 0; col < 103; col++) {
       const x = col * 12 + (row % 2) * 5;
       if (Math.abs(((x + 20) % 160) - 80) < 9 || rand() < 0.12) continue;
       c.fillStyle = coats[Math.floor(rand() * coats.length)];
       c.fillRect(x - 4, y - 1, 8, 10);
-      c.fillStyle = rand() > 0.75 ? "#96816a" : "#675647";
+      c.fillStyle = rand() > 0.75 ? "#818588" : "#565a5d";
       c.beginPath();
       c.arc(x, y - 4, 2.5, 0, TAU);
       c.fill();
     }
   }
   const fascia = c.createLinearGradient(0, 302, 0, 420);
-  fascia.addColorStop(0, "#403429");
-  fascia.addColorStop(0.18, "#302821");
-  fascia.addColorStop(1, "#201c17");
+  fascia.addColorStop(0, "#33373a");
+  fascia.addColorStop(0.18, "#262a2d");
+  fascia.addColorStop(1, "#191d20");
   c.fillStyle = fascia;
   c.fillRect(0, 302, 1200, 118);
   for (let x = 0; x < 1200; x += 120) {
-    c.fillStyle = "#201b15";
+    c.fillStyle = "#191d20";
     c.fillRect(x, 316, 2, 104);
   }
-  c.fillStyle = "#5d4733";
+  c.fillStyle = "#474b4e";
   c.fillRect(0, 378, 1200, 2);
-  c.fillStyle = "#211b16";
+  c.fillStyle = "#191d20";
   c.fillRect(0, 381, 1200, 5);
-  c.fillStyle = "#644b32";
+  c.fillStyle = "#4b4f52";
   c.fillRect(0, 394, 1200, 2);
-  c.fillStyle = "#7d6146";
+  c.fillStyle = "#626669";
   c.fillRect(0, 303, 1200, 2);
   c.fillStyle = RIMWAKE.homeKit;
   c.fillRect(0, 303, 1200, 4);
-  // A continuous screen-printed rinkboard, cached into the end wall. The
-  // spacing puts a full wordmark on either side of the actual stanchion.
-  c.fillStyle = "#b8613d";
+  c.fillStyle = "#303e48";
   c.fillRect(0,318,1200,56);
-  c.fillStyle = "#da8554";
-  for (let y = 319; y < 372; y += 6)
-    for (let x = (y % 2) * 3; x < 1200; x += 7) c.fillRect(x,y,1,1);
-  c.font = 'italic 800 31px Broadcast, "Arial Narrow", sans-serif';
-  c.fillStyle = "#291f18";
-  for (let sign = 0; sign < 6; sign++) {
-    const x = -53 + sign * 210;
-    drawWake(c, x, 346, 48, "#f6dfad");
-    c.fillText(venue && sign % 2 === 0 ? venue.toUpperCase() : "RIMWAKE", x + 83, 347, 150);
+  c.font = 'italic 800 30px Broadcast, "Arial Narrow", sans-serif';
+  c.fillStyle = RIMWAKE.paper;
+  for (const x of [270,925]) {
+    drawWake(c, x-75, 346, 43, RIMWAKE.accent);
+    c.fillText(venue ? venue.toUpperCase() : "RIMWAKE", x+18, 346, 142);
   }
   return wall;
 }
 function paintScenery(ctx, P, width, height, floor, wall) {
   const d = P.direction;
-  ctx.fillStyle = "#1a1814";
+  ctx.fillStyle = "#15191c";
   ctx.fillRect(0, 0, width, height);
   // Roof bays continue above the rear wall on tall screens. Their small,
   // directed luminaires remain in world space when the court moves.
@@ -315,21 +272,21 @@ function paintScenery(ctx, P, width, height, floor, wall) {
       ctx,
       P(d * along, 9, -d * 12),
       P(d * along, 9, d * 12),
-      "#3a3129",
+      "#2f3336",
       Math.max(1, near.scale * 0.08),
     );
     segment(
       ctx,
       P(d * along, 9.18, -d * 12),
       P(d * along, 9.18, d * 12),
-      "#302823",
+      "#272b2e",
       Math.max(1, near.scale * 0.04),
     );
     for (const z of [-5.4, 0, 5.4]) {
       const a = P(d * along, 8.89, d * (z - 0.78)),
         b = P(d * along, 8.89, d * (z + 0.78));
-      segment(ctx, a, b, "rgba(232,191,137,.18)", Math.max(2, near.scale * 0.13));
-      segment(ctx, a, b, "#eadcc3", Math.max(1, near.scale * 0.038));
+      segment(ctx, a, b, "rgba(198,226,241,.18)", Math.max(2, near.scale * 0.13));
+      segment(ctx, a, b, "#d9dde0", Math.max(1, near.scale * 0.038));
     }
   }
   // Side galleries have little contrast so jerseys remain easy to pick out.
@@ -343,17 +300,17 @@ function paintScenery(ctx, P, width, height, floor, wall) {
         [-22, 6, z],
         [-22, 0, z],
       ].map(([a, y, z]) => P(d * a, y, d * z)),
-      "#2a241d",
+      "#222629",
     );
     for (let rib = 16; rib >= -14; rib -= 3.6) {
       const bottom = P(d * rib, 0.3, d * z);
       if (bottom.depth < 2 || bottom.x < -width * 0.4 || bottom.x > width * 1.4) continue;
-      segment(ctx, P(d * rib, 5.7, d * z), bottom, "#3f352a", Math.max(1, bottom.scale * 0.04));
+      segment(ctx, P(d * rib, 5.7, d * z), bottom, "#33373a", Math.max(1, bottom.scale * 0.04));
     }
     for (const y of [0.45, 2.25, 4.5]) {
       const a = P(d * 18, y, d * z),
         b = P(d * -20, y, d * z);
-      segment(ctx, a, b, y === 0.45 ? "#695640" : "#4f4133", 1.3);
+      segment(ctx, a, b, y === 0.45 ? "#55595c" : "#404447", 1.3);
     }
   }
   for (let r = 0; r < 24; r++) {
@@ -411,6 +368,87 @@ function paintScenery(ctx, P, width, height, floor, wall) {
   drawCourtLines(ctx, P);
 }
 
+// Project world-space court surfaces from a free-angle camera. Clip at the
+// near plane before perspective division, including faces spanning the lens.
+function broadcastPolygon(ctx, P, corners, fill) {
+  const out = [];
+  let last = corners.at(-1);
+  let back = P(...last).depth;
+  for (const corner of corners) {
+    const point = P(...corner);
+    if ((back < 1) !== (point.depth < 1)) {
+      const t = (1 - back) / (point.depth - back);
+      out.push(P(...corner.map((v,i) => last[i] + t * (v-last[i]))));
+    }
+    if (point.depth >= 1) out.push(point);
+    last = corner;
+    back = point.depth;
+  }
+  if (out.length > 2) poly(ctx, out, fill);
+}
+function paintBroadcastCourt(ctx, P, w, h, scene) {
+  const gradient = ctx.createLinearGradient(0,0,0,h);
+  gradient.addColorStop(0, "#11171e");
+  gradient.addColorStop(.65, "#313e47");
+  gradient.addColorStop(1, "#182029");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0,0,w,h);
+  const surface = (pts, fill) => broadcastPolygon(ctx,P,pts,fill);
+  const floor = (x0,z0,x1,z1,fill) => surface([[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]],fill);
+  // Stepped sideline seating, rail and light ribbon behind the far sideline.
+  const far = scene.kind === "entrance" || scene.shooter.z < 0 ? 1 : -1;
+  for (let row=8; row>=0; row--) {
+    const z = far*(9.8 + row*.64);
+    const y = .98 + row*.31;
+    surface([[-18,y-.33,z],[18,y-.33,z],[18,y,z],[-18,y,z]],row%2 ? "#28333e" : "#323b46");
+    surface([[-18,y,z],[18,y,z],[18,y,z+far*.6],[-18,y,z+far*.6]],"#39434e");
+  }
+  // Long steel roof beams and luminous strips give the low camera a ceiling.
+  for (let x = -16; x <= 16; x+=4) {
+    surface([[x,6,-13],[x+.12,6,-13],[x+.12,6,13],[x,6,13]],"#3b4853");
+    for (const z of [-6,0,6]) {
+      surface([[x,5.92,z-1.12],[x+.10,5.92,z-1.12],[x+.10,5.92,z+1.12],[x,5.92,z+1.12]],"#c8dce5");
+    }
+  }
+  const z = far*9.25;
+  surface([[-17,0,z],[17,0,z],[17,.82,z],[-17,.82,z]],"#202b33");
+  surface([[-17,.77,z],[17,.77,z],[17,.82,z],[-17,.82,z]],"#a4c1cf");
+  floor(-17,-9.3,17,9.3,"#20282e");
+  floor(-14,-7.5,14,7.5,"#bab8b0");
+  for (let i=-7; i<7; i++) {
+    floor(i*2,-7.5,i*2+1,7.5,"#bdbbb3");
+    floor(i*2+.95,-7.5,i*2+.966,7.5,"#a3a49e");
+  }
+  for (const dir of [-1,1]) floor(dir*8.2,-2.45,dir*14,2.45,"#687c87");
+  drawCourtLines(ctx,P);
+  // Entrance pyrotechnics flank the walkway. Every flame is animated from
+  // presentation time only and fades into the court before control begins.
+  if (!scene.rivalry) return;
+  const pulse = Math.sin(Math.PI * Math.min(1, scene.age / scene.length));
+  for (const x of [5.1,10.65]) {
+    for (const side of [-1,1]) {
+      const z = side*5.55;
+      const base = P(x,0,z);
+      if (base.depth < 1) continue;
+      const scale = base.scale;
+      ellipse(ctx,base.x,base.y,scale*.26,scale*.08,"#354550");
+      for (let j=0; j<3; j++) {
+        const t = scene.age * 8 + x*.52 + side + j*1.6;
+        const tall = pulse * (1.68 - j*.31 + .29*Math.sin(t));
+        const tip = P(x + .1*Math.sin(t*.7), tall,z);
+        const spread = scale * (.16 - j*.035) * pulse;
+        ctx.beginPath();
+        ctx.moveTo(base.x - spread,base.y);
+        ctx.bezierCurveTo(base.x-spread*1.4,(base.y+tip.y)*.5,tip.x+spread*.55,tip.y+scale*.25,tip.x,tip.y);
+        ctx.quadraticCurveTo(base.x+spread*1.8,(base.y+tip.y)*.48,base.x+spread,base.y);
+        ctx.closePath();
+        ctx.fillStyle = ["#6fb8ee","#b8e8ff","#f3fbff"][j];
+        ctx.fill();
+      }
+    }
+  }
+}
+
 function hoop(ctx, P, d, ripple = 0, flex = 0) {
   const n = 18;
   const floor = P(d * 14.85, 0, 0),
@@ -419,8 +457,8 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
     s = arm.scale;
   ctx.lineCap = "round";
   segment(ctx, floor, column, RIMWAKE.ink, s * 0.3);
-  segment(ctx, column, arm, "#3d352e", s * 0.17);
-  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#76634f", s * 0.082);
+  segment(ctx, column, arm, "#33373a", s * 0.17);
+  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#63676a", s * 0.082);
   poly(
     ctx,
     [
@@ -429,7 +467,7 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
       [d * 14.5, 1.75, -0.25],
       [d * 15.13, 1.86, -0.25],
     ].map((p) => P(...p)),
-    "#2b2720",
+    "#24282b",
   );
   const bx = d * 12.86;
   const panel = (y0, y1, z0, z1, ink, edge, width) =>
@@ -445,9 +483,9 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
       edge,
       width,
     );
-  panel(2.89, 4.0, -0.915, 0.915, "rgba(227,217,196,.36)", "#f4e5cc", Math.max(0.8, s * 0.035));
-  panel(3.05, 3.5, -0.295, 0.295, null, "#f4eee6", Math.max(0.7, s * 0.029));
-  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#514236", s * 0.08);
+  panel(2.89, 4.0, -0.915, 0.915, "rgba(224,238,245,.36)", "#e3e7ea", Math.max(0.8, s * 0.035));
+  panel(3.05, 3.5, -0.295, 0.295, null, "#ecf0f3", Math.max(0.7, s * 0.029));
+  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#424649", s * 0.08);
   // A breakaway rim tips at the front; its back hinge and backboard stay fixed.
   const rimPoint = (angle, radius) => {
     const x = Math.cos(angle);
@@ -470,77 +508,6 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
   // Backboard frame and its short connector stay visible against the crowd.
   segment(ctx, P(bx, 3.06, 0), P(d * 12.62, 3.06, 0), "#f77539", Math.max(1.2, s * 0.065));
 }
-// Small illustrated turnarounds keep facial planes and individual hairlines
-// readable without constructing those paths on every animation frame.
-const heads = new Map();
-function headSprite(key, angle) {
-  const style = key % 40;
-  const id = style * 5 + angle;
-  if (heads.has(id)) return heads.get(id);
-  const sprite = document.createElement("canvas");
-  sprite.width = 64; sprite.height = 76;
-  const c = sprite.getContext("2d");
-  const skin = skinTones[style % skinTones.length];
-  const shadow = tint(skin,-.32), light = tint(skin,.21), dark = tint(skin,-.46);
-  const hair = ["#29221f","#30231f","#33241f","#272421","#382d27"][style % 5];
-  const plane = (color, ...coords) => {
-    c.beginPath();
-    c.moveTo(coords[0],coords[1]);
-    for (let i=2; i<coords.length; i+=2) c.lineTo(coords[i],coords[i+1]);
-    c.closePath(); c.fillStyle = color; c.fill();
-  };
-  const turn = [0,.46,.96,.6,0][angle], nose = turn * 13;
-  const right = 50 + turn;
-  plane(shadow,12,24,19,16,38,12,49,19,right,36,48+turn*3,52,36+turn*5,66,24,63,15,51,10,35);
-  plane(skin,13,26,22,18,39,17,49,24,49+turn*2,44,44+turn*4,53,34+turn*5,61,21,52,16,38);
-  plane(light,17,26,26,20,39,18,46,25,42,34,26,33,19,37);
-  if (angle < 3) {
-    const mid=30+nose;
-    plane(shadow,mid+2,33,mid+9,34,47+turn,44,42+turn*4,48,mid+2,44);
-    plane(light,mid,34,mid+3,34,mid+6,44,mid,45);
-    plane(dark,mid,45,mid+6,43,mid+5,46,mid+1,47);
-    plane(shadow,mid-6,51,mid+6,50,mid+5,52,mid-5,53);
-    plane(light,mid-4,55,mid+5,54,mid+4,56,mid-2,58);
-    const brow=(x,w)=>{
-      plane(hair,x,34,x+w*.62,32,x+w,34,x+w*.86,36,x+1,36);
-      plane(dark,x+1,38,x+w*.8,36.8,x+w*.7,39,x+2,39);
-    };
-    brow(mid-13,10); if(angle<2)brow(mid+3,9-turn*3);
-    if(style % 6 === 1)
-      plane(dark,18,45,24,50,28,54,mid+4,55,46,50,44,56,35+turn*4,64,25,59,19,52);
-  } else {
-    plane(shadow,12,32,24,29,37,32,45,41,43,53,34,62,24,60,17,47);
-    plane(skin,18,46,24,53,38,55,39,59,29,63,22,59);
-  }
-  if(angle!==0) {
-    ellipse(c,16+turn*1.7,41,4.6,6.2,light,-.15);
-    plane(shadow,15,40,19,38,18,44,15.5,46);
-  }
-  if (angle===0) ellipse(c,49,40,3.2,5.2,skin);
-  // Tapers, curls, twists, a close shave and a high top differ in silhouette.
-  const cut = style % 5;
-  const hairline = angle>=3 ? 43 : 28;
-  if (cut !== 3) plane(hair,11,36,8,26,12,16,20,10,33,8,45,12,51,21,51,27,44,hairline-2,28,hairline,21,hairline+4,18,40,15,36);
-  if(cut===0) {
-    for(const [x,y,r] of [[11,22,6],[16,15,8],[24,11,7],[32,10,9],[41,12,8],[48,18,7],[49,23,5]])
-      ellipse(c,x,y,r,r*.85,hair);
-    plane("#43352d",13,19,20,12,27,10,22,14,19,16);
-  } else if(cut===1) {
-    plane(hair,10,25,11,10,16,7,43,8,48,12,50,23,36,26);
-    plane("#48382c",12,12,18,8,40,9,45,12,23,12);
-  } else if(cut===2) {
-    for (const [x,y] of [[11,20],[16,13],[23,10],[29,10],[37,11],[44,14],[48,18]])
-      plane(hair,x-3,y-2,x+3,y-3,x+5,y+2,x+3,y+12,x,y+15,x-2,y+7);
-    plane("#4e3e30",20,13,27,10,32,11,25,14);
-  } else if(cut===3) {
-    plane(tint(skin,-.16),11,30,13,21,21,14,34,12,45,16,50,23,50,30,42,hairline-3,26,hairline-4,17,34);
-  } else {
-    plane("#e6c597",11,24,26,21,43,21,51,24,51,27,42,25,25,25,11,29);
-  }
-  heads.set(id,sprite);
-  return sprite;
-}
-
 function athlete(
   ctx,
   P,
@@ -556,7 +523,7 @@ function athlete(
   reducedMotion,
 ) {
   const key = hash(p.id),
-    sk = skinTones[key % skinTones.length],
+    sk = skinTones[p.appearance?.skin ?? key % skinTones.length],
     face = tint(sk, 0.1),
     shade = tint(sk, -0.24);
   const jump =
@@ -603,8 +570,8 @@ function athlete(
   const wx = Math.cos(heading),
     wz = Math.sin(heading);
   // Convert to the lens basis for front/back kit details and profile shading.
-  const cs = P.direction * wz,
-    sn = -P.direction * wx;
+  const cs = P.forward ? -wx * P.forward.z + wz * P.forward.x : P.direction * wz,
+    sn = P.forward ? -wx * P.forward.x - wz * P.forward.z : -P.direction * wx;
   const move = clamp(Number(p.moving) || 0, 0, 10);
   const phase = Number.isFinite(p.phase) ? p.phase : time * (5 + move * 0.95) + (key % 19);
   const stride = clamp(move / 4.4, 0, 1) * Math.sin(phase) * (gathering ? 0.28 : 1);
@@ -948,7 +915,7 @@ function athlete(
   ctx.save();
   ctx.translate(head.x,head.y);
   if (cs < 0) ctx.scale(-1, 1);
-  ctx.drawImage(headSprite(key,faceAngle), -hr * 1.5, -hr * 1.82, hr * 3, hr * 3.56);
+  ctx.drawImage(headSprite(key, faceAngle, p.appearance), -hr * 1.5, -hr * 1.82, hr * 3, hr * 3.56);
   ctx.restore();
   return { x: head.x, y: head.y - hr * 1.52, hr, p };
 }
@@ -1030,7 +997,7 @@ function teamKits(home, away) {
       piping: ink,
       stripe: homeKit,
       panel: tint(paper, -0.17),
-      highlight: "#fffcf2",
+      highlight: "#ffffff",
       fold: tint(paper,-.16),
       sleeve: homeKit,
       shoulderBand: true,
@@ -1284,6 +1251,7 @@ export function createArena(canvas) {
       attract = false,
       reducedMotion = false,
       releaseTarget = null,
+      scene = null,
     } = options;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -1311,14 +1279,17 @@ export function createArena(canvas) {
     previous = focus;
     lastState = state;
     lastTime = time;
-    const dir = focus.direction,
-      P = createCourtCamera(w, h, focus, dir, high, state.openCourt);
+    if (scene?.kind === "entrance") state = entrancePose(state, scene);
+    const P = scene ? broadcastCamera(w, h, state, scene)
+      : createCourtCamera(w, h, focus, focus.direction, high, state.openCourt);
+    const dir = P.direction;
     const venue = options.venue || "";
     if (!wall || venue !== wallVenue) {
       wall = makeEndWall(venue);
       wallVenue = venue;
     }
-    paintScenery(ctx, P, w, h, floor, wall);
+    if (scene) paintBroadcastCourt(ctx, P, w, h, scene);
+    else paintScenery(ctx, P, w, h, floor, wall);
     const key = (home.short || home.name) + "/" + (away.short || away.name);
     if (key !== kitKey) {
       kits = teamKits(home, away);
@@ -1351,7 +1322,7 @@ export function createArena(canvas) {
       ellipse(ctx, pos.x, pos.y, s * 0.25 * lightness, s * 0.073 * lightness, "rgba(35,35,27,.24)");
     }
     const selected = players.find((o) => o.p.id === state.controlled)?.p;
-    if (selected) selection(ctx, P, selected, attract);
+    if (selected && !scene) selection(ctx, P, selected, attract);
     const scored = recentScore(state, time);
     const age = scored ? time - scored.time : 1;
     const ripple = age >= 0 && age < 0.85 ? Math.sin(age * 26) * Math.exp(-age * 4.3) : 0;
@@ -1385,7 +1356,7 @@ export function createArena(canvas) {
           P,
           entity.p,
           kits[entity.p.team === 1 ? 1 : 0],
-          ball,
+          scene?.kind === "entrance" ? null : ball,
           time,
           state.shotPower,
           entity.p.id === dunker,
@@ -1396,23 +1367,24 @@ export function createArena(canvas) {
           shot ? time - shot.time : age,
           reducedMotion,
         );
-        if (!attract) anchors.push(head);
+        if (!attract && !scene) anchors.push(head);
       } else if (entity.hoop) hoop(ctx, P, dir, ripple, flex);
       else showBall(ctx, P, ball);
     }
     if (anchors.length) drawRoleBadges(ctx, anchors, paths, roles, state, P, dir, w, h);
     if (
       releaseTarget &&
+      !scene &&
       !attract &&
       state.phase === "live" &&
       state.ball?.holder === state.controlled
     ) {
       drawReleaseTarget(ctx, P, dir, w, h, releaseTarget);
     }
-    if (!attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
+    if (!scene && !attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
     const call = state.playCall;
     if (
-      !attract &&
+      !scene && !attract &&
       !state.practiceShooterId &&
       state.phase === "live" &&
       ["setting", "screen", "roll"].includes(call?.stage)

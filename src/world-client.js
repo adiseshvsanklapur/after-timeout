@@ -4,22 +4,112 @@ const TICKET = /^[a-f0-9]{32}$/;
 const problem = (message, code, status = 0, retryAfter = 0) =>
   Object.assign(new Error(message), { code, status, retryAfter });
 
-export function createWorldClient({ endpoint, storage, fetcher = globalThis.fetch } = {}) {
-  let base = "";
+function endpointBase(endpoint, pageUrl) {
   if (typeof endpoint === "string" && endpoint.trim()) {
     try {
-      const url = new URL(endpoint, globalThis.location?.href);
+      const url = new URL(endpoint, pageUrl);
       if (
         url.protocol === "https:" ||
         (url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
       ) {
         url.search = url.hash = "";
-        if (!url.username && !url.password) base = url.href.replace(/\/+$/, "");
+        if (!url.username && !url.password) return url.href.replace(/\/+$/, "");
       }
     } catch {
       /* A missing endpoint leaves local play available. */
     }
   }
+  return "";
+}
+
+// Both official entry points use the original Worker and its existing players.
+// Copies of the game discover their own service through world-config.json.
+export function createWorldConnection({
+  pageUrl,
+  cachedEndpoint,
+  saveEndpoint,
+  storage,
+  fetcher = globalThis.fetch,
+}) {
+  const page = new URL(pageUrl);
+  const worker = "https://rimwake.adivsanklapur.workers.dev";
+  const official =
+    page.origin === worker ||
+    (page.origin === "https://adiseshvsanklapur.github.io" &&
+      page.pathname.startsWith("/after-timeout/"));
+  let base = official ? worker : endpointBase(cachedEndpoint, pageUrl);
+  let client = createWorldClient({ endpoint: base, storage, fetcher });
+  let discovering;
+  async function discover() {
+    if (page.protocol === "file:") return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    try {
+      const response = await fetcher(new URL("world-config.json", page), {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) return;
+      const { apiBase } = await response.json();
+      if (typeof apiBase !== "string") return;
+      const next = endpointBase(apiBase, pageUrl);
+      if (!next && apiBase !== "") return;
+      if (next !== base) {
+        base = next;
+        client = createWorldClient({ endpoint: base, storage, fetcher });
+      }
+      saveEndpoint?.(apiBase);
+    } catch {
+      // Keep the last usable endpoint and retry on the next visit or reconnect.
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function reconnect() {
+    discovering ??= discover().finally(() => {
+      discovering = undefined;
+    });
+    return discovering;
+  }
+  function ready() {
+    return client.configured ? Promise.resolve() : reconnect();
+  }
+  return {
+    get configured() {
+      return client.configured;
+    },
+    ready,
+    reconnect,
+    async board() {
+      await ready();
+      const attempted = client;
+      try {
+        const result = await attempted.board();
+        if (attempted === client) return result;
+      } catch (error) {
+        // A cached address can fail while this host is discovering its new one.
+        await discovering;
+        if (attempted === client) throw error;
+      }
+      return client.board();
+    },
+    async start(day) {
+      await ready();
+      return client.start(day);
+    },
+    async finish(id, shots) {
+      await ready();
+      return client.finish(id, shots);
+    },
+    async rename(name) {
+      await ready();
+      return client.rename(name);
+    },
+  };
+}
+
+export function createWorldClient({ endpoint, storage, fetcher = globalThis.fetch } = {}) {
+  const base = endpointBase(endpoint, globalThis.location?.href);
   const prefix = "rimwake.world.v1." + base + ".";
   const secretKey = prefix + "secret";
   const outbox = prefix + "round.";
@@ -181,7 +271,12 @@ export function createWorldClient({ endpoint, storage, fetcher = globalThis.fetc
   return {
     configured: Boolean(base),
     async board() {
-      await flushPending();
+      // A rate-limited or unavailable write route must leave public reads usable.
+      try {
+        await flushPending();
+      } catch {
+        /* The receipt stays in the outbox. */
+      }
       const token = current();
       try {
         return await request("GET", "board", token);

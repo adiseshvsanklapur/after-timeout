@@ -1,10 +1,10 @@
 #liveStatSheet { display: none; }
 .playerSheet {
-  --sheet-paper: #f6f0df;
-  --sheet-ink: #221f1a;
-  --sheet-muted: #5d564b;
-  --sheet-rule: #c8bda7;
-  --sheet-accent: #854020;
+  --sheet-paper: #f3f5f7;
+  --sheet-ink: #1c2023;
+  --sheet-muted: #53575a;
+  --sheet-rule: #babec1;
+  --sheet-accent: #4c5053;
   min-width: 0;
   background: var(--sheet-paper);
   color: var(--sheet-ink);
@@ -71,7 +71,7 @@
   padding-left: 3px;
 }
 .playerSheet .sheetTable .sheetRating { color: var(--sheet-accent); font-weight: 800; }
-.playerSheet .sheetTable .controlled { background: #e9ddbb; }
+.playerSheet .sheetTable .controlled { background: #d9dde0; }
 .playerSheet .scoutPlayer {
   display: flex;
   align-items: center;
@@ -107,7 +107,7 @@
   margin: 4px 0 6px;
   padding: 10px;
   border-left: 3px solid var(--sheet-accent);
-  background: #e8deca;
+  background: #dbdfe2;
   color: var(--sheet-ink);
 }
 .scoutHeading { display: flex; gap: 7px; align-items: baseline; }

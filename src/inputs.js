@@ -1,4 +1,3 @@
-import { keyboardShotPower } from "./engine.js";
 import { measurePass, measurePull, shotTravel } from "./gesture.js";
 
 const BINDINGS = new Map([
@@ -13,7 +12,7 @@ const BINDINGS = new Map([
   ["KeyJ", "pass"],
   ["KeyK", "shoot"],
   ["Space", "shoot"],
-  ["KeyL", "action"],
+  ["KeyL", "steal"],
   ["ShiftLeft", "sprint"],
   ["ShiftRight", "sprint"],
   ["KeyP", "pause"],
@@ -67,7 +66,7 @@ export function createInputs({
   const keyShots = new Set();
   const pointers = new Map();
   const grip = touchRoot.querySelector('[data-input="shoot"]');
-  const keyButtons = new Map(["pass", "action", "shoot", "screen"].map(action =>
+  const keyButtons = new Map(["pass", "steal", "shoot", "screen"].map(action =>
     [action, touchRoot.querySelector('[data-input="' + action + '"]')]
   ));
   function showKey(action, down) {
@@ -99,6 +98,8 @@ export function createInputs({
   const clampAim = (value) => Math.max(-1, Math.min(1, value));
   const lateralAxis = () => clampAim(axis("KeyD", "ArrowRight", "KeyA", "ArrowLeft") + stickX);
 
+  // Button shots have one rise and a brief full-extension window. Drag shots
+  // stay where the player places them. The preview grades the same samples.
   function timedSample() {
     const time = now();
     const lateral = lateralAxis();
@@ -108,9 +109,13 @@ export function createInputs({
       ? sideways
       : clampAim(timed.aim + sideways * 1.3 * (time - timed.lastTime) / 1000);
     timed.lastTime = time;
+    const elapsed = (time - timed.start) / 1000;
+    const expired = elapsed > 0.86;
+    const power = expired ? 0 : Math.min(1, elapsed / 0.78);
     return {
       kind: timed.kind,
-      power: keyboardShotPower((time - timed.start) / 1000),
+      power,
+      expired,
       aim: timed.aim,
       armed: true,
       timed: true,
@@ -157,9 +162,8 @@ export function createInputs({
       keyShots.add(source);
     } else if (action === "shoot") {
       defend("contest");
-    } else if (action === "action") {
+    } else if (action === "steal") {
       if (getPossession() === 1) defend("steal");
-      else edges.action = true;
     } else if (action === "pass") {
       if (getPossession() === 1) edges.switch = true;
       else edges.pass = true;

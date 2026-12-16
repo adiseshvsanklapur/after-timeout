@@ -23,7 +23,12 @@ import {
 } from "../src/player-career.js";
 
 const prospect = () =>
-  newProspect({ name: "  Corey   West  ", build: "guard", difficulty: "hard", seed: 17 });
+  newProspect({
+    name: "  Corey   West  ",
+    build: "guard",
+    difficulty: "hard",
+    seed: 17,
+  });
 function finishCombine(makes = 9) {
   let p = prospect();
   for (let i = 0; i < 9; i++) p = scoreDrill(p, nextDrill(p).id, i < makes);
@@ -31,7 +36,10 @@ function finishCombine(makes = 9) {
 }
 function memory() {
   const map = new Map();
-  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) };
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => map.set(k, v),
+  };
 }
 test("combine issues exactly nine seeded real shot opportunities and resumes at the next one", () => {
   let p = prospect();
@@ -211,4 +219,43 @@ test("a new player replaces only the confirmed prospect and rejects old combine 
   assert.equal(stale.commit(snapshot, replacement), false);
   assert.equal(finishAppearance(reset, game.id, createMatch(game).state), null);
   assert.equal(scoreDrill(reset, nextDrill(prospect()).id, true), null);
+});
+
+test("a custom face survives combine, a draft, a later edit and a reload while ratings and progress persist", () => {
+  const slot = memory();
+  const store = createProspectStore(slot);
+  const custom = { skin: 6, hair: 2, beard: 2 };
+  const p = { ...prospect(), appearance: custom };
+  assert.ok(store.commit(null, p));
+  let previous = store.read();
+  for (let i = 0; i < 9; i++) {
+    const drill = nextDrill(previous);
+    const team = createMatch(drill).state.players;
+    assert.deepEqual(team.find((p) => p.id === PROSPECT_ID).appearance, custom);
+    assert.ok(team.filter((p) => p.id !== PROSPECT_ID).every((p) => p.appearance === undefined));
+    assert.ok(store.commit(previous, scoreDrill(previous, drill.id, true)));
+    previous = store.read();
+  }
+  assert.ok(store.commit(previous, enterDraft(previous)));
+  const drafted = store.read();
+  const appearance = { skin: 1, hair: 0, beard: 1 };
+  assert.ok(store.commit(drafted, { ...drafted, appearance }));
+  assert.equal(store.commit(drafted, { ...drafted, appearance: custom }), false);
+  const current = createProspectStore(slot).read();
+  assert.deepEqual(playerDevelopment(current), playerDevelopment(drafted));
+  assert.deepEqual(current.shots, drafted.shots);
+  assert.deepEqual(createMatch(nextAppearance(current)).state.players[0].appearance, appearance);
+  const old = { ...current, appearance: undefined };
+  const fallback = decodeProspect(JSON.stringify(old));
+  assert.ok(fallback.drafted);
+  assert.deepEqual(fallback.appearance, { skin: 3, hair: 1, beard: 0 });
+  assert.deepEqual(
+    decodeProspect(
+      JSON.stringify({
+        ...old,
+        appearance: { skin: -1, hair: {}, beard: Infinity },
+      }),
+    ),
+    fallback,
+  );
 });

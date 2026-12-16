@@ -1,6 +1,6 @@
 # Rimwake
 
-Take over a tied fourth quarter on Gate Court. Carry Backspin through six closing-time games to face the All-Court Five. A made shot, a well-timed steal or a pass ahead to the right teammate can decide a circuit.
+Take over a tied fourth quarter on Gate Court. Carry Backspin through six closing-time games to face the All-Court Five. Read the passing lane, hit the release and revisit the deciding possession in Film Room. Franchise puts a fictional roster in your hands in any of 30 basketball cities.
 
 **[Play Rimwake](https://rimwake.adivsanklapur.workers.dev/)** · [Start The Run](https://rimwake.adivsanklapur.workers.dev/?mode=run) · [Play Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals) · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try both rim finishes](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
 
@@ -29,9 +29,11 @@ The game also runs offline. Completed rounds and played matches grow personal mi
 
 GitHub Pages and the Worker-hosted game share one worldwide leaderboard at `rimwake.adivsanklapur.workers.dev`. The Worker stores scores in SQLite. Each browser keeps its player identity on the site where that player started. [Deployment steps](backend/README.md)
 
-## Rimwake clubs
+## Clubs and city franchises
 
-Backspin, Crosscut, Ripline, Slipstream, Highrail and Upshift share one league. Your players wear rust with marigold trim. Opponents wear chalk with ink trim. The scoreboard and exported scorecard use the same kit colors.
+Franchise offers 30 city teams, including San Francisco, Brooklyn, New York, Los Angeles A and Los Angeles B. All 210 roster spots belong to fictional athletes. The first fixture of each ten-game season is a rivalry. Return meetings show the series record and last result. The top eight teams qualify for a single-elimination playoff. A franchise from an earlier release finishes its original six-club schedule and expands at its next offseason.
+
+Backspin, Crosscut, Ripline, Slipstream, Highrail and Upshift play The Run, daily challenges and exhibition games. The city league keeps the original six rosters under their city identities and adds 24 more. [City market reference](https://www.nba.com/teams)
 
 Each team starts a match with **0 chemistry**. A pass to a fresh receiver adds **8** on the catch, up to three receivers per possession. A give-and-go is still a good basketball play. Its return pass to the original handler earns no extra points. An assisted basket adds **4**. Losing the ball on a steal or running out the shot clock costs **8**.
 
@@ -45,7 +47,7 @@ For a jumper, pull straight down to raise the ball toward the box. The stroke st
 
 **Easy**, **Medium** and **Hard** change the width of the release window. The shooter’s rating, range and defensive spacing affect the size of the backboard box. Shootaround has no gather clock. Made threes call **BANG!**, twos call **CASH!**, and each audible dribble follows the ball’s floor contact.
 
-Tap Pass to find an available teammate, or flick from Pass toward a teammate while driving in a different direction. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
+Tap Pass to favor an open lane, or flick from Pass toward a specific teammate. A defender who reaches the ball in flight can intercept it. The box score credits the defender with a steal and the passer with a turnover. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
 
 Call **Screen** once per quarter. Watch the marked teammate plant. If the defender follows you, release the stick and pass as the screener rolls to the basket. If the defender stays home, keep the ball and turn the corner.
 
@@ -53,18 +55,24 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 
 Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a night-night three or a power stomp. Open **Challenges → Signature book** or the book in Player career. Choose a move to reveal its guide. The first make marks it as discovered. In the dunk drill, try a full 45° upward swipe for an Eastbay. A live catch at the rim opens more options. A centered catch-and-shoot three can trigger a look-away even if the shot misses.
 
+### Broadcast and Film Room
+
+The first visit to a solo matchup opens with a skippable walk-on. City rivals get a special entrance. Selected dunks, signature releases and late tying or go-ahead attempts cut to a slow-motion baseline angle. Land a signature dunk in Open Court to see the angle in free practice. Press a game control to return immediately, or toggle **Settings → Broadcast cuts**. Reduced motion, ranked drills and head-to-head games keep the normal camera.
+
+Open **Timeout → Film Room** to scrub the current stretch of play or the three most recent baskets, blocks and steals. Jersey numbers represent the ten players and the trail follows the actual ball. On an interception, a dashed line shows the intended receiver and a ring picks out the defender. The final score screen keeps those clips available until the next match. The film stays in the current game session.
+
 ## Game modes
 
-**The Run** opens your next court. A saved franchise shows **Continue Franchise**, its club and record. **Careers** opens Franchise and Player career, and **Challenges** holds Daily Five, Daily comeback, the court map and the Signature book. **Shootaround** opens directly onto the court. **Leaderboard** and **Settings** sit above the court preview.
+**Play The Run** launches your next court. **Game modes** opens Quick game, Franchise, Player career, Shootaround and Daily Five. **More challenges & court map** contains Daily comeback, The Run’s court map and the Signature book. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
 
 | Mode | What carries over |
 | --- | --- |
 | **The Run** | Clear six fourth-quarter courts per circuit. Earn up to three marks per court, then replay or advance. |
-| **Player career** | Create a named guard, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play opens the next appearance. Progress shows Shooting, Finishing, Speed and Defense as current rating / potential, the exact ratings used on court, and your next upgrade. Each build can develop eight points in each rating. Career totals, ranks and the Signature book are available there. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
+| **Player career** | Create a named guard, choose a face, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play opens the next appearance. Select **Edit face** to change skin tone, hair or facial hair on your existing athlete. Progress shows Shooting, Finishing, Speed and Defense as current rating / potential, the exact ratings used on court, and your next upgrade. Each build can develop eight points in each rating. Career totals, ranks and the Signature book are available there. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
 | **Shootaround** | In Open Court, dribble to a spot, pull up for a jumper or drive to the rim for a layup or dunk. The ball comes back to you after each attempt. Use the mode selector for close jumpers, elbows, wing threes or a rim-finishing station. Each session tracks makes and attempts. [Play Open Court](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=open) |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Challenge a friend** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the clubs, quarter length and difficulty. Tied games go to overtime. |
-| **Franchise** | In **Season**, play or resume the next fixture and see all five opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. The top four play for the title. A fixture in progress keeps its original difficulty when resumed. |
+| **Franchise** | In **Season**, play or resume the next fixture and expand the schedule to see your opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. Eight city teams play for the title. A fixture in progress keeps its original difficulty when resumed. |
 
 Open **Settings → Restart franchise** or **Settings → Restart player career** inside the career you want to replace. Select a replacement club or create a new guard, then confirm the named save. Cancel or back out to keep your progress. Each mode has its own slot and the Signature book stays with the device.
 
@@ -74,21 +82,21 @@ The arcade rules include a 24-second shot clock, directional passing, drives, co
 
 1. Open **Quick game → Play a friend → Host a game** and share the invite privately. Keep the original tab open.
 2. The other player opens the invite, taps **Create reply**, and sends the reply code back.
-3. The host pastes the code and taps **Connect & play**. The host sets the difficulty for both sides. Each player sees their own club in rust and controls it on offense and defense. Opening a timeout pauses the game for both players. Leaving ends the exhibition.
+3. The host pastes the code and taps **Connect & play**. The host sets the difficulty for both sides. Each player sees their own club in the home kit and controls it on offense and defense. Opening a timeout pauses the game for both players. Leaving ends the exhibition.
 
 The invite expires after five minutes. Both browsers connect directly using a WebRTC data channel. A STUN server helps discover routes. Some school, work or carrier networks need a relay, which this release does not provide. If a connection fails, try the same Wi-Fi or another network and create a fresh invite. The host runs the simulation and sends the other player the court, clock, events and box score.
 
 ## Phone and keyboard
 
-Play upright on a phone. On desktop the court expands to fill the available play area. On touchscreens the round movement stick shows your thumb’s direction. Shoot, Pass, Drive and Screen sit within reach of the other thumb. On defense the same positions become Contest, Switch and Steal. On desktop a clickable strip below the court shows each available action and its key. The release guide appears during the draw and the clock keeps running in matches. **Pause → Settings** changes the shooting hand on phones. In Shootaround it also changes difficulty during the session. A compact landscape layout keeps full draw travel within reach. Jersey-number indicators mark offscreen teammates in portrait.
+Play upright on a phone. On desktop the court expands to fill the available play area. On touchscreens the round movement stick shows your thumb’s direction. Shoot, Pass and Screen sit within reach of the other thumb. Use the stick to drive. On defense, Contest, Switch and Steal are available. On desktop a clickable strip below the court shows each available action and its key. The release guide appears during the draw and the clock keeps running in matches. **Pause → Settings** changes the shooting hand on phones. In Shootaround it also changes difficulty during the session. A compact landscape layout keeps full draw travel within reach. Jersey-number indicators mark offscreen teammates in portrait.
 
 | Desktop | Action |
 | --- | --- |
 | Mouse / pen | Drag on the court to aim. At the rim, drag down for a layup or up for a dunk. With a mouse, you can also hold and release Shoot in the dock. |
 | WASD / arrows | Move relative to the camera and aim passes |
 | J | Pass or switch defender |
-| K / Space | Hold to raise the ball, steer with left/right, then release inside the backboard box. At the rim K / Space starts a layup. Hold Shift as you start the shot for a dunk. Tap to contest on defense. |
-| L / Shift | Drive or steal with L. Hold Shift to sprint. |
+| K / Space | Hold to raise the ball, steer with left/right, then release as it rises through the backboard box. The ball drops if you hold past full extension. At the rim K / Space starts a layup. Hold Shift as you start the shot for a dunk. Tap to contest on defense. |
+| L / Shift | Reach for a steal with L on defense. Hold Shift while moving to sprint. |
 | Q | Call a high pick-and-roll |
 | P / Esc | Pause |
 
@@ -116,7 +124,7 @@ node --test
 
 - A seeded match simulation advances ten players, the ball and the clocks at a fixed 60 Hz. Career checkpoints store changes to **world-space input**. Camera orientation and thumb preferences apply before recording. New records can include the analog draw, aim and explicit release. Old four-field samples still replay. See [engine.js](src/engine.js) and [checkpoint.js](src/checkpoint.js).
 - A perspective Canvas renderer trails the offense, eases passes, holds the shooter and basket through flight, and makes a single cut when the attacking end changes. The mark, court texture and environment are generated locally. The arena draws in CSS coordinates at up to three physical pixels per axis, capped at three million pixels. Court lines are projected at the displayed resolution. Active play targets 60 Hz and the home preview targets 30 Hz. See [arena.js](src/arena.js) and [court.js](src/court.js).
-- The league is a deterministic round robin followed by seeded playoffs. Club development changes ratings used on the court. See [franchise.js](src/franchise.js).
+- The city league pairs every club for ten regular-season fixtures, followed by seeded playoffs. Club development changes ratings used on the court. See [franchise.js](src/franchise.js).
 - The browser generates dated fixtures, result images and challenges. On supported devices the share button opens the native sheet, with clipboard and manual-link fallbacks. The service worker caches the scoped game shell and leaves other sites and projects alone. See [invite.js](src/invite.js) and [sw.js](sw.js).
 
 The [league plan](LEAGUE.md) covers the clubs, chemistry rules, save migration and release checks. The [controls plan](CONTROLS.md) covers the pull-back shot design. The [earlier release plans](GAME_PLAN.md) document career development, signature-play triggers and prior playtests.
@@ -125,4 +133,4 @@ Court art, uniforms, product marks and synthesized court sounds are original to 
 
 ## Product and rebuild plans
 
-Read the [competitive study and product strategy](PRODUCT_STRATEGY.md) and the [gameplay, interface and release plan](REBUILD.md) for the design decisions, launch criteria and follow-up experiments.
+Read the [Courtside edition plan and acceptance criteria](NEXT_EDITION.md) for this edition. The [competitive study and product strategy](PRODUCT_STRATEGY.md) and the [gameplay, interface and release plan](REBUILD.md) cover earlier design decisions, launch criteria and follow-up experiments.

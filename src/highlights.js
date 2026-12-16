@@ -4,12 +4,12 @@ export const HIGHLIGHTS = Object.freeze({
   eastbay: {
     name: "Eastbay",
     call: "EASTBAY!",
-    hint: "Tap Drive, then immediately dunk with a full diagonal swipe. In the dunk drill, go full length at 45°.",
+    hint: "Sprint into the lane, then dunk with a full diagonal swipe. In the dunk drill, go full length at 45°.",
   },
   spinEastbay: {
     name: "360 Eastbay",
     call: "360 EASTBAY!",
-    hint: "Catch at the rim, tap Drive, then immediately take a full diagonal dunk swipe.",
+    hint: "Catch near the rim, take a sprint step and finish with a full diagonal dunk swipe.",
   },
   spin360: {
     name: "Full circle",

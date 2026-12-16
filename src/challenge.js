@@ -131,7 +131,7 @@ export function downloadScorecard({
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas drawing is unavailable.");
   const { ink, paper, accent, homeKit } = RIMWAKE;
-  const quiet = "#c0b9ac";
+  const quiet = "#b6babd";
   const date = utcDate(dateKey);
   const rule = (y) => {
     ctx.fillStyle = "#44514f";
@@ -186,7 +186,7 @@ export function downloadScorecard({
         "700",
         label,
       );
-      ctx.fillStyle = homeTeam ? "#5d513d" : "#cbc5ba";
+      ctx.fillStyle = homeTeam ? "#4f5356" : "#c2c6c9";
       ctx.fillRect(314, y + 155, 150, 9);
       ctx.fillStyle = trim;
       ctx.fillRect(314, y + 155, (150 * value) / 100, 9);
