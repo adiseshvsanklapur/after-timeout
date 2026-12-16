@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readChallengeTarget, compareFinish, inviteUrl, shareChallenge } from "../src/invite.js";
+import {
+  readChallengeTarget,
+  readChallengeDifficulty,
+  dailyBest,
+  recordDailyFinish,
+  compareFinish,
+  inviteUrl,
+  shareChallenge,
+} from "../src/invite.js";
 
 const base = "https://player.example/after-timeout/?clutch=2026-12-13&beat=77-79&utm_old=1#last";
 const day = "2026-12-15";
@@ -84,4 +92,25 @@ test("share failures fall back to a copy or a link the player can select", async
   assert.equal(blocked.status, "copied");
   assert.equal(copied, url);
   assert.deepEqual(await shareChallenge(data, {}), { status: "manual", url });
+});
+
+test("scored invites carry the host difficulty and reject ambiguous or invalid settings", () => {
+  const invite = inviteUrl(day, base, final, "hard");
+  assert.equal(readChallengeDifficulty(invite), "hard");
+  assert.deepEqual(readChallengeTarget(invite, day), final);
+  for (const route of [invite + "&difficulty=easy", invite.replace("hard", "constructor")]) {
+    assert.equal(readChallengeDifficulty(route), "medium");
+    assert.equal(readChallengeTarget(route, day), null);
+  }
+  assert.equal(readChallengeDifficulty(url), "medium");
+});
+
+test("daily records keep each tier's best margin and retain older personal bests", () => {
+  const old = { [day]: { home: 83, away: 81 } };
+  const updated = recordDailyFinish(old, day, "hard", [75, 77]);
+  assert.deepEqual(dailyBest(updated, day, "medium"), old[day]);
+  assert.deepEqual(dailyBest(updated, day, "hard"), { home: 75, away: 77 });
+  assert.equal(dailyBest(updated, day, "easy"), null);
+  assert.equal(recordDailyFinish(updated, day, "hard", [74, 77]), updated);
+  assert.equal(dailyBest({ [day]: { hard: { home: "<bad>", away: 77 } } }, day, "hard"), null);
 });

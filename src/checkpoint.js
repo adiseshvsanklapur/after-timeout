@@ -1,9 +1,11 @@
 // Run-length encoded, fixed-step input history. Replaying it reconstructs the
 // seeded engine including an in-flight ball and its private random state.
 import { canonicalFixtureId } from "./league-ids.js";
+import { normalizeDifficulty } from "./engine.js";
 
 export const STEP = 1 / 60;
-export const CHECKPOINT_KEY = "rimwake.match.v5";
+export const CHECKPOINT_KEY = "rimwake.match.v6";
+export const SHOOTING_CHECKPOINT_KEY = "rimwake.match.v5";
 export const PRESSURE_CHECKPOINT_KEY = "rimwake.match.v4";
 export const CHEMISTRY_CHECKPOINT_KEY = "rimwake.match.v3";
 export const LEGACY_CHECKPOINT_KEY = "after-timeout.match.v1";
@@ -22,7 +24,9 @@ const flags = [
 
 export function newTape(fixture, career) {
   return {
-    v: 5,
+    v: 6,
+    difficulty: normalizeDifficulty(fixture.difficulty),
+    difficultyFrom: 0,
     shootingFrom: 0,
     pressureFrom: 0,
     chemistryFrom: 0,
@@ -35,6 +39,7 @@ export function newTape(fixture, career) {
 const chemistryStart = (tape) => (tape.v >= 3 ? tape.chemistryFrom : Infinity);
 const pressureStart = (tape) => (tape.v >= 4 ? tape.pressureFrom : Infinity);
 const shootingStart = (tape) => (tape.v >= 5 ? tape.shootingFrom : Infinity);
+const difficultyStart = (tape) => (tape.v >= 6 ? tape.difficultyFrom : Infinity);
 function encode(input) {
   const quantize = (n) => Math.round(100 * Math.max(-1, Math.min(1, Number(n) || 0)));
   const sample = [
@@ -85,6 +90,11 @@ export function recordStep(tape, input) {
     tape.shootingFrom = tape.tick;
     tape.v = 5;
   }
+  if (tape.v === 5) {
+    tape.difficultyFrom = tape.tick;
+    tape.difficulty = "medium";
+    tape.v = 6;
+  }
   const sample = encode(input);
   const last = tape.changes.at(-1);
   if (
@@ -100,6 +110,7 @@ export function recordStep(tape, input) {
 export function readTape(storage, fixture, career) {
   return (
     readFrom(CHECKPOINT_KEY) ??
+    readFrom(SHOOTING_CHECKPOINT_KEY) ??
     readFrom(PRESSURE_CHECKPOINT_KEY) ??
     readFrom(CHEMISTRY_CHECKPOINT_KEY) ??
     readFrom(LEGACY_CHECKPOINT_KEY)
@@ -111,7 +122,7 @@ export function readTape(storage, fixture, career) {
       const tape = JSON.parse(storage.getItem(key));
       if (
         !tape ||
-        ![1, 2, 3, 4, 5].includes(tape.v) ||
+        ![1, 2, 3, 4, 5, 6].includes(tape.v) ||
         typeof tape.fixture !== "string" ||
         canonicalFixtureId(tape.fixture) !== canonicalFixtureId(fixture.id) ||
         tape.revision !== career.revision ||
@@ -130,6 +141,11 @@ export function readTape(storage, fixture, career) {
           (!Number.isInteger(tape.shootingFrom) ||
             tape.shootingFrom < tape.pressureFrom ||
             tape.shootingFrom > tape.tick)) ||
+        (tape.v >= 6 &&
+          (normalizeDifficulty(tape.difficulty) !== tape.difficulty ||
+            !Number.isInteger(tape.difficultyFrom) ||
+            tape.difficultyFrom < tape.shootingFrom ||
+            tape.difficultyFrom > tape.tick)) ||
         !Array.isArray(tape.changes) ||
         !tape.changes.length ||
         tape.changes.length > tape.tick
@@ -177,10 +193,11 @@ export function canExtend(saved, tape) {
   if (saved.tick > tape.tick) return false;
   // A change of physics inside the shared prefix is a different game even
   // when every recorded input is the same.
-  for (const boundary of [chemistryStart, pressureStart, shootingStart]) {
+  for (const boundary of [chemistryStart, pressureStart, shootingStart, difficultyStart]) {
     if (Math.min(boundary(saved), saved.tick) !== Math.min(boundary(tape), saved.tick))
       return false;
   }
+  if (difficultyStart(saved) < saved.tick && saved.difficulty !== tape.difficulty) return false;
   for (let i = 0; i < saved.changes.length; i++) {
     if (
       tape.changes[i]?.length !== saved.changes[i].length ||
@@ -205,6 +222,7 @@ export function saveTape(storage, tape) {
 export function clearTape(storage, fixtureId, revision) {
   for (const key of [
     CHECKPOINT_KEY,
+    SHOOTING_CHECKPOINT_KEY,
     PRESSURE_CHECKPOINT_KEY,
     CHEMISTRY_CHECKPOINT_KEY,
     LEGACY_CHECKPOINT_KEY,
@@ -226,6 +244,8 @@ export function restoreMatch(match, tape) {
   const firstChemistryTick = chemistryStart(tape);
   const firstPressureTick = pressureStart(tape);
   const firstShootingTick = shootingStart(tape);
+  const firstDifficultyTick = difficultyStart(tape);
+  match.state.difficulty = normalizeDifficulty(tape.v >= 6 ? tape.difficulty : null);
   let next = 0,
     input = {};
   for (let t = 0; t < tape.tick; t++) {
@@ -236,12 +256,13 @@ export function restoreMatch(match, tape) {
     }
     match.update(
       STEP,
-      t < firstShootingTick
+      t < firstDifficultyTick
         ? {
             ...input,
             legacyPhysics: t < firstChemistryTick,
             legacyPressure: t < firstPressureTick,
-            legacyShooting: true,
+            legacyShooting: t < firstShootingTick,
+            legacyDifficulty: true,
           }
         : input,
     );

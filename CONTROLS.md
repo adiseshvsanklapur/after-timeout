@@ -1,6 +1,26 @@
 # Rimwake · Shooting and portrait controls
 
-## Shooting revamp, version 0.6
+## One-motion shooting, version 0.7
+
+| Area | Design and checks |
+| --- | --- |
+| Jumpers | Pull down and lift. Shot depth adjusts to court position. Test a release contained in one tick, a short flick, a full stroke, an ordinary hold, an off-axis pull, and a canceled shot. |
+| Finishes | Swipe up at the rim. A straight stroke gives a two-hand dunk, full straight extension gives a tomahawk, and a diagonal gives a reverse. Exercise all three with a short gather and with a defender present. |
+| Difficulty | Target 90% / 75% / 50% for a normal open play on Easy / Medium / Hard. Measure makes across independent seeds for jumpers and dunks, both input methods and multiple players. Keep contest, range, ratings and chemistry meaningful. |
+| Dribble audio | The simulation timestamps floor contact. The local and remote renderers use that contact for the lowest visible frame and the enabled audio cue. Check different frame rates, movement speeds, gathers, pauses and repeated network snapshots. |
+| Game menu and Franchise | Offer four playable modes and a difficulty picker. Lead the season with the next opponent, Play or Resume, then schedule, roster and league. Check narrow phones, keyboard, direct links, saved fixtures, score challenges and offline launch. |
+
+In a seeded open-court check with actual club starters, 650 attempts per input, finish and difficulty produced the following results. Both attacking ends were represented. Keyboard and touch matched on paired seeds.
+
+| Difficulty | Open jumper | Open dunk |
+| --- | ---: | ---: |
+| Easy | 89.4% | 89.8% |
+| Medium | 75.1% | 75.7% |
+| Hard | 51.5% | 51.7% |
+
+A separate check followed the shortest accepted straight swipe through the scoring result for 1,500 independent seeds per cell. For a 7.05 m three and a 1.37 m dunk, respectively, makes were 91.0% and 90.9% on Easy, 76.7% and 76.6% on Medium, and 49.8% and 49.6% on Hard. These are open-shot samples. A defender in position, a heave or a hurried wide swipe can all lower the odds.
+
+## Earlier shooting design, version 0.6
 
 | Work | Design and release check |
 | --- | --- |

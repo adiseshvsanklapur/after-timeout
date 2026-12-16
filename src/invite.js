@@ -1,4 +1,5 @@
 import { challengeUrl } from "./challenge.js";
+import { DIFFICULTIES, normalizeDifficulty } from "./engine.js";
 
 // The opening score is always 74–77. An invitation carries a friend's
 // self-reported final, which is compared locally by the home team's margin.
@@ -13,10 +14,50 @@ function isFinal(score) {
   );
 }
 
+function validMode(mode) {
+  return typeof mode === "string" && Object.hasOwn(DIFFICULTIES, mode);
+}
+
+export function readChallengeDifficulty(href) {
+  const modes = new URL(href).searchParams.getAll("difficulty");
+  return modes.length === 1 ? normalizeDifficulty(modes[0]) : "medium";
+}
+
+// Older installations stored one final per date. Retain that entry in Medium
+// when the first result from another difficulty is written.
+export function dailyBest(records, day, difficulty) {
+  const entry = records[day];
+  const mode = normalizeDifficulty(difficulty);
+  const final = entry?.[mode] ?? (mode === "medium" ? entry : null);
+  return isFinal([final?.home, final?.away]) ? { home: final.home, away: final.away } : null;
+}
+
+export function recordDailyFinish(records, day, difficulty, score) {
+  if (!isFinal(score)) return records;
+  const mode = normalizeDifficulty(difficulty);
+  const previous = dailyBest(records, day, mode);
+  if (previous && score[0] - score[1] <= previous.home - previous.away) return records;
+  const byMode = {};
+  for (const tier of Object.keys(DIFFICULTIES)) {
+    const best = dailyBest(records, day, tier);
+    if (best) byMode[tier] = best;
+  }
+  byMode[mode] = { home: score[0], away: score[1] };
+  const next = { ...records, [day]: byMode };
+  return Object.fromEntries(
+    Object.keys(next)
+      .sort()
+      .slice(-40)
+      .map((date) => [date, next[date]]),
+  );
+}
+
 export function readChallengeTarget(locationHref, dateKey) {
   if (typeof dateKey !== "string") return null;
   try {
     const url = new URL(locationHref);
+    const modes = url.searchParams.getAll("difficulty");
+    if (modes.length > 1 || (modes.length && !validMode(modes[0]))) return null;
     const dates = url.searchParams.getAll("clutch");
     const targets = url.searchParams.getAll("beat");
     if (dates.length !== 1 || dates[0] !== dateKey || targets.length !== 1) return null;
@@ -36,7 +77,7 @@ export function compareFinish(score, target) {
   return { difference, outcome };
 }
 
-export function inviteUrl(dateKey, locationHref, score) {
+export function inviteUrl(dateKey, locationHref, score, difficulty) {
   let origin = new URL(locationHref);
   if (origin.protocol === "file:")
     origin = new URL("https://adiseshvsanklapur.github.io/after-timeout/");
@@ -46,16 +87,20 @@ export function inviteUrl(dateKey, locationHref, score) {
     if (!isFinal(score)) throw new RangeError("A challenge target needs a complete daily final.");
     url.searchParams.set("beat", score.join("-"));
   }
+  if (difficulty != null) {
+    if (!validMode(difficulty)) throw new RangeError("Choose a valid challenge difficulty.");
+    url.searchParams.set("difficulty", difficulty);
+  }
   return url.href;
 }
 
 // Invoke inside a button's click handler. The native sheet requires the
 // original gesture and cancellation should leave the clipboard alone.
 export async function shareChallenge(
-  { dateKey, score, locationHref = globalThis.location.href },
+  { dateKey, score, difficulty, locationHref = globalThis.location.href },
   nav = globalThis.navigator,
 ) {
-  const url = inviteUrl(dateKey, locationHref, score);
+  const url = inviteUrl(dateKey, locationHref, score, difficulty);
   const payload = {
     title: "Rimwake · Daily comeback",
     text: score

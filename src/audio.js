@@ -17,8 +17,11 @@ export function createAudio() {
   let ctx = null,
     master = null,
     noise = null,
-    enabled = true,
-    lastBounce = -1;
+    enabled = true;
+  let dribbleCatch = -1,
+    lastFrameAt = -Infinity,
+    lastBounceAt = null,
+    floorContact = false;
   const voices = new Set();
   const lastCue = new Map();
 
@@ -28,7 +31,7 @@ export function createAudio() {
       if (!ctx) {
         const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
         if (!Audio) return;
-        ctx = new Audio();
+        ctx = new Audio({ latencyHint: "interactive" });
         master = ctx.createGain();
         master.gain.value = MIX_LEVEL;
         master.connect(ctx.destination);
@@ -102,12 +105,42 @@ export function createAudio() {
     return enabled && ctx?.state === "running";
   }
 
-  function dribble() {
-    if (!available() || voices.size > VOICE_LIMIT - 6 || ctx.currentTime - lastBounce < 0.18)
-      return;
-    lastBounce = ctx.currentTime;
-    tone("sine", 142, 55, 0.16, 0.37);
-    breath("lowpass", 680, 0.6, 0.045, 0.18);
+  function resetDribble() {
+    dribbleCatch = -1;
+    lastFrameAt = -Infinity;
+    lastBounceAt = null;
+    floorContact = false;
+  }
+
+  function syncDribble(state) {
+    if (
+      !state.ball?.holder ||
+      state.phase !== "live" ||
+      state.shotPower != null ||
+      state.releaseCue
+    ) {
+      resetDribble();
+      return false;
+    }
+    const { elapsed, catchId, bounceAt } = state;
+    // A guest can paint the same snapshot more than once. Hold its pose without
+    // playing another sound. Never catch up an old bounce on a stalled link.
+    if (dribbleCatch === catchId && elapsed === lastFrameAt) return floorContact;
+    floorContact =
+      dribbleCatch === catchId &&
+      elapsed - lastFrameAt <= 0.15 &&
+      Number.isFinite(bounceAt) &&
+      bounceAt !== lastBounceAt &&
+      bounceAt > lastFrameAt &&
+      elapsed - bounceAt <= 0.08;
+    dribbleCatch = catchId;
+    lastFrameAt = elapsed;
+    lastBounceAt = bounceAt;
+    if (floorContact && available() && voices.size <= VOICE_LIMIT - 6) {
+      tone("sine", 142, 55, 0.16, 0.37);
+      breath("lowpass", 680, 0.6, 0.045, 0.18);
+    }
+    return floorContact;
   }
 
   function event(record) {
@@ -187,7 +220,7 @@ export function createAudio() {
     master?.disconnect();
     if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
     ctx = master = noise = null;
-    lastBounce = -1;
+    resetDribble();
   }
-  return { unlock, setEnabled, event, dribble, destroy };
+  return { unlock, setEnabled, event, syncDribble, resetDribble, destroy };
 }

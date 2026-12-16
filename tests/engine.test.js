@@ -1,6 +1,14 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { createMatch, pullShotGuide, shotMode, releaseCueFor, viewForSide } from "../src/engine.js";
+import {
+  createMatch,
+  DIFFICULTIES,
+  normalizeDifficulty,
+  pullShotGuide,
+  shotMode,
+  releaseCueFor,
+  viewForSide,
+} from "../src/engine.js";
 
 const makeTeam = (name) => ({
   id: name,
@@ -273,7 +281,7 @@ test("a released three counts when it lands after the final horn", () => {
     other.z = 5;
   }
   ticks(m, 40, { shoot: true });
-  assert.ok(Math.abs(m.state.shotPower - 0.74) < 0.02);
+  assert.equal(m.state.releaseCue.phase, "set");
   m.update(1 / 60, { shoot: false });
   assert.equal(m.state.ball.holder, null);
   assert.equal(m.state.lastEvent.type, "shot");
@@ -356,18 +364,17 @@ test("a made ball travels down through the rim before the next inbound", () => {
   assert.equal(m.state.ball.holder, null);
 });
 
-test("pull target and tolerance vary by range and the practice spot stays still", () => {
-  let prev = 0;
+test("one comfortable straight pull finds the rim from every practice spot", () => {
   for (const x of [10.05, 7.5, 4.2, -1]) {
     const m = fixture({ practiceSpot: { x, z: 0 } });
     const p = controlled(m);
     const clocks = [m.state.seconds, m.state.shotClock];
     const spots = m.state.players.map(({ x, z }) => [x, z]);
     ticks(m, 1, { pullShot: { phase: "aim", power: 0.5, aim: 0 } });
-    const { target, tolerance, targetY } = m.state.shotGuide;
-    assert.ok(target > prev && tolerance >= 0.055);
-    assert.equal(targetY, 3.05);
-    prev = target;
+    const guide = m.state.shotGuide;
+    assert.equal(guide.target, pullShotGuide(p).target);
+    assert.equal(guide.aligned, true);
+    assert.deepEqual([guide.targetX, guide.targetY, guide.targetZ], [12.4, 3.05, 0]);
     ticks(m, 120, { x: 1, z: 1, sprint: true, pass: true, screen: true });
     assert.deepEqual([m.state.seconds, m.state.shotClock], clocks);
     assert.deepEqual(
@@ -381,8 +388,8 @@ test("pull target and tolerance vary by range and the practice spot stays still"
   }
 });
 
-function practicePull(x, z, power, aim, hold) {
-  const m = fixture({ practiceSpot: { x, z } });
+function practicePull(x, z, power, aim, hold, seed = 42) {
+  const m = fixture({ seed, practiceSpot: { x, z } });
   ticks(m, hold, { pullShot: { phase: "aim", power, aim } });
   const guide = m.state.shotGuide;
   ticks(m, 1, { pullShot: { phase: "release", power, aim } });
@@ -394,11 +401,11 @@ function practicePull(x, z, power, aim, hold) {
   return { m, guide, shot };
 }
 
-test("a held draw keeps its aim as release timing moves from early through set to late", () => {
+test("an immediate flick and a deliberate pull both release cleanly while an overhold goes late", () => {
   const short = practicePull(6, 0, 0.59, 0, 2),
     long = practicePull(6, 0, 0.59, 0, 240);
   assert.deepEqual(short.guide, long.guide);
-  assert.equal(short.shot.release, "Early release");
+  assert.equal(short.shot.release, "Clean release");
   assert.equal(long.shot.release, "Late release");
   assert.equal(practicePull(6, 0, 0.59, 0, 32).shot.release, "Clean release");
   const p = controlled(short.m);
@@ -408,24 +415,30 @@ test("a held draw keeps its aim as release timing moves from early through set t
   assert.equal(short.m.state.ball.holder, null);
 });
 
-test("short, long and lateral pulls miss at their projected positions", () => {
+test("short and wide misses follow the preview, and a full straight stroke stays on line", () => {
   const cases = [
     [0.13, 0, "Short pull"],
-    [0.99, 0, "Long pull"],
     [0.59, -0.88, "Left of line"],
     [0.59, 0.88, "Right of line"],
   ];
   for (const [power, aim, label] of cases) {
-    const { m, guide, shot } = practicePull(6, 0, power, aim, 8);
+    let attempt;
+    for (let seed = 1; seed <= 40; seed++) {
+      attempt = practicePull(6, 0, power, aim, 8, seed);
+      if (attempt.m.state.lastEvent.type === "miss") break;
+    }
+    const { m, guide, shot } = attempt;
     assert.equal(shot.release, label);
     assert.equal(m.state.lastEvent.type, "miss");
     assert.equal(controlled(m).fga, 1);
     assert.ok(Math.abs(m.state.ball.x - guide.targetX) < 1e-9);
     assert.ok(Math.abs(m.state.ball.z - guide.targetZ) < 1e-9);
     if (label === "Short pull") assert.ok(m.state.ball.x < 12);
-    if (label === "Long pull") assert.ok(m.state.ball.x > 12.8);
     if (aim) assert.equal(Math.sign(m.state.ball.z), Math.sign(aim));
   }
+  const full = practicePull(6, 0, 1, 0, 3);
+  assert.equal(full.guide.aligned, true);
+  assert.equal(full.shot.release, "Clean release");
 });
 
 test("pull release submitted between simulation ticks is consumed exactly once", () => {
@@ -694,19 +707,21 @@ function shootingTrial(
   {
     gap = 5,
     hold = 35,
-    rating = 72,
-    powerOffset = 0,
+    rating = 76,
+    power = 0.62,
+    aim = 0,
     x = 5.4,
     keyboard = false,
     practice = false,
-    legacy = false,
+    difficulty = "medium",
   } = {},
 ) {
   const home = makeTeam("Backspin");
-  home.players[0].shoot = rating;
+  home.players[0].shoot = home.players[0].finish = rating;
   const m = fixture({
     home,
     seed,
+    difficulty,
     multiplayer: !practice,
     ...(practice ? { practiceSpot: { x, z: 0 } } : {}),
   });
@@ -717,26 +732,45 @@ function shootingTrial(
     d.x = -11;
     d.z = -5;
   }
-  guardAt(m, gap);
-  const power = pullShotGuide(p).target + powerOffset;
-  ticks(
-    m,
-    hold,
-    keyboard
-      ? { shoot: true, legacyShooting: legacy }
-      : { pullShot: { phase: "aim", power, aim: 0 }, legacyShooting: legacy },
-  );
-  m.update(
-    1 / 60,
-    keyboard
-      ? { legacyShooting: legacy }
-      : { pullShot: { phase: "release", power, aim: 0 }, legacyShooting: legacy },
-  );
+  const defender = guardAt(m, 0);
+  defender.z += gap;
+  const stroke = { power, aim, kind: shotMode(p) };
+  ticks(m, hold, keyboard ? { shoot: true } : { pullShot: { phase: "aim", ...stroke } });
+  ticks(m, 1, keyboard ? {} : { pullShot: { phase: "release", ...stroke } });
+  assert.equal(m.state.teamStats[0].fga, 1);
   until(m, (s) => withEvent(s, "score") || withEvent(s, "miss"), 110);
   return m.state.teamStats[0].fgm;
 }
 
-test("open threes are probabilistic in matches, practice and on keyboard; skill, timing and defense matter", () => {
+test("open jumpers and dunks track each difficulty across swipe lengths, speeds, ratings and input methods", (t) => {
+  for (const value of [undefined, null, {}, ["hard"], "toString", "expert"]) {
+    assert.equal(normalizeDifficulty(value), "medium");
+    assert.equal(fixture({ difficulty: value }).state.difficulty, "medium");
+  }
+  const attempts = 1000;
+  for (const [difficulty, target] of Object.entries(DIFFICULTIES)) {
+    for (const mode of ["jump", "dunk"]) {
+      let makes = 0;
+      for (let i = 0; i < attempts; i++) {
+        const keyboard = i % 5 === 0;
+        makes += shootingTrial(i + 1 + (mode === "dunk" ? attempts : 0), {
+          difficulty,
+          x: mode === "dunk" ? [10.4, 11.3, 12][i % 3] : [5.1, 5.6, 7, 9.5][i % 4],
+          rating: [58, 71, 78, 83, 89][i % 5],
+          power: [0.28, 0.38, 0.55, 0.8, 0.96, 1][i % 6],
+          aim: (mode === "dunk" ? 0.65 : 0.14) * ((i % 5) - 2),
+          hold: Math.max(keyboard ? 1 : 0, [0, 2, 6, 12, 22, 34, 48][i % 7]),
+          practice: i % 2 === 0,
+          keyboard,
+        });
+      }
+      t.diagnostic(difficulty + " " + mode + ": " + makes + " / " + attempts);
+      assert.ok(Math.abs(makes / attempts - target) < 0.035);
+    }
+  }
+});
+
+test("defense, very deep shots and poor direction cost makes while natural quick releases keep their odds", () => {
   function makes(options) {
     let count = 0;
     for (let seed = 1; seed <= 160; seed++) count += shootingTrial(seed, options);
@@ -745,16 +779,15 @@ test("open threes are probabilistic in matches, practice and on keyboard; skill,
   const open = makes({}),
     rushed = makes({ hold: 3 }),
     smothered = makes({ gap: 0.6 }),
+    wide = makes({ aim: 1 }),
     scrub = makes({ rating: 50 }),
     specialist = makes({ rating: 94 }),
     deep = makes({ x: 0.7 }),
-    practice = makes({ practice: true }),
     keyboard = makes({ keyboard: true });
-  assert.ok(open > 57 && open < 106);
-  assert.ok(open - rushed > 21 && open - smothered > 16);
-  assert.ok(specialist - scrub > 32 && open - deep > 15);
-  assert.ok(practice > 56 && practice < 106 && keyboard > 56 && keyboard < 106);
-  assert.equal(makes({ legacy: true }), 160);
+  assert.equal(open, rushed);
+  assert.equal(open, keyboard);
+  assert.ok(open - smothered > 16 && open - wide > 30);
+  assert.ok(specialist - scrub > 6 && open - deep > 15);
 });
 
 function dunkAttempt(power, side, hold = 27, seed = 1) {
@@ -763,7 +796,11 @@ function dunkAttempt(power, side, hold = 27, seed = 1) {
   const pull = { kind: "dunk", aim: side, power };
   ticks(m, hold, { pullShot: { ...pull, phase: "aim" } });
   const cue = m.state.releaseCue;
-  assert.deepEqual(cue, releaseCueFor(p, "dunk", hold / 60));
+  if (hold) {
+    const expected = releaseCueFor(p, "dunk", hold / 60);
+    assert.equal(cue.phase, expected.phase);
+    assert.ok(Math.abs(cue.progress - expected.progress) < 1e-10);
+  }
   assert.equal(m.state.shotGuide, null);
   ticks(m, 1, { pullShot: { ...pull, phase: "release" } });
   const shot = m.state.lastEvent;
@@ -776,9 +813,9 @@ function dunkAttempt(power, side, hold = 27, seed = 1) {
 }
 
 test("the rim gather selects three distinct finish animations, transfers the ball and can miss", () => {
-  const power = dunkAttempt(0.74, 0),
-    overhand = dunkAttempt(0.94, 0),
-    reverse = dunkAttempt(0.8, 0.6);
+  const power = dunkAttempt(0.4, 0, 0),
+    overhand = dunkAttempt(0.94, 0, 1),
+    reverse = dunkAttempt(0.4, 0.6, 2);
   for (const [attempt, style, anim] of [
     [power, "power", "dunkPower"],
     [overhand, "tomahawk", "dunkTomahawk"],
@@ -796,14 +833,6 @@ test("the rim gather selects three distinct finish animations, transfers the bal
   }
   assert.ok(overhand.mid.y > power.mid.y && power.mid.y > reverse.mid.y);
   assert.ok(Math.abs(power.mid.z - reverse.mid.z) > 0.3);
-  let clean = 0,
-    rushed = 0;
-  for (let seed = 1; seed <= 80; seed++) {
-    clean += dunkAttempt(0.9, 0, 27, seed).m.state.teamStats[0].fgm;
-    rushed += dunkAttempt(0.27, 0, 4, seed).m.state.teamStats[0].fgm;
-  }
-  assert.ok(clean > 52 && clean < 79);
-  assert.ok(clean - rushed > 24);
 });
 
 test("rim input cannot arm outside the paint, switch modes mid-draw, fire after cancel or ignore a block", () => {

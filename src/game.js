@@ -1,4 +1,11 @@
-import { createMatch, pullShotGuide, releaseCueFor, shotMode, viewForSide } from "./engine.js";
+import {
+  createMatch,
+  DIFFICULTIES,
+  normalizeDifficulty,
+  releaseCueFor,
+  shotMode,
+  viewForSide,
+} from "./engine.js";
 import { createFriendLobby } from "./friend-lobby.js";
 import { readFriendOffer } from "./friend-link.js";
 import {
@@ -27,7 +34,14 @@ import { createInputs, screenToCourt } from "./inputs.js";
 import { createAudio } from "./audio.js";
 import { canonicalClubId } from "./league-ids.js";
 import { dailyFixture, downloadScorecard } from "./challenge.js";
-import { readChallengeTarget, compareFinish, shareChallenge } from "./invite.js";
+import {
+  readChallengeTarget,
+  readChallengeDifficulty,
+  dailyBest,
+  recordDailyFinish,
+  compareFinish,
+  shareChallenge,
+} from "./invite.js";
 import { registerGameWorker } from "./install.js";
 import {
   newTape,
@@ -38,6 +52,7 @@ import {
   clearTape,
   canExtend,
   CHECKPOINT_KEY,
+  SHOOTING_CHECKPOINT_KEY,
   PRESSURE_CHECKPOINT_KEY,
   CHEMISTRY_CHECKPOINT_KEY,
   LEGACY_CHECKPOINT_KEY,
@@ -89,6 +104,30 @@ const modal = el("modal"),
 let sound = readSetting("after-timeout.sound", true),
   camera = readSetting("rimwake.camera", "follow") === "high" ? "high" : "follow",
   leftHanded = readSetting("rimwake.left-handed", false) === true;
+let difficulty = normalizeDifficulty(readSetting("rimwake.difficulty", "medium"));
+const difficultyName = (value) => value[0].toUpperCase() + value.slice(1);
+const openLookOdds = (mode) => Math.round(DIFFICULTIES[mode] * 100) + "% on open looks";
+const difficultyOptions = () =>
+  Object.keys(DIFFICULTIES)
+    .map(
+      (value) =>
+        '<option value="' +
+        value +
+        '"' +
+        (value === difficulty ? " selected" : "") +
+        ">" +
+        difficultyName(value) +
+        " · ~" +
+        openLookOdds(value) +
+        "</option>",
+    )
+    .join("");
+function setDifficulty(value) {
+  difficulty = normalizeDifficulty(value);
+  saveSetting("rimwake.difficulty", difficulty);
+  el("hubDifficulty").value = difficulty;
+  text(el("hubOdds"), "About " + openLookOdds(difficulty));
+}
 let career = loadFranchise(storage),
   saveMessage = "",
   match = null,
@@ -100,8 +139,7 @@ let screen = "hub",
   lastDraw = 0,
   drawRequested = true,
   framePending = false,
-  lastEvent = 0,
-  lastBounce = 0;
+  lastEvent = 0;
 let toastTimer = 0,
   feedbackUntil = 0,
   feedbackText = "",
@@ -120,7 +158,7 @@ const dunkCalls = new Map([
 const friendLobby = createFriendLobby({
   dialog,
   teams: TEAMS,
-  pickGame: () => ({ ...preferredMatchup(), seed: randomSeed() }),
+  pickGame: () => ({ ...preferredMatchup(), difficulty, seed: randomSeed() }),
   onStart(room, fixture) {
     friend = room;
     room.remoteControls = createRemoteControls();
@@ -201,6 +239,7 @@ function receiveFriend(room, message) {
   if (room !== friend || screen !== "game") return;
   if (message.t === "pause" && typeof message.value === "boolean") {
     room.remotePaused = message.value;
+    audio.resetDribble();
     room.remoteControls.clear();
     room.guestGather = null;
     if (message.value) room.cancelRemote = true;
@@ -254,6 +293,7 @@ function unlock() {
   audio.unlock();
 }
 function dialog(html, after) {
+  audio.resetDribble();
   if (screen === "game" && friend) setLocalTimeout(true);
   inputs.clear();
   el("touchTrace").hidden = true;
@@ -327,25 +367,36 @@ function hub() {
   // Open on a developed possession with both sets of players in the frame.
   for (let i = 0; i < 330; i++) match.update(STEP, { auto: true });
   text(el("todayMatch"), config.home.name + " vs " + config.away.name);
-  const best = dailyRecords()[config.dateKey];
-  const played = Number.isInteger(best?.home) && Number.isInteger(best?.away);
-  text(el("dailyButtonText"), played ? "Replay the comeback" : "Play the comeback");
-  el("dailyBest").hidden = !played;
-  if (played) text(el("dailyBest"), "Your best · " + best.home + "–" + best.away);
+  updateHubDaily();
   text(el("careerCardTitle"), career ? "Continue " + getTeam(career).name : "Franchise");
   text(
     el("careerCardText"),
     career
       ? "Season " + career.season + " · " + (nextFixture(career)?.roundLabel ?? "Offseason")
-      : "Take a club through a five-game season.",
+      : "Five games. Four playoff spots.",
   );
+  el("hubDifficulty").value = difficulty;
+  text(el("hubOdds"), "About " + openLookOdds(difficulty));
   showScreen("hub");
+}
+function updateHubDaily() {
+  if (config?.type !== "attract") return;
+  const best = dailyBest(dailyRecords(), config.dateKey, difficulty);
+  const played = Number.isInteger(best?.home) && Number.isInteger(best?.away);
+  text(el("dailyButtonText"), played ? "Replay comeback" : "Daily comeback");
+  el("dailyBest").hidden = !played;
+  if (played) text(el("dailyBest"), "Your best · " + best.home + "–" + best.away);
 }
 function startGame(game) {
   if (game.type !== "friend") stopFriend();
   unlock();
   close();
-  config = { quarterSeconds: 45, ...game };
+  const saved = game.type === "career" ? readTape(storage, game, career) : null;
+  config = {
+    quarterSeconds: 45,
+    ...game,
+    difficulty: normalizeDifficulty(saved ? saved.difficulty : (game.difficulty ?? difficulty)),
+  };
   match = createMatch(config);
   if (game.type === "friend" && friend.side === 1) {
     match = { state: viewForSide(match.state, 1) };
@@ -357,8 +408,7 @@ function startGame(game) {
   finalState = null;
   cancelRestoredGather = false;
   if (game.type === "career") {
-    const saved = readTape(storage, game, career);
-    tape = saved ?? newTape(game, career);
+    tape = saved ?? newTape(config, career);
     if (saved) {
       restoreMatch(match, saved);
       // The original finger or key no longer owns this resumed possession.
@@ -367,12 +417,13 @@ function startGame(game) {
     }
   }
   lastEvent = match.state.lastEvent?.id ?? 0;
-  lastBounce = match.state.elapsed;
-  feedbackText = practice ? practiceTip() : "Pull to the notch. Lift in the mint band.";
+  audio.resetDribble();
+  feedbackText = practice ? practiceTip() : "Pull down and lift to shoot.";
   feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
   drawRequested = true;
-  text(el("modeLabel"), config.label);
+  text(el("modeLabel"), config.label + " · " + difficultyName(config.difficulty));
+  el("practiceDifficulty").value = config.difficulty;
   el("practiceHud").hidden = !practice;
   el("matchScore").hidden = !!practice;
   el("screenCall").hidden = !!practice;
@@ -391,14 +442,14 @@ function startGame(game) {
   el("arena").focus({ preventScroll: true });
 }
 function practiceTip() {
-  if (practice.spot !== "dunk") return "Pull to the notch. Lift in the mint band.";
+  if (practice.spot !== "dunk") return "Pull down and lift to shoot.";
   return [
-    "Swipe up and lift in the band for a two-hand dunk.",
+    "Swipe up and lift for a two-hand dunk.",
     "For a tomahawk, swipe straight up to full reach.",
     "For a reverse, swipe up on a diagonal.",
   ][practice.attempts % 3];
 }
-function beginPractice(spot = "rim") {
+function beginPractice(spot = "rim", mode = difficulty) {
   practice = {
     spot: Object.hasOwn(practiceSpots, spot) ? spot : "rim",
     makes: 0,
@@ -413,6 +464,7 @@ function beginPractice(spot = "rim") {
     label: "Shootaround",
     home,
     away,
+    difficulty: mode,
     practiceSpot: practiceSpots[practice.spot],
     seed: randomSeed(),
   });
@@ -426,7 +478,7 @@ function respot(spot) {
   match = createMatch(config);
   matchNumber++;
   lastEvent = match.state.lastEvent?.id ?? 0;
-  lastBounce = match.state.elapsed;
+  audio.resetDribble();
   lastCall = null;
   el("courtCall").hidden = true;
   feedbackText = practiceTip();
@@ -454,7 +506,16 @@ function quickMenu() {
     "<h2>Quick game</h2>" +
       '<div class="modeChoices"><button data-act="solo"><b>Play solo</b><small>Against the CPU</small></button>' +
       '<button data-act="friend"><b>Play a friend</b><small>Live head-to-head</small></button></div>' +
+      '<label for="quickDifficulty">Difficulty</label><select id="quickDifficulty">' +
+      difficultyOptions() +
+      "</select>" +
       '<button class="smallLink setupLink" data-act="matchup">Matchup settings</button>',
+    () => {
+      el("quickDifficulty").onchange = (event) => {
+        setDifficulty(event.target.value);
+        updateHubDaily();
+      };
+    },
   );
 }
 function matchup() {
@@ -495,11 +556,17 @@ function clutch(day, fromInvite = false) {
     notify("That challenge date is invalid. Showing today’s game.");
     fixture = dailyFixture(undefined, TEAMS);
   }
+  fixture.difficulty =
+    fromInvite && (day || new URL(location.href).searchParams.has("difficulty"))
+      ? readChallengeDifficulty(location.href)
+      : difficulty;
   const target = fromInvite ? readChallengeTarget(location.href, fixture.dateKey) : null;
-  const prior = dailyRecords()[fixture.dateKey];
+  const prior = dailyBest(dailyRecords(), fixture.dateKey, fixture.difficulty);
   dialog(
     '<p class="smallCaps">' +
       escapeHtml(fixture.dateKey) +
+      " · " +
+      difficultyName(fixture.difficulty) +
       (target
         ? " · Friend challenge</p><h2>Beat this finish</h2>"
         : " · Daily challenge</p><h2>The comeback</h2>") +
@@ -523,15 +590,20 @@ function clutch(day, fromInvite = false) {
       '<div class="buttons"><button class="primary" id="playDaily">Play the fourth →</button><button class="secondary" id="copyDaily">Share matchup</button></div>',
     () => {
       el("playDaily").onclick = () => beginDaily(fixture, target);
-      el("copyDaily").onclick = () => invite(fixture.dateKey);
+      el("copyDaily").onclick = () => invite(fixture.dateKey, undefined, fixture.difficulty);
     },
   );
 }
 function beginDaily(fixture, target = null) {
   startGame({ ...fixture, target, type: "daily", label: "Daily comeback" });
 }
-async function invite(dateKey, score) {
-  const result = await shareChallenge({ dateKey, score, locationHref: location.href });
+async function invite(dateKey, score, mode) {
+  const result = await shareChallenge({
+    dateKey,
+    score,
+    difficulty: mode,
+    locationHref: location.href,
+  });
   if (result.status === "copied") notify("Challenge link copied.");
   if (result.status === "manual") {
     dialog(
@@ -583,15 +655,35 @@ function office() {
   career = newerCareer() ?? career;
   if (!career) {
     dialog(
-      '<p class="smallCaps">Franchise · Season 1</p><h2>Choose your club</h2><p>Five fixtures. Four playoff spots. Build a starting five and play for the title.</p><label for="club">Your club</label><select id="club">' +
+      '<section class="clubDraft"><p class="smallCaps">Franchise · Season 1</p><h2>Choose your club</h2><p>Five games to earn a playoff spot.</p><label for="club">House League clubs</label><select id="club">' +
         optionList(dailyFixture(undefined, TEAMS).home.id) +
-        '</select><div class="clubScout"><small>Starting backcourt</small><b id="clubBackcourt"></b></div><div class="buttons"><button class="primary" id="sign">Start franchise</button></div>',
+        '</select><div class="clubPreview"><div class="clubJersey" aria-hidden="true"><span id="clubCode"></span><b id="clubNumber"></b></div><div><small>Player to watch</small><b id="clubStandout"></b><span id="clubSkill"></span></div></div><p class="clubGuards"><small>Starting backcourt</small><span id="clubBackcourt"></span></p><div class="buttons"><button class="primary" id="sign">Start franchise →</button></div></section>',
       () => {
         const scout = () => {
+          const club = byId(el("club").value);
+          const starters = club.players.slice(0, 5);
+          const skills = {
+            shoot: "Shooting",
+            finish: "Finishing",
+            defense: "Defense",
+            speed: "Speed",
+          };
+          const best = starters
+            .flatMap((player) =>
+              Object.keys(skills).map((stat) => ({ player, stat, value: player[stat] })),
+            )
+            .sort((a, b) => b.value - a.value)[0];
+          text(el("clubCode"), club.short);
+          text(el("clubNumber"), best.player.number);
+          text(el("clubStandout"), best.player.name);
+          text(
+            el("clubSkill"),
+            best.player.position + " · " + skills[best.stat] + " " + best.value,
+          );
           text(
             el("clubBackcourt"),
-            byId(el("club").value)
-              .players.slice(0, 2)
+            starters
+              .slice(0, 2)
               .map((p) => p.name)
               .join(" / "),
           );
@@ -641,6 +733,7 @@ function openOffice() {
     view: officeView,
     teamList: TEAMS,
     hasCheckpoint: !!saved,
+    difficultyLabel: difficultyName(saved ? normalizeDifficulty(saved.difficulty) : difficulty),
     saveMessage,
     onPlay: () => {
       if (newerCareer()) {
@@ -669,22 +762,19 @@ function controls() {
   checkpoint();
   const touch = coarse.matches;
   const rows = [
-    [
-      "Pull ↓",
-      "Drag down to the notch for distance. As the release marker crosses the mint band, lift. Deep shots have a shorter release window.",
-    ],
+    ["Pull ↓", "Pull down a little and lift in one motion. Your shooter handles the distance."],
     [
       "Aim",
-      "Pull slightly left to send the ball right, or right to send it left. The dotted arc shows your line.",
+      "A roughly straight pull lines up the jumper. Pulling far sideways sends the shot wide.",
     ],
     ["Cancel", "Bring your thumb back to its starting point and lift to keep the ball."],
     [
       "Dunk ↑",
-      "When the grip reads Dunk ↑, swipe up and lift in the band. A controlled straight swipe gives a two-hand finish. For a tomahawk, reach full extension. Swipe diagonally for a reverse.",
+      "At the rim, swipe up and lift for two hands. Swipe straight to full reach for a tomahawk or diagonally for a reverse.",
     ],
     [
       "Pressure",
-      "‘Release now’ means the defense is about to force a turnover. The best timing is earlier, in the mint band. In Shootaround you can hold without losing the ball.",
+      "Lift when the shot feels ready. Holding the gather gives the defense time to strip the ball. In Shootaround you can take your time.",
     ],
     [
       "Pass",
@@ -702,7 +792,7 @@ function controls() {
     rows.push(
       [
         "Keyboard",
-        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Hold K or Space and release in the band. At the rim add Shift for a tomahawk or a side direction for a reverse.",
+        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Tap K or Space to shoot. At the rim add Shift for a tomahawk or a side direction for a reverse.",
       ],
       ["Mouse", "Drag back from the court or ball grip. P or Esc pauses."],
     );
@@ -746,6 +836,8 @@ function pause() {
   dialog(
     '<p class="smallCaps">' +
       escapeHtml(config.label) +
+      " · " +
+      difficultyName(config.difficulty) +
       "</p><h2>Timeout</h2><p>" +
       line +
       '</p><div class="buttons"><button class="primary" data-act="resume">Resume →</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
@@ -796,7 +888,7 @@ function leaveDialog(target = "hub") {
     },
   );
 }
-function paintTrace(profile) {
+function paintTrace() {
   const trace = el("touchTrace");
   const pull = inputs.getPullGesture();
   const pass = inputs.getPassGesture();
@@ -811,19 +903,12 @@ function paintTrace(profile) {
   trace.hidden = false;
   const dunk = pull?.kind === "dunk";
   trace.dataset.kind = dunk ? "dunk" : pull ? "shot" : "pass";
-  trace.dataset.aligned = String(dunk ? pull.power >= 0.65 : !!match.state.shotGuide?.aligned);
+  trace.dataset.aligned = String(!!pull?.armed);
   trace.style.transform = "translate(" + g.originX + "px," + g.originY + "px)";
   trace.style.setProperty("--drag-x", dx + "px");
   trace.style.setProperty("--drag-y", dy + "px");
   trace.style.setProperty("--line-length", Math.hypot(dx, dy) + "px");
   trace.style.setProperty("--line-rotation", -Math.atan2(dx, dy) + "rad");
-  if (pull) {
-    trace.style.setProperty("--travel", g.travel + "px");
-    trace.style.setProperty(
-      "--target-y",
-      (dunk ? -0.85 : (profile?.target ?? 0.6)) * g.travel + "px",
-    );
-  }
 }
 const chemMeters = ["home", "away"].map((side) => ({
   meter: el(side + "Chem"),
@@ -882,24 +967,20 @@ function drawHud(now = performance.now()) {
   text(el("gripLabel"), pressured ? "Release" : dunk ? "Dunk ↑" : offense ? "Pull ↓" : "Contest");
   const grip = el("shotGrip");
   const gripLabel = dunk
-    ? "Swipe up and release in the band to dunk"
+    ? "Swipe up and lift to dunk"
     : offense
-      ? "Pull down and release in the band to shoot"
+      ? "Pull down and lift to shoot"
       : "Contest shot";
   if (grip.getAttribute("aria-label") !== gripLabel) grip.setAttribute("aria-label", gripLabel);
   grip.disabled = offense && !shooterKey();
   el("touchControls").dataset.defense = String(!offense);
   el("touchControls").dataset.finish = mode;
-  const profile = p && offense ? pullShotGuide(p) : null;
-  if (profile) {
-    const pct = (dunk ? 85 : profile.target * 100).toFixed(1) + "%";
-    const style = el("touchControls").style;
-    if (style.getPropertyValue("--target-pct") !== pct) style.setProperty("--target-pct", pct);
-  }
-  paintTrace(profile);
+  paintTrace();
   if (practice) {
     text(el("practiceLine"), practice.makes + " / " + practice.attempts + " made");
-    el("practiceSpot").disabled = !s.ball.holder && s.phase !== "practiceResult";
+    const inFlight = !s.ball.holder && s.phase !== "practiceResult";
+    el("practiceSpot").disabled = inFlight;
+    el("practiceDifficulty").disabled = inFlight;
   }
   const call = el("screenCall"),
     stage = s.playCall?.stage ?? "ready";
@@ -912,29 +993,29 @@ function drawHud(now = performance.now()) {
   const meter = el("meter");
   meter.hidden = !cue;
   if (cue) {
-    meter.dataset.phase = cue.phase;
+    const pull = inputs.getPullGesture();
+    const ready = !pull || pull.armed;
+    const late = pressured || cue.phase === "late";
+    meter.dataset.phase = late ? "late" : ready ? "set" : "start";
     text(
       el("meterLabel"),
-      cue.phase === "set"
-        ? dunk
-          ? "Finish!"
-          : "Lift!"
-        : cue.phase === "late"
-          ? "Late"
+      late
+        ? "Lift now"
+        : !ready
+          ? dunk
+            ? "Swipe ↑"
+            : "Pull ↓"
           : dunk
-            ? "Takeoff"
-            : "Rise",
+            ? "Lift to dunk"
+            : "Lift to shoot",
     );
-    el("releaseMarker").style.left = (100 * cue.progress).toFixed(1) + "%";
-    el("releaseBand").style.left = (100 * cue.start).toFixed(1) + "%";
-    el("releaseBand").style.width = (100 * (cue.end - cue.start)).toFixed(1) + "%";
   }
   el("courtCall").hidden = !lastCall || s.elapsed - lastCall.time >= 1.0;
   const feedback = s.shotFeedback?.text ?? (s.elapsed < feedbackUntil ? feedbackText : "");
   el("feedback").classList.toggle("underPressure", pressured);
   text(
     el("feedback"),
-    pressured ? "Release now" : cue ? "" : practice?.resetAt != null ? practice.feedback : feedback,
+    cue ? "" : pressured ? "Release now" : practice?.resetAt != null ? practice.feedback : feedback,
   );
 }
 function scoringCall(event) {
@@ -989,16 +1070,6 @@ function consumeEvents() {
     }
     lastEvent = s.lastEvent.id;
   }
-  if (
-    s.ball.holder &&
-    s.phase === "live" &&
-    s.shotPower == null &&
-    !s.releaseCue &&
-    s.elapsed - lastBounce > 0.56
-  ) {
-    audio.dribble();
-    lastBounce = s.elapsed;
-  }
 }
 function finish() {
   const s = match.state;
@@ -1021,12 +1092,10 @@ function finish() {
     }
     tape = null;
   } else if (config.type === "daily") {
-    const records = dailyRecords(),
-      old = records[config.dateKey];
-    if (!old || s.score[0] - s.score[1] > old.home - old.away)
-      records[config.dateKey] = { home: s.score[0], away: s.score[1] };
-    const keys = Object.keys(records).sort().slice(-40);
-    saveSetting(dailyLogKey, Object.fromEntries(keys.map((k) => [k, records[k]])));
+    saveSetting(
+      dailyLogKey,
+      recordDailyFinish(dailyRecords(), config.dateKey, config.difficulty, s.score),
+    );
   }
   const closingCall =
     lastCall?.team === (won ? 0 : 1) && s.elapsed - lastCall.time < 0.85 ? lastCall.phrase : "";
@@ -1082,6 +1151,8 @@ function finish() {
   el("resultsView").innerHTML =
     '<div class="screenHead"><div><p class="eyebrow">' +
     escapeHtml(config.label) +
+    " · " +
+    difficultyName(config.difficulty) +
     " · Final</p><h1>" +
     escapeHtml(won ? config.home.name : config.away.name) +
     " wins</h1>" +
@@ -1204,6 +1275,7 @@ function frame(now) {
       away: config.away,
       time: match.state.elapsed,
       attract: !playing,
+      floorContact: playing && audio.syncDribble(match.state),
       camera: playing ? camera : "follow",
       reducedMotion: motion.matches,
       quality: coarse.matches ? "low" : "high",
@@ -1268,7 +1340,7 @@ const actions = {
     if (g.type === "daily") startGame(g);
     else quick(g.home, g.away, g.quarterSeconds);
   },
-  shareDaily: () => invite(config.dateKey, finalState.state.score),
+  shareDaily: () => invite(config.dateKey, finalState.state.score, config.difficulty),
   card: () => {
     if (finalState) {
       const { state: s, game: g } = finalState;
@@ -1280,15 +1352,25 @@ const actions = {
         chemistry: s.chemistry?.map((team) => team.value),
         modeTitle: g.label,
         dateKey: g.dateKey,
-        detail: top.name + " · " + top.points + " PTS",
+        detail: difficultyName(g.difficulty) + " · " + top.name + " · " + top.points + " PTS",
       });
     }
   },
 };
+el("hubDifficulty").addEventListener("change", (event) => {
+  setDifficulty(event.target.value);
+  updateHubDaily();
+});
+el("practiceDifficulty").addEventListener("change", (event) => {
+  if (!practice) return;
+  setDifficulty(event.target.value);
+  beginPractice(practice.spot);
+});
 el("practiceSpot").addEventListener("change", () => {
   if (practice) {
     practice.feedback = "";
     respot(el("practiceSpot").value);
+    el("arena").focus({ preventScroll: true });
   }
 });
 for (const type of ["pointerup", "keydown"])
@@ -1336,6 +1418,7 @@ window.addEventListener("storage", (event) => {
       FRANCHISE_SAVE_KEY,
       LEGACY_FRANCHISE_SAVE_KEY,
       CHECKPOINT_KEY,
+      SHOOTING_CHECKPOINT_KEY,
       PRESSURE_CHECKPOINT_KEY,
       CHEMISTRY_CHECKPOINT_KEY,
       LEGACY_CHECKPOINT_KEY,
@@ -1360,4 +1443,8 @@ if (location.hash.startsWith("#friend=")) {
 else if (route.get("mode") === "quick") quickMenu();
 else if (route.get("mode") === "franchise") office();
 else if (route.get("mode") === "comeback") actions.playToday();
-else if (route.get("mode") === "shootaround") beginPractice(route.get("spot") ?? "rim");
+else if (route.get("mode") === "shootaround")
+  beginPractice(
+    route.get("spot") ?? "rim",
+    route.has("difficulty") ? readChallengeDifficulty(location.href) : difficulty,
+  );

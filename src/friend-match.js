@@ -282,6 +282,7 @@ export function courtPacket(s, afterEvent) {
     score: s.score,
     catchId: s.catchId,
     elapsed: round(s.elapsed),
+    bounceAt: s.bounceAt == null ? null : round(s.bounceAt),
     ball: { x: round(s.ball.x), y: round(s.ball.y), z: round(s.ball.z), holder: s.ball.holder },
     shotPower: s.shotPower,
     shotGuide: s.shotGuide,
@@ -309,6 +310,7 @@ export function applyCourt(s, m) {
     !integer(m.catchId) ||
     !number(m.elapsed) ||
     m.elapsed < s.elapsed - 0.001 ||
+    !maybe(m.bounceAt, (time) => number(time) && time >= 0 && time <= m.elapsed) ||
     !m.ball ||
     !["x", "y", "z"].every((k) => number(m.ball[k]))
   )
@@ -384,6 +386,7 @@ export function applyCourt(s, m) {
     "score",
     "catchId",
     "elapsed",
+    "bounceAt",
     "ball",
     "shotPower",
     "shotGuide",

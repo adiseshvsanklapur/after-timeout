@@ -27,7 +27,11 @@ export function measurePull(originX, originY, x, y, travel, kind = "jump") {
     y,
     travel: distance,
     power: clamp(dy / distance, 0, 1),
-    aim: clamp((dunk ? x - originX : originX - x) / (distance * 0.7), -1, 1),
+    // Dunk style follows the direction of the swipe at any reach. Use its
+    // arming distance as the minimum divisor while the finger is still.
+    aim: dunk
+      ? clamp((x - originX) / Math.max(threshold, dy), -1, 1)
+      : clamp((originX - x) / (distance * 0.7), -1, 1),
     armed: dy >= threshold,
   };
 }

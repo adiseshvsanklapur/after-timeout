@@ -2,13 +2,13 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "ef41ed0f3ec9c978";
+const RELEASE = "cba6de09c635f590";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
-  "sha256-D9qMt6GuhNjEg4UYJcvL/yo3l3w5PnsQwSVr9SrWYQk=",
-  "sha256-mWT16XJvrUJ3OFkIRmoB2tv4RdapOdhantca3LwIrFI=",
-  "sha256-bZJHQ0nrTcYxaOGnJdHlCyLUbW5NCMiFQiRszfUeJrc=",
+  "sha256-5426rlQyoOq90Cnfl5/7ixBaT6T3N8xdCra/G/hHhWM=",
+  "sha256-P5MKFdcrK8j7oxmFm0nVr+DGF2UGYFQQFRf3ljEMSOU=",
+  "sha256-PNYp+R9eqsne5+C/4qjllj217T4xRsvdJz+oq5I1mtE=",
   "sha256-RacuJhj+4m+RP4zPeEBUKfQXSfv9YhgT1FqmubkWrJw=",
   "sha256-tsO6RXHVOTkfYRHYyftwro4/bC3muaTp3kBm+XzcTv0=",
   "sha256-fd4wf6iH/GX/WDDPrad6fezF2ujTyBbJ05uj8a8cTtc=",
@@ -17,24 +17,24 @@ const INTEGRITIES = [
   "sha256-fPpZ+EJlpjqyRJOqtb7FjQm6bINFg3MwpXYeNCE/Pms=",
   "sha256-dx5DqSH2mSsCvqSUxIucnHYGXr8nULmbUJ5eqU+J5nU=",
   "sha256-c+wjEnJIjL2OsZt9KtuFJnPzNYV1kHWLCsIK2ffzwx0=",
-  "sha256-/oavKVgVM2zHjyeCSnwAcBxPzLNXEIQC+eF+zZZ7KrQ=",
-  "sha256-Hs3iybL1kuxEwfPVMclr6RVlgKO7Tm0W1jLLxfStHFE=",
+  "sha256-u7l2YwqJa+4hx7cX6RMJyfYWd7qaAAz7dIVCsqA1Jzo=",
+  "sha256-EHWQw0vYLkI1WfvThUfth1ahAzqiXzm/Q2Woiqoh4GI=",
   "sha256-320IcKgtV2ScuO/KFdTYJVlhnXVRFqLxA92AfMNQKUA=",
-  "sha256-ZFmTxxMjivNh9x28nApfNnM6FsItne4a29iPOPfbYiU=",
-  "sha256-yEq29NnMQsFGXSRyPw2aeidqm6CLc8m7YNaA/0ba3ww=",
+  "sha256-SXIjmjBczbUOWNy1sGUDaRM7YL1A3zdyqU+Nf/+u2qA=",
+  "sha256-FD8GIjQZkdA+0a65wsS5S+xCGTSotMBNGhIkAbSmEHk=",
   "sha256-oDlx6cxxy+eoybMdLWwjs59GjlcHpp8qfEor9qRAKtg=",
   "sha256-LXTZhPJtMSE8WKlq0kL79L6WWE/3vccYhZURZByNTek=",
-  "sha256-WXermqmb9lIxJCW8P0MbdemgYAPYKoiGNNfRuX2orhc=",
+  "sha256-YqPBIzqjJvS4dTSO1s3dBvTqyPFh+7HYiOoUSLQJfP0=",
   "sha256-DyZhMSO82DWIk8N/yi7UpxzojWpbgj0LxGAUv6adFUw=",
-  "sha256-SDn9nDefFwRIDaOSE6EKNx7gpg/D2k7WR79AJIzV5lA=",
-  "sha256-pjUmF/z9zyB3jv3L5UoTyhR0Nl+QFFsxSIwkOlqIgkQ=",
+  "sha256-qS7kNuH4XLVH9C9OIloB52IA+OHqPc9Dx2ThVZLsg+s=",
+  "sha256-/MzF0M8jK6QKu+cjvkKRewND4Zgf4f5/hW/hgPGUMRo=",
   "sha256-sBayPdJnLJRgOz5fOLFPiVjCtGj2SS4HjVgn3hDUn7Q=",
   "sha256-0QhVWbX/fckOezbHUfGcwM16CkY7GYkshOB63BXqASQ=",
-  "sha256-WOC9QfFFisBRZnjgeii77YY5vS7yrQ0SvskfpC0Mdu0=",
-  "sha256-bURHAo+t+JRMQw7/+n4E1Rxy+LWhb0giQkfLtWnBjWU=",
-  "sha256-slwUrsaNYiDkkpsIJa7LTcNtSvPyrSh5f5FM8UfxmIY=",
+  "sha256-TDzVEDQNY8wZhnb+D8cJPxWFZmTQ20sF7JLah7FV8vE=",
+  "sha256-oPIKpg9zz3WzKkPba826uA9vFOUHax7IJFKSvHASILg=",
+  "sha256-Eop7+r9zYvGqwINlbXzrJzS2qiTdLcebs9RQeIKeJ4U=",
   "sha256-hacMXIrS4lRS8MadpXwOjwcz1fddUhilbSdpCSIzmYw=",
-  "sha256-3DzHuD7fcWoLf5EYAB4aQ+LmaQX5o7a7Qd068xf8agY=",
+  "sha256-3GKnZVwj800RYhy0/fEg+QzfOypFb121tkIYGDfD8y4=",
 ];
 const FILES = [
   "index.html",

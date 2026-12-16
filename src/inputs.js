@@ -1,3 +1,4 @@
+import { pullShotGuide } from "./engine.js";
 import { measurePass, measurePull, shotTravel } from "./gesture.js";
 
 const BINDINGS = new Map([
@@ -220,8 +221,10 @@ export function createInputs({
   }
 
   function shotCommand(gesture, phase) {
-    const { kind, power, aim } = gesture.value;
-    const sample = { phase, power, aim };
+    const { kind, power, aim, armed } = gesture.value;
+    // Once the grip says lift, a short straight flick has enough power for
+    // the shot. Keep the full upward range for choosing a dunk style.
+    const sample = { phase, power: armed ? Math.max(power, pullShotGuide().target) : power, aim };
     if (kind === "dunk") sample.kind = "dunk";
     return sample;
   }

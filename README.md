@@ -2,7 +2,7 @@
 
 Down three. Forty-five seconds. You have the ball. Play five-on-five in the Rimwake House League, then give a friend the same comeback and a score to beat.
 
-**[Play the daily comeback](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today)** · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the dunk drill](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
+**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the dunk drill](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
 
 ![Backspin completes three passes and an assisted basket against Slipstream, raising team chemistry from 0 to 28](media/gameplay.webp)
 
@@ -16,11 +16,11 @@ At **100 chemistry**, a pass can travel **12% faster**. An open shot released wi
 
 ## One possession
 
-Start with a wing three in **Shootaround**. Pull down to the distance notch, center the arc, and lift when the release marker enters the mint band. A leftward draw sends the shot right. Slide back to the starting point and lift to cancel. On a clean release, the shooter’s rating, distance, defender and any catch-and-shoot chemistry bonus still affect the outcome.
+Start with a wing three in **Shootaround**. Pull the ball grip down and lift in one motion. The shooter supplies the distance. A roughly straight stroke lines up the jumper. Return your thumb to its starting point and lift to cancel.
 
-The release band passes once per gather. In a match the left stick still works, and defensive pressure gives you about **1.6–2.1 seconds** before a turnover. **Release now** appears in the last 0.65 seconds. In Shootaround you can stay on the ball after a late gather and reset for another try.
+Within **2.15 metres** of the basket, the grip changes to **Dunk ↑**. A short upward swipe finishes with two hands, a long straight swipe throws a tomahawk, and a diagonal upward swipe goes for a reverse. Each has its own animation and call. A made three gets **BANG!**, a made two gets **CASH!**. If sound is on, each dribble thud uses the same floor contact as the visible ball.
 
-Within **2.15 metres** of the rim the grip changes to **Dunk ↑**. Swipe upward and lift in the finish band. A controlled straight swipe produces a two-hand dunk. Full straight extension earns a tomahawk, and a committed diagonal swipe earns a reverse when timed well. A defender can block the attempt. On a make, both courts see the finish callout and hear its rim impact if sound is enabled. Jumpers have their own release and net sounds, with **BANG!** for a made three and **CASH!** for a made two.
+Choose **Easy**, **Medium** or **Hard** from the game menu or Quick Game. The targets are about **90%, 75% and 50%** on an ordinary open look. The ball handler’s rating, defense, chemistry and range affect the result. All three modes use the same gesture. Holding the ball in a gather gives the defense about **1.6–2.1 seconds** to take it. Shootaround lets you change difficulty and starts a fresh count for the new setting.
 
 Tap Pass to find an available teammate, or flick from Pass toward a teammate while driving in a different direction. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
 
@@ -31,9 +31,9 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 | Mode | What carries over |
 | --- | --- |
 | **Shootaround** | Choose a close jumper, elbow jumper, wing three or dunk drill. Every attempt uses the live shooting rules and the session keeps a make/attempt count. |
-| **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved on this device. Choose **Challenge a friend** after the buzzer. Their link displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
+| **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Challenge a friend** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the two clubs and 45-, 60-, or 90-second quarters. Tied games go to overtime. |
-| **Franchise** | In **Season**, play or resume the next fixture and see all five opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. The top four play for the title. |
+| **Franchise** | In **Season**, play or resume the next fixture and see all five opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. The top four play for the title. A fixture in progress keeps its original difficulty when resumed. |
 
 The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic.
 
@@ -41,7 +41,7 @@ The arcade rules include a 24-second shot clock, directional passing, drives, co
 
 1. Open **Quick game → Play a friend → Host a game** and share the invite privately. Keep the original tab open.
 2. The other player opens the invite, taps **Create reply**, and sends the reply code back.
-3. The host pastes the code and taps **Connect & play**. Each player sees their own club in green and controls it on offense and defense. Opening a timeout pauses the game for both players. Leaving ends the exhibition.
+3. The host pastes the code and taps **Connect & play**. The host sets the difficulty for both sides. Each player sees their own club in green and controls it on offense and defense. Opening a timeout pauses the game for both players. Leaving ends the exhibition.
 
 The invite expires after five minutes. Both browsers connect directly using a WebRTC data channel. A STUN server helps discover routes. Some school, work or carrier networks need a relay, which this release does not provide. If a connection fails, try the same Wi-Fi or another network and create a fresh invite. The host runs the simulation and sends the other player the court, clock, events and box score.
 
@@ -51,10 +51,10 @@ Play upright on a phone or use the centered portrait court on desktop. The movem
 
 | Desktop | Action |
 | --- | --- |
-| Mouse / pen | Drag down for a jumper or up at the rim, then lift in the mint band. Start on the ball grip or court. |
+| Mouse / pen | Pull down for a jumper or swipe up at the rim, then lift. Start on the ball grip or court. |
 | WASD / arrows | Move relative to the camera and aim passes |
 | J | Pass or switch defender |
-| K / Space | Hold and release in the mint band. At the rim, add Shift for a tomahawk or lateral movement for a reverse. Tap to contest on defense. |
+| K / Space | Tap to shoot or dunk. At the rim, add Shift for a tomahawk or lateral movement for a reverse. Tap to contest on defense. |
 | L / Shift | Drive or steal with L. Hold Shift to sprint. |
 | Q | Call a high pick-and-roll |
 | P / Esc | Pause |
@@ -63,7 +63,7 @@ Rimwake can be added to the home screen from a supporting browser. After the fir
 
 ## Run and test
 
-To play from a downloaded copy, keep the repository folder together and open `index.html` in a browser. **Play the comeback** starts today's fourth quarter from disk. Shared challenges link to the public game.
+To play from a downloaded copy, keep the repository folder together and open `index.html` in a browser. **Daily comeback** starts today's fourth quarter from disk. Shared challenges link to the public game.
 
 For development, serve the repository root with Python 3 and open [the local game](http://127.0.0.1:8000/).
 

@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAudio } from "../src/audio.js";
+import { BALL_RADIUS, createMatch, viewForSide } from "../src/engine.js";
+import { applyCourt, courtPacket } from "../src/friend-match.js";
+import { TEAMS } from "../src/franchise.js";
+
+const step = 1 / 60;
+const fixture = { home: TEAMS[0], away: TEAMS[1], multiplayer: true, seed: 104 };
+
+test("floor contacts survive speed changes, different display rates and mirrored court snapshots", () => {
+  const match = createMatch(fixture);
+  const views = [1, 2, 3, 4].flatMap((stride) =>
+    [false, true].map((remote) => ({
+      stride,
+      remote,
+      audio: createAudio(),
+      state: remote ? viewForSide(createMatch(fixture).state, 1) : match.state,
+      seen: [],
+    })),
+  );
+  const contacts = [];
+  let y = match.state.ball.y;
+  for (const view of views) assert.equal(view.audio.syncDribble(view.state), false);
+  for (let i = 1; i <= 420; i++) {
+    const s = match.update(step, i > 120 && i <= 240 ? { z: 1, sprint: true } : {});
+    assert.equal(s.catchId, 1);
+    if (s.bounceAt === s.elapsed) {
+      assert.equal(s.ball.y, BALL_RADIUS);
+      contacts.push(Math.round(s.elapsed * 1000));
+    }
+    assert.ok(Math.abs(s.ball.y - y) < 0.32, "cadence changes preserve the ball's arc");
+    y = s.ball.y;
+    for (const view of views) {
+      if (i % view.stride) continue;
+      if (view.remote) {
+        const packet = JSON.parse(JSON.stringify(courtPacket(viewForSide(s, 1), 0)));
+        assert.ok(applyCourt(view.state, packet));
+      }
+      if (view.audio.syncDribble(view.state)) {
+        view.seen.push(Math.round(view.state.bounceAt * 1000));
+        assert.ok(view.state.elapsed - view.state.bounceAt < view.stride * step + 0.001);
+      }
+    }
+  }
+  assert.ok(contacts.length >= 13);
+  for (const view of views) assert.deepEqual(view.seen, contacts);
+});
+
+test("catches, gathered shots, passes, dead balls and resumed frames do not replay a thud", () => {
+  const match = createMatch(fixture);
+  const audio = createAudio();
+  const next = (controls) => audio.syncDribble(match.update(step, controls));
+  for (let i = 0; i < 13; i++) assert.equal(next({}), false);
+  for (let i = 0; i < 35; i++) assert.equal(next({ shoot: true }), false);
+  assert.equal(match.state.bounceAt, null);
+  assert.equal(next({ cancelShot: true }), false);
+  for (let i = 0; i < 10; i++) assert.equal(next({}), false);
+  assert.equal(next({ pass: true }), false);
+  for (let i = 0; i < 60 && !match.state.ball.holder; i++) assert.equal(next({}), false);
+  assert.equal(match.state.catchId, 2);
+  for (let i = 0; i < 6; i++) assert.equal(next({}), false);
+  let hit = false;
+  for (let i = 0; i < 30 && !hit; i++) hit = next({});
+  assert.ok(hit);
+  const s = match.state;
+  audio.resetDribble();
+  assert.equal(audio.syncDribble(s), false);
+  assert.equal(audio.syncDribble({ ...s, phase: "practiceResult" }), false);
+  assert.equal(audio.syncDribble({ ...s, catchId: 3 }), false);
+  assert.equal(audio.syncDribble({ ...s, catchId: 3, elapsed: s.elapsed + 1 }), false);
+  const peer = viewForSide(s, 1);
+  const packet = courtPacket(peer, 0);
+  assert.equal(applyCourt(peer, { ...packet, bounceAt: packet.elapsed + 1 }), false);
+});
+
+test("duplicate paints and mute preserve the contact pose and play each audible bounce only once", (t) => {
+  const original = globalThis.AudioContext;
+  t.after(() => {
+    if (original === undefined) delete globalThis.AudioContext;
+    else globalThis.AudioContext = original;
+  });
+  let thuds = 0;
+  const param = {
+    cancelScheduledValues() {},
+    setTargetAtTime() {},
+    setValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+  };
+  const node = () => ({ connect() {}, disconnect() {} });
+  globalThis.AudioContext = class {
+    state = "running";
+    currentTime = 0;
+    sampleRate = 8000;
+    createGain = () => ({ ...node(), gain: param });
+    createBiquadFilter = () => ({ ...node(), frequency: {}, Q: {} });
+    createBuffer = (_, size) => ({ getChannelData: () => new Float32Array(size) });
+    createBufferSource = () => ({
+      ...node(),
+      start() {},
+      stop() {
+        this.onended?.();
+      },
+    });
+    createOscillator = () => ({
+      ...this.createBufferSource(),
+      frequency: param,
+      start: () => thuds++,
+    });
+  };
+  const audio = createAudio();
+  const s = { phase: "live", ball: { holder: "guard" }, catchId: 5, elapsed: 1, bounceAt: 0.9 };
+  audio.unlock();
+  assert.equal(audio.syncDribble(s), false);
+  s.elapsed = s.bounceAt = 1.05;
+  assert.equal(audio.syncDribble(s), true);
+  assert.equal(audio.syncDribble(s), true);
+  assert.equal(thuds, 1);
+  audio.setEnabled(false);
+  s.elapsed = s.bounceAt = 1.13;
+  assert.equal(audio.syncDribble(s), true);
+  audio.setEnabled(true);
+  assert.equal(audio.syncDribble(s), true);
+  assert.equal(thuds, 1);
+  // A stalled renderer cannot replay the latest historical sound on return.
+  s.elapsed = s.bounceAt = 1.84;
+  assert.equal(audio.syncDribble(s), false);
+  assert.equal(thuds, 1);
+});

@@ -1,7 +1,9 @@
 import { createFriendLink, readFriendOffer } from "./friend-link.js";
 
+import { DIFFICULTIES } from "./engine.js";
+
 const el = (id) => document.getElementById(id);
-const MATCH_VERSION = 2;
+const MATCH_VERSION = 3;
 const heading = (title) =>
   '<p class="smallCaps">Quick game · Head-to-head</p><h2>' + title + "</h2>";
 const status = () => '<p class="lobbyStatus" id="friendStatus" role="status"></p>';
@@ -89,7 +91,7 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
         );
         announce("Connected. Taking the floor…");
         if (side === 0) {
-          const { home, away, quarterSeconds, seed } = room.fixture;
+          const { home, away, quarterSeconds, difficulty, seed } = room.fixture;
           room.link.send({
             t: "fixture",
             version: MATCH_VERSION,
@@ -97,6 +99,7 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
             away: away.id,
             quarterSeconds,
             seed,
+            difficulty,
           });
         }
       },
@@ -114,6 +117,8 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
             !home ||
             !away ||
             home === away ||
+            typeof m.difficulty !== "string" ||
+            !Object.hasOwn(DIFFICULTIES, m.difficulty) ||
             ![45, 60, 90].includes(m.quarterSeconds) ||
             !Number.isInteger(m.seed) ||
             m.seed < 0 ||
@@ -125,7 +130,13 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
             );
             return;
           }
-          room.fixture = { home, away, quarterSeconds: m.quarterSeconds, seed: m.seed };
+          room.fixture = {
+            home,
+            away,
+            quarterSeconds: m.quarterSeconds,
+            difficulty: m.difficulty,
+            seed: m.seed,
+          };
           room.link.send({ t: "ready" });
         } else if (side === 0 && m.t === "ready") {
           room.link.send({ t: "tip" });
@@ -151,7 +162,14 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
     );
     const { home, away, quarterSeconds } = room.fixture;
     el("friendMatchup").textContent =
-      home.name + " vs " + away.name + " · " + quarterSeconds + "-second quarters";
+      home.name +
+      " vs " +
+      away.name +
+      " · " +
+      room.fixture.difficulty +
+      " · " +
+      quarterSeconds +
+      "-second quarters";
     try {
       const url = await room.link.createOffer();
       if (current !== room) return;

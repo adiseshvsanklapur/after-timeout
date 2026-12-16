@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createMatch, pullShotGuide } from "../src/engine.js";
+import { TEAMS } from "../src/franchise.js";
 import { measurePull, measurePass, shotTravel } from "../src/gesture.js";
 import { createInputs, screenToCourt } from "../src/inputs.js";
 
@@ -347,5 +349,51 @@ test("keyboard dunk charge cancels across interruptions and cannot transfer to a
   const release = h.inputs.poll();
   assert.equal(release.shoot, false);
   assert.equal(release.cancelShot, undefined);
+  h.inputs.destroy();
+});
+
+test("the first armed jumper and dunk already carry the full open-stroke accuracy", () => {
+  const h = controls();
+  for (const [kind, dy] of [
+    ["jump", 10],
+    ["dunk", -13],
+  ]) {
+    h.context.shotMode = kind;
+    h.down(h.shoot, 1, 200, 650);
+    h.move(h.shoot, 1, 200, 650 + dy);
+    assert.ok(h.inputs.getPullGesture().armed);
+    assert.equal(h.inputs.poll().pullShot.power, pullShotGuide().target);
+    h.up(h.shoot, 1, 200, 650 + dy);
+    assert.equal(h.inputs.poll().pullShot.power, pullShotGuide().target);
+    assert.equal(h.inputs.poll().pullShot, undefined);
+    h.down(h.shoot, 1, 200, 650);
+    h.up(h.shoot, 1, 200, 650 + dy / 2);
+    assert.equal(h.inputs.poll().pullShot, undefined);
+  }
+  h.inputs.destroy();
+});
+
+test("a short diagonal dunk and a long almost-straight dunk keep their intended directions", () => {
+  const h = controls();
+  h.context.shotMode = "dunk";
+  for (const [dx, dy, expectedStyle] of [
+    [13, -13, "reverse"],
+    [-13, -13, "reverse"],
+    [19, -63, "tomahawk"],
+  ]) {
+    h.down(h.shoot, 1, 220, 700);
+    h.up(h.shoot, 1, 220 + dx, 700 + dy);
+    const match = createMatch({
+      home: TEAMS[0],
+      away: TEAMS[1],
+      seed: 179,
+      practiceSpot: { x: 11, z: 0 },
+    });
+    match.update(1 / 60, h.inputs.poll());
+    assert.equal(
+      match.state.events.find((event) => event.type === "shot")?.dunkStyle,
+      expectedStyle,
+    );
+  }
   h.inputs.destroy();
 });

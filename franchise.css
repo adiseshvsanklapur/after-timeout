@@ -1,7 +1,22 @@
-/* Franchise office */
+/* The franchise shares the title screen's colors and the court's scoreboard type. */
+body:has(#franchiseView:not([hidden])) {
+  background: var(--ink);
+}
 .frontOffice {
-  max-width: 900px;
-  padding: clamp(26px, 5vw, 64px) clamp(16px, 4.2vw, 44px);
+  --ink: #f4f2e9;
+  --green: #adffca;
+  --secondary: #bacac0;
+  --rule: #3d4d44;
+  --wash: #20362c;
+  --white: #1c2924;
+  max-width: 1120px;
+  padding: clamp(22px, 4.5vw, 60px) max(clamp(18px, 4.5vw, 52px), env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(clamp(18px, 4.5vw, 52px), env(safe-area-inset-left));
+  color: var(--ink);
+  color-scheme: dark;
+}
+.frontOffice :focus-visible {
+  outline-color: var(--green);
 }
 .officeHead {
   display: flex;
@@ -10,22 +25,26 @@
   gap: 14px;
 }
 .officeKicker,
-.officeGroup {
+.officeGroup,
+.fixtureHead > span {
   margin: 0;
-  font-size: 0.69rem;
-  line-height: 1.35;
-  font-weight: 720;
-  letter-spacing: 0.09em;
+  font-size: 0.67rem;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 .officeKicker {
   color: var(--green);
 }
 .officeHead h1 {
-  margin: 5px 0 0;
-  font-size: clamp(2.4rem, 7vw, 4.5rem);
-  line-height: 1;
-  letter-spacing: -0.065em;
+  margin: 7px 0 0;
+  font:
+    italic 800 clamp(2.8rem, 7.3vw, 6rem) / 0.9 Broadcast,
+    var(--score);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 .officeSummary,
 .officeRatings {
@@ -49,53 +68,121 @@
 }
 .officeTabs {
   display: flex;
-  gap: clamp(12px, 2vw, 22px);
-  margin: clamp(15px, 3.5vw, 30px) 0 clamp(18px, 3vw, 28px);
+  margin: clamp(17px, 3vw, 32px) 0 clamp(17px, 3vw, 32px);
   border-bottom: 1px solid var(--rule);
 }
 .officeTabs button {
-  padding: 0 3px;
-  min-width: 54px;
+  min-width: 80px;
   min-height: 44px;
+  padding: 0 14px;
   margin-bottom: -1px;
   border: 0;
   border-bottom: 3px solid transparent;
   background: transparent;
   color: var(--secondary);
-  font-size: 0.93rem;
-  font-weight: 590;
+  font-size: 0.88rem;
+  font-weight: 620;
 }
 .officeTabs button[aria-selected="true"] {
   color: var(--green);
   border-bottom-color: var(--green);
-  font-weight: 750;
+}
+.officeSeason {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  column-gap: clamp(22px, 4vw, 52px);
+  row-gap: 22px;
 }
 .officeFixture {
-  background: var(--court-panel);
-  color: var(--white);
-  border-radius: 14px;
-  padding: clamp(19px, 3.7vw, 35px);
-  min-height: clamp(132px, 14vw, 175px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #486452;
+  border-radius: 8px;
+  background: linear-gradient(120deg, #223c2e, #192a22 80%);
+  padding: clamp(16px, 2.8vw, 28px);
+}
+.officeFixture::before,
+.officeFixture::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: -130px;
+  width: 265px;
+  height: 195px;
+  border: 1px solid #adffca20;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+.officeFixture::after {
+  right: -55px;
+  width: 100px;
+  height: 76px;
+  border-radius: 30% 0 0 30%;
+}
+.fixtureHead,
+.fixtureActions {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
 }
-.officeFixture .officeKicker {
-  color: var(--mint);
+.fixtureHead > span,
+.fixtureActions > span {
+  color: var(--secondary);
 }
-.officeFixture h2 {
-  font-size: clamp(1.85rem, 4.3vw, 3.2rem);
-  font-weight: 720;
-  line-height: 1.1;
-  letter-spacing: -0.055em;
-  margin: 0.22em 0 0.18em;
-  overflow-wrap: break-word;
+.fixtureHead > span {
+  letter-spacing: 0.07em;
 }
-.officeFixture p:last-child {
-  color: var(--on-dark-muted);
-  font-size: 0.84rem;
-  line-height: 1.5;
+.fixtureActions > span {
+  font-size: 0.75rem;
+}
+.fixtureTeams {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+  margin: clamp(22px, 3.4vw, 41px) 0;
+}
+.fixtureTeams > div {
+  display: grid;
+  gap: 3px;
+}
+.fixtureTeams > div:last-child {
+  text-align: right;
+}
+.fixtureTeams b {
+  font:
+    italic 800 clamp(2.65rem, 5.8vw, 5rem) / 0.8 Broadcast,
+    var(--score);
+  letter-spacing: -0.03em;
+  color: var(--green);
+}
+.fixtureTeams > div:last-child b {
+  color: var(--ink);
+}
+.fixtureTeams div span {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.fixtureVersus {
+  font:
+    italic 800 1rem/1 Broadcast,
+    var(--score);
+  color: var(--secondary);
+}
+.fixtureOutcome {
+  margin: 18px 0 6px;
+  font:
+    italic 800 clamp(2.3rem, 5vw, 3.5rem) / 0.98 Broadcast,
+    var(--score);
+  text-transform: uppercase;
+}
+.officeFixture > .officePlay {
+  margin-top: 15px;
 }
 .officePlay,
 .officeButton,
@@ -103,24 +190,23 @@
   min-height: 44px;
 }
 .officePlay {
-  flex: none;
-  color: var(--ink);
-  background: var(--mint);
+  color: #111a1b;
+  background: var(--green);
   border: 0;
-  border-radius: 7px;
-  padding: 0 1.1rem;
-  font-weight: 700;
-  font-size: 0.9rem;
+  border-radius: 4px;
+  padding: 0 14px;
+  font-weight: 720;
+  font-size: 0.88rem;
+}
+.officePlay::after {
+  content: "→" / "";
+  margin-left: 14px;
 }
 .officePlay:hover {
-  background: var(--white);
+  background: #d4ffde;
 }
-.officePlay:focus-visible {
-  outline-color: var(--mint);
-}
-.officeSection + .officeSection,
-.officeFixture + .officeSection {
-  margin-top: clamp(24px, 4vw, 38px);
+.officeSection + .officeSection {
+  margin-top: 27px;
 }
 .officeSection h2 {
   font-size: clamp(1.35rem, 2.5vw, 1.75rem);
@@ -144,7 +230,7 @@
   grid-template-columns: minmax(65px, 0.65fr) minmax(84px, 2fr) auto;
   align-items: baseline;
   gap: 8px;
-  padding: 14px 2px;
+  padding: 12px 2px;
   font-size: 0.88rem;
   line-height: 1.35;
   border-bottom: 1px solid var(--rule);
@@ -300,19 +386,17 @@
   font-weight: 700;
   padding: 0 2px;
 }
+@media (max-width: 690px) {
+  .officeSeason {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 480px) {
   .officeSummary {
     gap: 12px;
   }
   .officeSummary dt {
     font-size: 0.68rem;
-  }
-  .officeFixture {
-    display: block;
-  }
-  .officePlay {
-    margin-top: 14px;
-    width: 100%;
   }
   .officeField select {
     font-size: 1rem;

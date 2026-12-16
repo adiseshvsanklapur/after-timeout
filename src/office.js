@@ -27,6 +27,7 @@ export function mountOffice(
     onNextSeason,
     onHome,
     hasCheckpoint = false,
+    difficultyLabel = "Medium",
     saveMessage = "",
     view = {},
   },
@@ -92,7 +93,7 @@ export function mountOffice(
   const head = el("header", undefined, "officeHead");
   const clubHeading = el("div");
   clubHeading.append(
-    el("p", "Franchise / Season " + career.season, "officeKicker"),
+    el("p", "Franchise · Season " + career.season, "officeKicker"),
     el("h1", team.name),
   );
   const stats = el("dl", undefined, "officeSummary");
@@ -115,30 +116,41 @@ export function mountOffice(
   const footer = el("footer", undefined, "officeFoot");
   const status = el("span", saveMessage || "Franchise saved in this browser");
   status.setAttribute("role", "status");
-  footer.append(status, button("Back to arena", onHome, "officeBack"));
+  footer.append(status, button("Main menu", onHome, "officeBack"));
 
   function season() {
     const card = el("section", undefined, "officeFixture");
-    const copy = el("div");
     if (fixture) {
-      const label = hasCheckpoint ? "Game in progress" : "Up next";
-      const stage = fixture.stage === "regular" ? "Regular season" : "Playoffs";
-      copy.append(
-        el("p", label, "officeKicker"),
-        el("h2", "vs. " + fixture.away.name),
-        el("p", stage + " · " + fixture.roundLabel),
+      const fixtureHead = el("div", undefined, "fixtureHead");
+      fixtureHead.append(
+        el("h2", hasCheckpoint ? "Game in progress" : "Next game", "officeKicker"),
+        el("span", fixture.roundLabel),
       );
-      card.append(copy, button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "officePlay"));
+      const matchup = el("div", undefined, "fixtureTeams");
+      for (const club of [fixture.home, fixture.away]) {
+        if (club === fixture.away) matchup.append(el("span", "vs", "fixtureVersus"));
+        const side = el("div");
+        const abbreviation = el("b", club.short);
+        abbreviation.setAttribute("aria-hidden", "true");
+        side.append(abbreviation, el("span", club.name));
+        matchup.append(side);
+      }
+      const actions = el("div", undefined, "fixtureActions");
+      actions.append(
+        button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "officePlay"),
+        el("span", difficultyLabel + " difficulty"),
+      );
+      card.append(fixtureHead, matchup, actions);
     } else {
       const honor = career.honors.at(-1);
-      copy.append(
+      card.append(
         el("p", "Season " + career.season + " complete", "officeKicker"),
-        el("h2", outcomes[honor.result]),
-        el("p", clubs.get(honor.championId).name + " won the league title."),
+        el("h2", outcomes[honor.result], "fixtureOutcome"),
+        el("p", clubs.get(honor.championId).name + " won the league title.", "officeNote"),
+        button("Start season " + (career.season + 1), onNextSeason, "officePlay"),
       );
-      card.append(copy, button("Start season " + (career.season + 1), onNextSeason, "officePlay"));
     }
-    const calendar = section("Schedule", "The top four clubs advance after five games.");
+    const calendar = section("Season schedule");
     const list = el("ol", undefined, "officeSchedule");
     function addFixture(round, opponentId, result, upNext) {
       const row = el("li", undefined, upNext ? "currentFixture" : "");
@@ -146,7 +158,7 @@ export function mountOffice(
       row.append(
         el("span", round),
         el("strong", clubs.get(opponentId).name),
-        el("span", result || (upNext ? (hasCheckpoint ? "In progress" : "Up next") : "Scheduled")),
+        el("span", result || (upNext ? (hasCheckpoint ? "In progress" : "Up next") : "—")),
       );
       list.append(row);
     }
@@ -172,7 +184,9 @@ export function mountOffice(
       );
     }
     calendar.append(list);
-    content.append(card, calendar);
+    const layout = el("div", undefined, "officeSeason");
+    layout.append(card, calendar);
+    content.append(layout);
   }
 
   function playerEditor(player, isStarter) {

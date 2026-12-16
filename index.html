@@ -9,7 +9,7 @@
       content="Play head-to-head basketball with a friend, manage a Rimwake franchise, or take the final possession in the daily comeback."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Rimwake — Down three. 45 seconds." />
+    <meta property="og:title" content="Rimwake · House League Basketball" />
     <meta
       property="og:description"
       content="Six Rimwake clubs. One fourth-quarter comeback. Move the ball, build team chemistry and give a friend your score to beat."
@@ -37,7 +37,7 @@
         <button class="brand" data-act="hub" aria-label="Rimwake home">
           <img src="icon.svg" width="38" height="38" alt="" /><span>rimwake</span>
         </button>
-        <nav aria-label="Game menu">
+        <nav aria-label="Game settings">
           <button class="navLink" data-act="controls">How to play</button
           ><button class="navLink" id="sound" data-act="sound" aria-label="Toggle audio">
             Sound on
@@ -49,35 +49,60 @@
       <div id="arenaView">
         <section id="stage" aria-label="Rimwake court">
           <div class="cover" id="cover">
-            <p class="kicker"><i aria-hidden="true"></i> Rimwake House League · Daily comeback</p>
-            <h1>Down three.<br /><em>45 seconds.</em></h1>
-            <p class="heroLead">
-              You have the opening possession. Move the ball, find your shot and finish the
-              comeback.
-            </p>
-            <div class="launchRow">
+            <div class="menuTitle">
+              <p class="menuKicker">Main menu</p>
+              <h1>House <em>League</em></h1>
+            </div>
+            <nav id="hubModes" class="modeMenu" aria-label="Play modes">
+              <a class="modeMain featuredMode" data-act="quick" href="?mode=quick">
+                <span><b>Quick game</b><small>Solo or head-to-head</small></span>
+                <span class="modeArrow" aria-hidden="true">→</span>
+              </a>
+              <a class="modeMain" data-act="franchise" href="?mode=franchise">
+                <span
+                  ><b id="careerCardTitle">Franchise</b
+                  ><small id="careerCardText">Five games. Four playoff spots.</small></span
+                >
+                <span class="modeArrow" aria-hidden="true">→</span>
+              </a>
               <a
-                class="primary launch"
+                class="modeMain"
                 data-act="playToday"
                 href="https://adiseshvsanklapur.github.io/after-timeout/?mode=comeback"
               >
-                <b id="dailyButtonText">Play the comeback</b>
-                <span aria-hidden="true">→</span></a
-              ><a class="practiceLaunch" data-act="practice" href="?mode=shootaround">
-                Shootaround <span aria-hidden="true">↗</span>
+                <span
+                  ><b id="dailyButtonText">Daily comeback</b
+                  ><small>Down three with 45 seconds left.</small
+                  ><small id="dailyBest" hidden></small
+                ></span>
+                <span class="modeArrow" aria-hidden="true">→</span>
               </a>
-              <small id="dailyBest" hidden></small>
+              <a class="modeMain" data-act="practice" href="?mode=shootaround">
+                <span><b>Shootaround</b><small>Practice jumpers and dunks</small></span>
+                <span class="modeArrow" aria-hidden="true">→</span>
+              </a>
+            </nav>
+            <div class="menuSettings">
+              <div>
+                <label for="hubDifficulty">Difficulty</label
+                ><small id="hubOdds">About 75% on open looks</small>
+              </div>
+              <select id="hubDifficulty" aria-describedby="hubOdds">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
             </div>
           </div>
           <div id="courtWindow">
             <canvas
               id="arena"
               tabindex="-1"
-              aria-label="Basketball court. Move with the stick or arrow keys. Pull down for a jumper or swipe up at the rim. Lift in the release band."
+              aria-label="Basketball court. Move with the stick or arrow keys. Pull down and release for a jumper. Swipe up and release at the rim to dunk."
             ></canvas>
             <div id="arenaCredit">
-              <span class="previewDot" aria-hidden="true"></span
-              ><span id="todayMatch">Today’s matchup</span>
+              <span class="previewLabel">Today's matchup</span>
+              <b id="todayMatch"></b>
             </div>
           </div>
           <div id="liveHud" hidden>
@@ -90,6 +115,11 @@
                 <option value="elbow">Elbow jumper</option>
                 <option value="wing">Wing three</option>
                 <option value="dunk">Dunk drill</option>
+              </select>
+              <select id="practiceDifficulty" aria-label="Shootaround difficulty">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
               </select>
             </div>
             <div class="scoreWrap" id="matchScore">
@@ -151,10 +181,7 @@
             </div>
             <div id="feedback" class="feedback" role="status"></div>
             <div id="meter" hidden>
-              <span id="meterLabel">Rise</span>
-              <div class="rail" aria-hidden="true">
-                <i id="releaseBand"></i><b id="releaseMarker"></b>
-              </div>
+              <b id="meterLabel">Release</b>
             </div>
           </div>
           <div id="touchControls" hidden aria-label="Court controls">
@@ -172,7 +199,7 @@
                 ><button data-input="action" id="driveControl">Drive</button>
               </div>
               <div class="shotStation">
-                <span class="drawRail" aria-hidden="true"><i></i></span>
+                <span class="drawRail" aria-hidden="true"></span>
                 <button
                   data-input="shoot"
                   class="shotGrip"
@@ -187,24 +214,6 @@
           <div class="friendWait" id="friendWait" hidden role="status">
             <b>Your friend called timeout.</b
             ><button class="secondary" data-act="pause">Game menu</button>
-          </div>
-        </section>
-        <section id="hubModes" class="modeGrid" aria-label="More ways to play">
-          <div class="modeCard quickCard">
-            <a class="modeMain" data-act="quick" href="?mode=quick">
-              <span class="modeGlyph courtGlyph" aria-hidden="true"></span
-              ><span><b>Quick game</b><small>Play solo or head-to-head with a friend.</small></span
-              ><span class="arrow" aria-hidden="true">↗</span>
-            </a>
-          </div>
-          <div class="modeCard careerCard">
-            <a class="modeMain" data-act="franchise" href="?mode=franchise">
-              <span class="modeGlyph clubGlyph" aria-hidden="true"></span
-              ><span
-                ><b id="careerCardTitle">Franchise</b
-                ><small id="careerCardText">Take a club through a five-game season.</small></span
-              ><span class="arrow" aria-hidden="true">↗</span>
-            </a>
           </div>
         </section>
         <aside id="benchStrip" hidden aria-label="Match controls">
@@ -238,8 +247,7 @@
       <div id="modalBody"></div>
     </dialog>
     <div id="touchTrace" hidden aria-hidden="true">
-      <i class="traceAxis"></i><i class="traceTarget"></i><i class="traceString"></i
-      ><i class="traceThumb"></i>
+      <i class="traceString"></i><i class="traceThumb"></i>
     </div>
     <div id="toast" role="status"></div>
     <noscript><p class="notice">Enable JavaScript to play Rimwake.</p></noscript>

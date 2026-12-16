@@ -1,4 +1,5 @@
 import { createCourtTexture } from "./court.js";
+import { BALL_RADIUS } from "./engine.js";
 import { TEAMS } from "./franchise.js";
 import { RIMWAKE, drawWake } from "./mark.js";
 
@@ -777,7 +778,7 @@ function showBall(ctx, P, ball) {
   if (!ball || !Number.isFinite(ball.x)) return;
   const g = P(ball.x, 0, ball.z),
     p = P(ball.x, Math.max(0.08, Number(ball.y) || 0.08), ball.z),
-    r = Math.max(2.8, p.scale * 0.132);
+    r = Math.max(2.8, p.scale * BALL_RADIUS);
   ellipse(ctx, g.x + r * 0.65, g.y + r * 0.26, r * 1.12, r * 0.37, "rgba(53,29,16,.23)");
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -1022,6 +1023,9 @@ export function createArena(canvas) {
       canvas.height = h;
     }
     const time = Number.isFinite(state.elapsed) ? state.elapsed : (options.time ?? 0);
+    // A phone or peer can skip the exact physics tick at the bottom of the bounce.
+    // Give the ball and the handler's hand that contact pose on the audible frame.
+    const ball = options.floorContact ? { ...state.ball, y: BALL_RADIUS } : state.ball;
     const high = camera === "high" || camera === "wide";
     const focus = trackPossession(
       state,
@@ -1105,13 +1109,13 @@ export function createArena(canvas) {
           P,
           entity.p,
           kits[entity.p.team === 1 ? 1 : 0],
-          state.ball,
+          ball,
           time,
           state.shotPower,
           entity.p.id === dunker,
         );
       else if (entity.hoop) hoop(ctx, P, dir, ripple, flex);
-      else showBall(ctx, P, state.ball);
+      else showBall(ctx, P, ball);
     }
     if (!attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
     const call = state.playCall;
