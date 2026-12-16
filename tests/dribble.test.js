@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAudio } from "../src/audio.js";
+import { WALKOUT_PYRO_AT } from "../src/broadcast.js";
 import { BALL_RADIUS, createMatch, viewForSide } from "../src/engine.js";
 import { applyCourt, courtPacket } from "../src/friend-match.js";
 import { TEAMS } from "../src/franchise.js";
@@ -74,13 +75,13 @@ test("catches, gathered shots, passes, dead balls and resumed frames do not repl
   assert.equal(applyCourt(peer, { ...packet, bounceAt: packet.elapsed + 1 }), false);
 });
 
-test("duplicate paints and mute preserve the contact pose and play each audible bounce only once", (t) => {
+function recordAudioSources(t) {
   const original = globalThis.AudioContext;
   t.after(() => {
     if (original === undefined) delete globalThis.AudioContext;
     else globalThis.AudioContext = original;
   });
-  let thuds = 0;
+  const sources = [];
   const param = {
     cancelScheduledValues() {},
     setTargetAtTime() {},
@@ -97,17 +98,23 @@ test("duplicate paints and mute preserve the contact pose and play each audible 
     createBuffer = (_, size) => ({ getChannelData: () => new Float32Array(size) });
     createBufferSource = () => ({
       ...node(),
-      start() {},
-      stop() {
-        this.onended?.();
+      start() { sources.push(this); },
+      stop(at = 0) {
+        this.stops ??= [];
+        this.stops.push(at);
+        if (at === 0) this.onended?.();
       },
     });
     createOscillator = () => ({
       ...this.createBufferSource(),
       frequency: param,
-      start: () => thuds++,
     });
   };
+  return sources;
+}
+
+test("duplicate paints and mute preserve the contact pose and play each audible bounce only once", (t) => {
+  const sources = recordAudioSources(t);
   const audio = createAudio();
   const s = { phase: "live", ball: { holder: "guard" }, catchId: 5, elapsed: 1, bounceAt: 0.9 };
   audio.unlock();
@@ -115,15 +122,47 @@ test("duplicate paints and mute preserve the contact pose and play each audible 
   s.elapsed = s.bounceAt = 1.05;
   assert.equal(audio.syncDribble(s), true);
   assert.equal(audio.syncDribble(s), true);
-  assert.equal(thuds, 1);
+  assert.equal(sources.filter(source => source.frequency).length, 1);
   audio.setEnabled(false);
   s.elapsed = s.bounceAt = 1.13;
   assert.equal(audio.syncDribble(s), true);
   audio.setEnabled(true);
   assert.equal(audio.syncDribble(s), true);
-  assert.equal(thuds, 1);
+  assert.equal(sources.filter(source => source.frequency).length, 1);
   // A stalled renderer cannot replay the latest historical sound on return.
   s.elapsed = s.bounceAt = 1.84;
   assert.equal(audio.syncDribble(s), false);
-  assert.equal(thuds, 1);
+  assert.equal(sources.filter(source => source.frequency).length, 1);
+});
+
+test("entrance sound follows the visual jets and stops when the player skips", (t) => {
+  const sources = recordAudioSources(t);
+  const audio = createAudio();
+  audio.unlock();
+  const special = { age: 0, pyro: true };
+  audio.syncWalkout(special);
+  special.age = WALKOUT_PYRO_AT - 0.01;
+  audio.syncWalkout(special);
+  assert.equal(sources.length, 1, "only the crowd before ignition");
+  special.age = WALKOUT_PYRO_AT;
+  audio.syncWalkout(special);
+  audio.syncWalkout(special);
+  assert.equal(sources.length, 3, "a single whoosh and low thump on ignition");
+  audio.syncWalkout(null);
+  assert.ok(sources.every(source => source.stops.at(-1) === 0));
+
+  const ordinary = { age: 0, pyro: false };
+  audio.syncWalkout(ordinary);
+  ordinary.age = WALKOUT_PYRO_AT;
+  audio.syncWalkout(ordinary);
+  assert.equal(sources.length, 4, "ordinary walkouts only have the crowd");
+  audio.setEnabled(false);
+  special.age = 0;
+  audio.syncWalkout(special);
+  special.age = WALKOUT_PYRO_AT;
+  audio.syncWalkout(special);
+  audio.setEnabled(true);
+  special.age = 1;
+  audio.syncWalkout(special);
+  assert.equal(sources.length, 4, "unmuting after ignition leaves elapsed cues silent");
 });

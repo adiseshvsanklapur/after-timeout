@@ -5,9 +5,14 @@ const POSITIONS = ["PG", "SG", "SF", "PF", "C", "G", "F"];
 const ATTRIBUTES = ["shoot", "defense", "speed", "finish"];
 const MAX_RATING = 99;
 export const TRAINING_COST = 3;
-export const FRANCHISE_SAVE_KEY = "rimwake.franchise.v3";
+export const FRANCHISE_SAVE_KEY = "rimwake.franchise.v4";
+const CITY_FRANCHISE_SAVE_KEY = "rimwake.franchise.v3";
 export const PREVIOUS_FRANCHISE_SAVE_KEY = "rimwake.franchise.v2";
 export const LEGACY_FRANCHISE_SAVE_KEY = "after-timeout.franchise.v1";
+const olderSlots = [CITY_FRANCHISE_SAVE_KEY, PREVIOUS_FRANCHISE_SAVE_KEY, LEGACY_FRANCHISE_SAVE_KEY];
+export const FRANCHISE_SAVE_KEYS = [FRANCHISE_SAVE_KEY, ...olderSlots];
+// An explicitly empty slot outranks any further writes from an older release.
+const EMPTY_SLOT = "null";
 
 function club(id, name, short, roster) {
   const players = roster.map(([playerName, number, shoot, defense, speed, finish], index) =>
@@ -645,30 +650,42 @@ function validSave(career) {
   );
 }
 
-function readPrevious(storage) {
-  return (
-    safelyRead(storage.getItem(PREVIOUS_FRANCHISE_SAVE_KEY)) ??
-    safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY))
-  );
+function readSlot(storage, raw = storage.getItem(FRANCHISE_SAVE_KEY)) {
+  if (raw === EMPTY_SLOT) return null;
+  let career = safelyRead(raw);
+  for (const key of olderSlots) {
+    if (career) break;
+    career = safelyRead(storage.getItem(key));
+  }
+  return career;
+}
+
+export function franchiseWasDeleted(storage) {
+  try {
+    return storage.getItem(FRANCHISE_SAVE_KEY) === EMPTY_SLOT;
+  } catch {
+    return false;
+  }
 }
 
 export function loadFranchise(storage) {
   try {
     // Older open tabs can keep writing their slot without overwriting this
     // release's progress. Until the first modern write, see their latest save.
-    return safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ?? readPrevious(storage);
+    return readSlot(storage);
   } catch {
     return null;
   }
 }
 
-export function saveFranchise(storage, career) {
+export function saveFranchise(storage, career, { sessionOnly = false } = {}) {
   try {
     if (!validSave(career)) return false;
     const raw = storage.getItem(FRANCHISE_SAVE_KEY);
+    if (raw === EMPTY_SLOT && !sessionOnly) return false;
     const serialized = JSON.stringify(career);
     if (raw === serialized) return true;
-    const earlier = safelyRead(raw) ?? readPrevious(storage);
+    const earlier = readSlot(storage, raw);
     // The single slot belongs to the first club created on this device.
     // Reject another tab's new career or conflicting write to the same revision.
     if (
@@ -690,13 +707,37 @@ export function saveFranchise(storage, career) {
 export function replaceFranchise(storage, previous, next) {
   if (!validSave(next) || next.revision !== 0 || next.seed === previous?.seed) return "stale";
   try {
-    const latest = safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ?? readPrevious(storage);
+    const latest = readSlot(storage);
     if (JSON.stringify(latest) !== JSON.stringify(previous ?? null)) return "stale";
     storage.setItem(FRANCHISE_SAVE_KEY, JSON.stringify(next));
     return "saved";
   } catch {
     return "unavailable";
   }
+}
+
+export function deleteFranchise(storage, selected) {
+  if (!selected) return "stale";
+  try {
+    const raw = storage.getItem(FRANCHISE_SAVE_KEY);
+    if (raw === EMPTY_SLOT) return "deleted";
+    const latest = readSlot(storage, raw);
+    if (!latest || latest.teamId !== selected.teamId || latest.seed !== selected.seed ||
+        latest.revision > selected.revision ||
+        (latest.revision === selected.revision && JSON.stringify(latest) !== JSON.stringify(selected)))
+      return "stale";
+    storage.setItem(FRANCHISE_SAVE_KEY, EMPTY_SLOT);
+  } catch {
+    return "unavailable";
+  }
+  for (const key of olderSlots) {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // The authoritative empty slot already prevents fallback to this copy.
+    }
+  }
+  return "deleted";
 }
 
 function safelyRead(raw) {

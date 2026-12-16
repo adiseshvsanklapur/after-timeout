@@ -28,8 +28,14 @@ export function mountRunMap(root, store, page, play, showCircuit, goHome) {
   nav.append(button("← Home", goHome, "resultHome"));
   const hero = el("header", undefined, "runMapHero");
   hero.append(el("p", "The Run  /  Circuit " + page, "eyebrow"), el("h1", "Court map"));
-  const subtitle = el("p", "Check at the arc. Win to advance. Replay a cleared court for all three marks.");
-  hero.append(subtitle);
+  const subtitle = el("p", "Six short fourth quarters. A win opens the next court.");
+  const rules = el("details", undefined, "runRules");
+  rules.append(
+    el("summary", "How to play The Run"),
+    el("p", "You control Backspin. Start with the ball and finish the fourth quarter ahead. A tie goes to overtime. After a defensive stop, the new offense starts at the three-point line."),
+    el("p", "A win earns one mark. The listed bonus and the winning margin can earn two more. Replay any cleared court to collect the rest."),
+  );
+  hero.append(subtitle, rules);
   if (page < active.circuit) hero.append(circuitPennant(doc, store, page));
   const courts = el("ol", undefined, "runCourts");
   for (let i = 1; i <= CIRCUIT_SIZE; i++) {
@@ -45,7 +51,7 @@ export function mountRunMap(root, store, page, play, showCircuit, goHome) {
       el("p", fixture.away.name + " · " + runSituation(fixture)),
     );
     if (stage === current) {
-      body.append(el("small", fixture.difficulty.toUpperCase() + " · " + fixture.objective));
+      body.append(el("small", fixture.difficulty.toUpperCase() + " · Bonus: " + fixture.objective));
     }
     item.append(order, body);
     if (stage <= current) {

@@ -26,6 +26,8 @@ import {
   loadFranchise,
   saveFranchise,
   replaceFranchise,
+  deleteFranchise,
+  franchiseWasDeleted,
   nextFixture,
   recordResult,
   getTeam,
@@ -33,9 +35,7 @@ import {
   trainPlayer,
   rotatePlayer,
   startNextSeason,
-  FRANCHISE_SAVE_KEY,
-  LEGACY_FRANCHISE_SAVE_KEY,
-  PREVIOUS_FRANCHISE_SAVE_KEY,
+  FRANCHISE_SAVE_KEYS,
 } from "./franchise.js";
 import { HIGHLIGHTS } from "./highlights.js";
 import { createSignatureBook } from "./signature-book.js";
@@ -50,7 +50,7 @@ import {
   rivalsCourse,
 } from "./rivals.js";
 import { mountRivalsMenu } from "./rivals-menu.js";
-import { createRunStore, runFixture, runMarks, runSelection, runSituation, RUN_PREFIX } from "./run.js";
+import { CIRCUIT_SIZE, createRunStore, runFixture, runMarks, runSelection, runSituation, RUN_PREFIX } from "./run.js";
 import { mountRunMap, mountRunResult } from "./run-menu.js";
 import { createAttendance, dailySlip, readSlipTarget, shareSlip } from "./score-slip.js";
 import { createPlayerCareer } from "./combine.js";
@@ -76,6 +76,7 @@ import {
   saveTape,
   restoreMatch,
   clearTape,
+  clearFranchiseTapes,
   canExtend,
   CHECKPOINT_KEY,
   SKILL_CHECKPOINT_KEY,
@@ -553,13 +554,15 @@ function hub(clearAddress = true) {
   showScreen("hub");
 }
 function updateHubCareers() {
-  career = newerCareer() ?? career;
+  syncFranchise();
   const player = playerCareer.readSummary();
   const menu = el("hubModes");
   const choice = (mode) => menu.querySelector('[data-act="' + mode + '"]');
   const nextCourt = runFixture(runStore.next());
   text(el("runCardTitle"), nextCourt.stage === 1 ? "Play The Run" : "Continue The Run");
-  text(el("runCardText"), nextCourt.venue + " · " + runSituation(nextCourt));
+  text(el("runCardText"), nextCourt.stage === 1
+    ? "Six short fourth quarters. Win to advance."
+    : nextCourt.venue + " · Win the fourth to advance.");
   choice("franchise").hidden = !career;
   choice("player").hidden = !player;
   text(el("playerCardTitle"), player ? "Continue player career" : "Player career");
@@ -586,6 +589,28 @@ function openRunMap(page = runFixture(runStore.next()).circuit) {
 }
 function beginRun(stage = runStore.next()) {
   const fixture = runFixture(Math.min(stage, runStore.next()));
+  if (runStore.needsBriefing()) {
+    dialog(
+      '<h2>The Run</h2><p>Take over Backspin in the fourth quarter. Win to unlock the next court.</p>' +
+      '<section class="runBriefScore" aria-label="Opening situation"><small>Court ' +
+      fixture.court + ' of ' + CIRCUIT_SIZE + ' · ' + escapeHtml(fixture.venue) + '</small>' +
+      '<div><span>' + escapeHtml(fixture.home.name) + '</span><b>' + fixture.start.homeScore +
+      '–' + fixture.start.awayScore + '</b><span>' + escapeHtml(fixture.away.name) + '</span></div>' +
+      '<p>' + runSituation(fixture) + ' · Your ball</p></section>' +
+      '<p class="runBriefBonus"><b>Optional bonus</b> ' + escapeHtml(fixture.objective) + '</p>' +
+      '<button type="button" id="runTipoff" class="primary">Tip off</button>',
+      () => {
+        el("runTipoff").onclick = () => {
+          runStore.rememberBriefing();
+          startRun(fixture);
+        };
+      },
+    );
+    return;
+  }
+  startRun(fixture);
+}
+function startRun(fixture) {
   const address = menuAddress("run");
   address.searchParams.set("stage", fixture.stage);
   replaceAddress(address);
@@ -916,7 +941,8 @@ async function beginRivals() {
   if (startingRound !== launch || screen !== "rivals" || day !== rivalsDay) return;
   const saved = readRivalsRound(day);
   if (saved?.shots.length === 5) postRivalsRound(saved);
-  const run = readRivalsRound(day) ?? {
+  const pending = readRivalsRound(day);
+  const run = pending ?? {
     id: profile.publicProfile().id,
     day,
     key: runId(),
@@ -937,9 +963,9 @@ async function beginRivals() {
   persistRivalsRound(run);
   rivalsResult = null;
   rivalsNotice = "";
-  nextRivalsShot();
+  nextRivalsShot(!pending);
 }
-function nextRivalsShot() {
+function nextRivalsShot(freshRound = false) {
   const run = rivalsRound;
   if (!run) {
     openRivals(rivalsDay);
@@ -952,6 +978,7 @@ function nextRivalsShot() {
     ...station,
     label: station.label,
     ordinal: index + 1,
+    freshRound,
     recordSkillInput: true,
     type: "rivals",
   });
@@ -1026,8 +1053,6 @@ function respot(spot) {
   practice.resetAt = null;
   practice.spot = spot;
   config = { ...config, practiceSpot: practiceSpots[spot], seed: randomSeed() };
-  broadcast.begin(config, { motion: broadcastOn && !motion.matches });
-  syncBroadcast();
   updatePracticeControls();
   inputs.clear();
   match = createMatch(config);
@@ -1227,30 +1252,37 @@ async function invite(dateKey, score, mode) {
 }
 function newerCareer() {
   const disk = loadFranchise(storage);
-  return disk &&
-    (!career ||
-      disk.seed !== career.seed ||
-      disk.teamId !== career.teamId ||
+  if (!disk) {
+    if (career && career.seed !== sessionOnlySeed && franchiseWasDeleted(storage)) return null;
+    return undefined;
+  }
+  if (!career || disk.seed !== career.seed || disk.teamId !== career.teamId ||
       disk.revision > career.revision ||
-      (disk.revision === career.revision && JSON.stringify(disk) !== JSON.stringify(career)))
-    ? disk
-    : null;
+      (disk.revision === career.revision && JSON.stringify(disk) !== JSON.stringify(career))) {
+    return disk;
+  }
+  return undefined;
+}
+function syncFranchise() {
+  const latest = newerCareer();
+  if (latest === undefined) return false;
+  career = latest;
+  sessionOnlySeed = null;
+  return true;
 }
 function checkpoint() {
   if (screen !== "game" || config?.type !== "career" || !tape?.tick) return true;
-  return !newerCareer() && saveTape(storage, tape);
+  return newerCareer() === undefined && saveTape(storage, tape);
 }
 function persist(next) {
-  if (saveFranchise(storage, next)) {
+  if (saveFranchise(storage, next, { sessionOnly: sessionOnlySeed === next.seed })) {
     career = next;
     sessionOnlySeed = null;
     saveMessage = "Season saved on this device.";
     return true;
   }
-  const disk = newerCareer();
-  if (disk) {
-    career = disk;
-    saveMessage = "A newer save from another tab is active.";
+  if (syncFranchise()) {
+    saveMessage = career ? "A newer save from another tab is active." : "Franchise deleted.";
     return false;
   }
   career = next;
@@ -1263,7 +1295,7 @@ function office() {
     return;
   }
   stopFriend();
-  career = newerCareer() ?? career;
+  syncFranchise();
   if (career) openOffice();
   else chooseClub(null);
 }
@@ -1282,8 +1314,8 @@ function chooseClub(previous) {
       const expected = previous && previous.seed === sessionOnlySeed ? null : previous;
       const status = replaceFranchise(storage, expected, next);
       if (status === "stale") {
-        career = loadFranchise(storage) ?? career;
-        saveMessage = "Your franchise changed in another tab. The current season is here.";
+        syncFranchise();
+        saveMessage = "Your franchise changed in another tab.";
         if (career) openOffice();
         else hub();
         notify(saveMessage);
@@ -1309,8 +1341,8 @@ function chooseClub(previous) {
 let officeView = {};
 function openOffice() {
   tape = null;
-  career = newerCareer() ?? career;
-  if (!career) return office();
+  syncFranchise();
+  if (!career) return hub();
   if (
     screen !== "office" ||
     officeView.seed !== career.seed ||
@@ -1323,7 +1355,7 @@ function openOffice() {
   const fixture = nextFixture(career),
     saved = readTape(storage, fixture, career);
   function changeRoster(update) {
-    if (newerCareer() || readTape(storage, fixture, career)) {
+    if (newerCareer() !== undefined || readTape(storage, fixture, career)) {
       saveMessage = "The franchise was updated in another tab.";
       openOffice();
       return;
@@ -1343,7 +1375,7 @@ function openOffice() {
     difficultyLabel: difficultyName(saved ? normalizeDifficulty(saved.difficulty) : difficulty),
     saveMessage,
     onPlay: () => {
-      if (newerCareer()) {
+      if (newerCareer() !== undefined) {
         saveMessage = "The franchise was updated in another tab.";
         openOffice();
         return;
@@ -1366,7 +1398,41 @@ function openOffice() {
     onHome: hub,
   });
 }
+
+function confirmFranchiseDeletion(selected) {
+  const name = escapeHtml(getTeam(selected).name);
+  childDialog(() => dialog(
+    "<h2>Delete " + name + " franchise?</h2><p>This permanently deletes the season, roster changes and saved game on this device.</p>" +
+    '<div class="buttons"><button data-act="back" id="keepFranchise">Keep franchise</button>' +
+    '<button class="deleteFranchise" id="confirmDeleteFranchise">Delete franchise</button></div>' +
+    '<p role="status" id="deleteNotice"></p>',
+    () => {
+      el("keepFranchise").focus({ preventScroll: true });
+      el("confirmDeleteFranchise").onclick = () => {
+        const status = selected.seed === sessionOnlySeed ? "deleted" : deleteFranchise(storage, selected);
+        if (status === "unavailable") {
+          text(el("deleteNotice"), "Couldn't delete the save. Try again.");
+          return;
+        }
+        if (status === "stale") {
+          close();
+          openOffice();
+          notify("Your franchise changed. Review the current save first.");
+          return;
+        }
+        clearFranchiseTapes(storage, selected);
+        career = null;
+        sessionOnlySeed = null;
+        saveMessage = "";
+        officeView = {};
+        hub();
+        notify("Franchise deleted.");
+      };
+    },
+  ));
+}
 function gameSettings(onRestart, trigger) {
+  const selected = screen === "office" && onRestart ? career : null;
   const onCourt = screen === "game";
   if (onCourt) checkpoint();
   const inPractice = onCourt && config.type === "practice";
@@ -1392,7 +1458,7 @@ function gameSettings(onRestart, trigger) {
         : "") +
       row("sound", "Sound", "soundSetting") +
       row("camera", "Camera", "cameraSetting") +
-      row("broadcast", "Broadcast cuts", "broadcastSetting") +
+      row("broadcast", "Player entrances", "broadcastSetting") +
       row("thumbs", "Shooting hand", "thumbSetting") +
       '<button class="settingRow" data-act="controls">How to play <span aria-hidden="true">›</span></button>' +
       (document.fullscreenEnabled
@@ -1403,6 +1469,7 @@ function gameSettings(onRestart, trigger) {
           (screen === "office" ? "franchise" : "player career") +
           "</button>"
         : "") +
+      (selected ? '<button class="settingRow deleteFranchise" id="deleteFranchise">Delete franchise</button>' : "") +
       "</div>" +
       (onCourt && !dialogTrail.length
         ? '<button class="primary settingsResume" data-act="back">Resume game</button>' : ""),
@@ -1425,6 +1492,7 @@ function gameSettings(onRestart, trigger) {
           close();
           onRestart();
         };
+      if (selected) el("deleteFranchise").onclick = () => confirmFranchiseDeletion(selected);
     },
   );
   if (trigger) dialogOpener = trigger;
@@ -1582,7 +1650,7 @@ function pause() {
     '<div class="pauseSheet">' +
       header +
       summary +
-      (type === "run" ? '<p class="runTimeoutGoal"><b>' + escapeHtml(config.objective) + '</b> · Win by ' + config.winMargin + '+ for a third mark.</p>' : "") +
+      (type === "run" ? '<p class="runTimeoutGoal"><b>Win to advance.</b> Bonus marks · ' + escapeHtml(config.objective) + ' · Win by ' + config.winMargin + '+.</p>' : "") +
       '<button class="primary pauseResume" data-act="resume">Resume ' +
       (practice ? "session" : "game") +
       "</button>" +
@@ -1988,7 +2056,6 @@ function consumeEvents() {
   if (s.lastEvent && s.lastEvent.id > lastEvent) {
     for (const event of s.events) {
       if (event.id <= lastEvent) continue;
-      broadcast.observe(event, s);
       audio.event(event);
       if (config.type === "run" && event.team === 0 && ["score", "steal", "block"].includes(event.type) &&
           runMarks(config, s)[1].earned) text(el("runLiveGoal"), "✓ " + config.objective);
@@ -2058,6 +2125,12 @@ function finish() {
   let eligible = participated;
   if (config.type === "career") {
     const newer = newerCareer();
+    if (newer === null) {
+      career = null;
+      hub();
+      notify("Franchise deleted in another tab.");
+      return;
+    }
     const otherProgress = readTape(storage, config, career);
     if (newer || !canExtend(otherProgress, tape)) {
       eligible = false;
@@ -2213,6 +2286,7 @@ function requestDraw() {
 }
 function syncBroadcast() {
   const scene = broadcast.scene;
+  audio.syncWalkout(scene);
   if (displayedCut === scene) return;
   displayedCut = scene;
   const skipFocused = document.activeElement === el("skipBroadcast");
@@ -2259,7 +2333,7 @@ function frame(now) {
     return;
   }
   if (!playing && motion.matches && !drawRequested) return;
-  accumulator += dt * (playing ? broadcast.advance(dt, match.state) : 1);
+  accumulator += playing ? broadcast.playTime(dt) : dt;
   if (accumulator >= STEP) {
     const owner = playing ? shooterKey() : null;
     let input = playing ? inputs.poll() : { auto: true };
@@ -2412,7 +2486,7 @@ const actions = {
   broadcast: () => {
     broadcastOn = !broadcastOn;
     saveSetting("rimwake.broadcast", broadcastOn);
-    broadcast.setEnabled(broadcastOn && !motion.matches, config?.type);
+    if (!broadcastOn || motion.matches) endBroadcast();
     syncBroadcast();
     refreshPreferences();
   },
@@ -2538,13 +2612,25 @@ window.addEventListener("resize", () => {
   requestDraw();
 });
 motion.addEventListener("change", () => {
-  broadcast.setEnabled(broadcastOn && !motion.matches, config?.type);
+  if (!broadcastOn || motion.matches) endBroadcast();
   syncBroadcast();
   refreshPreferences();
   drawRequested = true;
   requestDraw();
 });
 window.addEventListener("storage", (event) => {
+  const franchiseChange = !event.key || FRANCHISE_SAVE_KEYS.includes(event.key);
+  if (franchiseChange && career && career.seed !== sessionOnlySeed && franchiseWasDeleted(storage)) {
+    career = null;
+    officeView = {};
+    saveMessage = "";
+    if (["office", "clubSelect"].includes(screen) ||
+        (config?.type === "career" && ["game", "results"].includes(screen))) {
+      hub();
+      notify("Franchise deleted in another tab.");
+      return;
+    }
+  }
   if (
     !event.key ||
     event.key.startsWith(PROFILE_PREFIX) ||
@@ -2558,14 +2644,12 @@ window.addEventListener("storage", (event) => {
     if (screen === "runMap") openRunMap(mapCircuit);
   }
   if (event.key === PLAYER_CAREER_KEY && screen === "player") playerCareer.refresh();
-  if (screen === "hub" && [PLAYER_CAREER_KEY, FRANCHISE_SAVE_KEY, PREVIOUS_FRANCHISE_SAVE_KEY, LEGACY_FRANCHISE_SAVE_KEY].includes(event.key)) {
+  if (screen === "hub" && (event.key === PLAYER_CAREER_KEY || franchiseChange)) {
     updateHubCareers();
   }
   if (
     [
-      FRANCHISE_SAVE_KEY,
-      LEGACY_FRANCHISE_SAVE_KEY,
-      PREVIOUS_FRANCHISE_SAVE_KEY,
+      ...FRANCHISE_SAVE_KEYS,
       CHECKPOINT_KEY,
       SKILL_CHECKPOINT_KEY,
       AIM_CHECKPOINT_KEY,

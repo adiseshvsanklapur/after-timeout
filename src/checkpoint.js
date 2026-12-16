@@ -270,6 +270,16 @@ export function saveTape(storage, tape) {
   }
 }
 export function clearTape(storage, fixtureId, revision) {
+  const id = canonicalFixtureId(fixtureId);
+  removeTapes(storage, (fixture, saved) => fixture === id && saved.revision === revision);
+}
+
+export function clearFranchiseTapes(storage, career) {
+  const prefix = career.teamId + "-" + career.seed + "-";
+  removeTapes(storage, (fixture) => fixture.startsWith(prefix));
+}
+
+function removeTapes(storage, matches) {
   for (const key of [
     CHECKPOINT_KEY,
     SKILL_CHECKPOINT_KEY,
@@ -282,11 +292,7 @@ export function clearTape(storage, fixtureId, revision) {
   ]) {
     try {
       const saved = JSON.parse(storage.getItem(key));
-      if (
-        typeof saved?.fixture === "string" &&
-        canonicalFixtureId(saved.fixture) === canonicalFixtureId(fixtureId) &&
-        saved.revision === revision
-      )
+      if (typeof saved?.fixture === "string" && matches(canonicalFixtureId(saved.fixture), saved))
         storage.removeItem(key);
     } catch {
       /* A corrupt or inaccessible checkpoint has no resumption path. */

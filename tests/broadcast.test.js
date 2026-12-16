@@ -1,127 +1,147 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { broadcastCamera, createBroadcast, deservesCut, entrancePose } from "../src/broadcast.js";
+import {
+  broadcastCamera,
+  createBroadcast,
+  entrancePose,
+  WALKOUT_JETS,
+  WALKOUT_PYRO_AT,
+} from "../src/broadcast.js";
 import { createMatch } from "../src/engine.js";
 import { runFixture } from "../src/run.js";
+import { rivalsCourse } from "../src/rivals.js";
 
 const fixture = runFixture(1);
-const matchState = () => createMatch(fixture).state;
-const shot = { type: "shot", team: 0, playerId: matchState().players[0].id, points: 2 };
-function released() {
-  const state = matchState();
-  state.ball.holder = null;
-  state.elapsed = 4;
-  return state;
-}
+const freshStation = {
+  ...rivalsCourse("2026-12-15")[0],
+  type: "rivals",
+  freshRound: true,
+  ordinal: 1,
+};
 
-test("walk-on poses and camera never alter the live lineup or match clock", () => {
-  const b = createBroadcast(),
-    state = matchState(),
-    original = structuredClone(state);
-  b.begin({ ...fixture, rivalry: "Bay rivalry" });
-  assert.equal(b.scene.rivalry, "Bay rivalry");
-  assert.equal(b.advance(0.25, state), 0);
-  const early = entrancePose(state, b.scene);
-  assert.notDeepEqual(
-    early.players.map((p) => [p.x, p.z]),
-    state.players.map((p) => [p.x, p.z]),
+test("a new match walks out once; from tipoff through every release the full frame interval reaches play", () => {
+  const b = createBroadcast();
+  const state = createMatch(fixture).state;
+  const original = structuredClone(state);
+  b.begin(fixture);
+  assert.equal(b.scene.pyro, false);
+  const start = entrancePose(state, b.scene);
+  assert.equal(b.playTime(0.77), 0);
+  const next = entrancePose(state, b.scene);
+  const lead = next.players[0],
+    first = start.players[0];
+  assert.ok(lead.x > first.x && lead.z > first.z);
+  assert.ok(
+    Math.cos(lead.heading) * (lead.x - first.x) + Math.sin(lead.heading) * (lead.z - first.z) > 1,
   );
-  assert.equal(early.ball, null);
-  assert.equal(b.advance(0.85, state), 0);
-  const later = entrancePose(state, b.scene);
-  assert.ok(Math.abs(later.players[0].z) < Math.abs(early.players[0].z));
+  assert.ok(lead.z > next.players[1].z && next.players[1].z > next.players[3].z);
+  assert.equal(next.ball, null);
   assert.deepEqual(state, original);
-  assert.equal(b.advance(2, state), 1);
+  assert.ok(Math.abs(b.playTime(2) - 0.12) < 1e-8);
+  for (let i = 0; i < 300; i++) assert.equal(b.playTime(1 / 60), 1 / 60);
   assert.equal(b.scene, null);
   b.begin(fixture);
-  assert.equal(b.scene, null);
-});
-
-test("walk-ons and automatic cuts respect reduced motion, head-to-head and drills", () => {
-  const b = createBroadcast(),
-    state = released();
-  for (const type of ["friend", "practice", "rivals", "combine"]) {
-    b.begin({ ...fixture, type });
-    b.observe({ ...shot, dunk: true }, state);
-    assert.equal(b.scene, null, type);
-    assert.equal(b.advance(0.25, state), 1);
-  }
-  b.begin(fixture, { motion: false });
-  b.observe({ ...shot, dunk: true }, state);
-  assert.equal(b.scene, null);
-  b.begin(fixture, { resumed: true });
-  assert.equal(b.scene, null);
-  b.observe({ ...shot, dunk: true }, state);
-  assert.equal(b.scene.kind, "release");
-  assert.equal(b.advance(0.25, state), 0.5);
-  b.setEnabled(false, fixture.type);
-  assert.equal(b.advance(0.25, state), 1);
-});
-
-test("a release earns a cut on its basketball stakes, with equal treatment for makes and misses", () => {
-  const s = released();
-  s.quarter = s.quarters;
-  s.seconds = 8;
-  s.score = [54, 56];
-  for (const made of [true, false]) assert.ok(deservesCut({ ...shot, made }, s));
-  s.seconds = 20;
-  assert.equal(deservesCut(shot, s), false);
-  assert.ok(deservesCut({ ...shot, highlight: "eastbay" }, s));
-  assert.equal(deservesCut({ ...shot, dunk: true, team: 1 }, s), false);
-  assert.equal(deservesCut({ ...shot, type: "score" }, s), false);
-  const b = createBroadcast();
-  b.begin(fixture, { resumed: true });
-  b.observe({ ...shot, dunk: true }, s);
-  assert.equal(b.scene.kind, "release");
-  s.lastEvent = { type: "chemistry" };
-  assert.equal(b.advance(0.1, s), 0.5);
-  b.cancel();
-  s.elapsed += 1;
-  b.observe({ ...shot, dunk: true }, s);
-  assert.equal(b.scene, null);
-  s.elapsed += 14;
-  b.observe({ ...shot, dunk: true }, s);
   assert.ok(b.scene);
-  s.ball.holder = s.players[0].id;
-  assert.equal(b.advance(0.01, s), 1);
+  b.cancel();
+  assert.equal(b.playTime(0.13), 0.13);
 });
 
-test("portrait and wide free lenses put a live rim in frame from both wings", () => {
-  const s = released();
-  for (const [w, h] of [
-    [320, 568],
-    [390, 844],
-    [1060, 700],
+test("rival and daily comeback matches feature jets during the entrance", () => {
+  const b = createBroadcast();
+  for (const [game, sub] of [
+    [{ ...fixture, type: "daily", venue: undefined, label: "Daily comeback" }, "Daily comeback"],
+    [{ ...fixture, type: "career", rivalry: "Los Angeles Derby" }, "Los Angeles Derby"],
   ]) {
-    for (const z of [-3, 3]) {
-      s.ball = { x: 10.3, y: 3.2, z: z * 0.35 };
-      const P = broadcastCamera(w, h, s, {
-        kind: "release",
-        age: 0.4,
-        length: 1.4,
-        direction: 1,
-        shooter: { x: 9, z },
-      });
-      for (const pos of [P(12.4, 3.05, 0), P(s.ball.x, s.ball.y, s.ball.z)]) {
-        assert.ok(pos.depth > 1 && pos.x > 0 && pos.x < w && pos.y > 0 && pos.y < h);
+    b.begin(game);
+    assert.equal(b.scene.pyro, true);
+    assert.equal(b.scene.subtitle, sub);
+    assert.ok(WALKOUT_PYRO_AT > 0 && b.scene.length > WALKOUT_PYRO_AT + 1);
+    b.playTime(b.scene.length);
+    assert.equal(b.scene, null);
+  }
+});
+
+test("only station one of a newly created Daily Five round gets a solo walkout", () => {
+  const b = createBroadcast(),
+    state = createMatch(freshStation).state;
+  const original = structuredClone(state);
+  b.begin(freshStation);
+  assert.ok(b.scene.solo && b.scene.pyro);
+  assert.equal(b.scene.title, freshStation.home.players[0].name);
+  assert.equal(b.scene.subtitle, "Daily Five · " + freshStation.label);
+  assert.equal(b.playTime(0.5), 0);
+  const pose = entrancePose(state, b.scene);
+  assert.equal(pose.players.length, 1);
+  assert.equal(pose.players[0].id, state.practiceShooterId);
+  assert.deepEqual(state, original);
+  for (const fx of [
+    { ...freshStation, freshRound: false },
+    { ...freshStation, ordinal: 2 },
+    { ...freshStation, ordinal: 5 },
+  ]) {
+    b.begin(fx);
+    assert.equal(b.scene, null);
+    assert.equal(b.playTime(0.1), 0.1);
+  }
+});
+
+test("head-to-head, open court, drills, restored franchises and reduced motion keep regular time", () => {
+  const b = createBroadcast();
+  for (const type of ["friend", "practice", "combine", "attract"]) {
+    b.begin({ ...fixture, type });
+    assert.equal(b.scene, null, type);
+  }
+  b.begin({ ...fixture, type: "career" }, { resumed: true });
+  assert.equal(b.scene, null);
+  for (const game of [fixture, freshStation]) {
+    b.begin(game, { motion: false });
+    assert.equal(b.scene, null);
+    assert.equal(b.playTime(0.19), 0.19);
+  }
+});
+
+test("portrait and wide entrance lenses track the captain's face while the procession advances", () => {
+  const b = createBroadcast();
+  for (const game of [fixture, freshStation]) {
+    const state = createMatch(game).state;
+    for (const [w, h] of [
+      [320, 568],
+      [390, 844],
+      [1280, 800],
+    ]) {
+      b.begin(game);
+      for (const age of [0.01, b.scene.length * 0.5, b.scene.length * 0.91]) {
+        const scene = { ...b.scene, age },
+          player = entrancePose(state, scene).players[0];
+        const P = broadcastCamera(w, h, scene);
+        const face = P(player.x, 1.8, player.z),
+          feet = P(player.x, 0, player.z);
+        assert.ok(
+          face.depth > 1 &&
+            face.x > 0.1 * w &&
+            face.x < 0.9 * w &&
+            face.y > 0.12 * h &&
+            feet.y < 0.93 * h,
+        );
+        assert.ok(feet.y - face.y > h * 0.13);
+        const facingCamera = -(
+          Math.cos(player.heading) * P.forward.x +
+          Math.sin(player.heading) * P.forward.z
+        );
+        assert.ok(facingCamera > 0.74);
       }
     }
   }
 });
 
-test("Open Court goes straight to play and cuts only for a signature release", () => {
-  const broadcast = createBroadcast();
-  const state = released();
-  const eastbay = { ...shot, dunk: true, highlight: "eastbay" };
-  broadcast.begin({ ...fixture, type: "practice" });
-  assert.equal(broadcast.scene, null);
-  broadcast.observe(eastbay, state);
-  assert.equal(broadcast.scene, null, "a fixed station stays in the practice camera");
-  state.openCourt = true;
-  broadcast.observe(shot, state);
-  assert.equal(broadcast.scene, null);
-  broadcast.observe(eastbay, state);
-  assert.equal(broadcast.scene?.kind, "release");
-  broadcast.setEnabled(false, "practice");
-  assert.equal(broadcast.scene, null);
+test("both apron jets frame the first station's shooter during the peak on narrow phones", () => {
+  const b = createBroadcast();
+  b.begin(freshStation);
+  for (const age of [0.62, 0.82, 1.15]) {
+    const P = broadcastCamera(320, 568, { ...b.scene, age });
+    for (const jet of WALKOUT_JETS) {
+      const flame = P(jet.x, 1.1, jet.z);
+      assert.ok(flame.depth > 1 && flame.x > 8 && flame.x < 312 && flame.y > 35 && flame.y < 530);
+    }
+  }
 });

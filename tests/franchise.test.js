@@ -6,6 +6,7 @@ import {
   TEAMS,
   TRAINING_COST,
   FRANCHISE_SAVE_KEY,
+  FRANCHISE_SAVE_KEYS,
   LEGACY_FRANCHISE_SAVE_KEY,
   createFranchise,
   nextFixture,
@@ -18,6 +19,7 @@ import {
   startNextSeason,
   saveFranchise,
   replaceFranchise,
+  deleteFranchise,
   loadFranchise,
 } from "../src/franchise.js";
 
@@ -26,6 +28,7 @@ function memoryStorage() {
   return {
     getItem: (key) => data.get(key) ?? null,
     setItem: (key, value) => data.set(key, value),
+    removeItem: (key) => data.delete(key),
   };
 }
 
@@ -356,6 +359,46 @@ test("restart replaces a migrated legacy slot and a failed write preserves the c
   assert.deepEqual(loadFranchise(slot), previous);
   assert.equal(replaceFranchise(slot, previous, next), "saved");
   assert.deepEqual(loadFranchise(slot), next);
+});
+
+test("deletion removes the franchise across save generations and a fresh club can be signed", () => {
+  const club = createFranchise("backspin", 17);
+  const raw = JSON.stringify(club);
+  const legacy = readFileSync(new URL("./fixtures/franchise-v1.json", import.meta.url), "utf8");
+  for (const key of FRANCHISE_SAVE_KEYS) {
+    const slot = memoryStorage();
+    slot.setItem(LEGACY_FRANCHISE_SAVE_KEY, legacy);
+    slot.setItem(key, key === LEGACY_FRANCHISE_SAVE_KEY ? legacy : raw);
+    slot.setItem("rimwake.player.v1", "my guard");
+    slot.setItem("rimwake.profile.v1.xp", "500");
+    const selected = loadFranchise(slot);
+    assert.equal(deleteFranchise(slot, selected), "deleted");
+    for (const oldKey of FRANCHISE_SAVE_KEYS.slice(1)) assert.equal(slot.getItem(oldKey), null);
+    assert.equal(deleteFranchise(slot, selected), "deleted");
+    assert.equal(loadFranchise(slot), null);
+    // An older game or tab may still finish the fixture after deletion.
+    slot.setItem("rimwake.franchise.v3", raw);
+    assert.equal(loadFranchise(slot), null);
+    assert.equal(saveFranchise(slot, selected), false);
+    assert.equal(slot.getItem("rimwake.player.v1"), "my guard");
+    assert.equal(slot.getItem("rimwake.profile.v1.xp"), "500");
+    const next = createFranchise("upshift", 18);
+    assert.equal(replaceFranchise(slot, null, next), "saved");
+    assert.deepEqual(loadFranchise(slot), next);
+    assert.equal(deleteFranchise(slot, selected), "stale");
+    assert.deepEqual(loadFranchise(slot), next);
+  }
+});
+
+test("a stale delete or a failed storage write preserves the saved season", () => {
+  const slot = memoryStorage();
+  const club = createFranchise("upshift", 19);
+  const changed = play(club, true);
+  assert.ok(saveFranchise(slot, changed));
+  assert.equal(deleteFranchise(slot, club), "stale");
+  const denied = { ...slot, setItem() { throw Error("Write denied"); } };
+  assert.equal(deleteFranchise(denied, changed), "unavailable");
+  assert.deepEqual(loadFranchise(slot), changed);
 });
 
 test("the city franchise has 30 distinct markets, intact original rosters and persistent fictional players", async () => {

@@ -121,7 +121,8 @@ export function runFixture(stage) {
 
 export function runSituation(fixture) {
   const gap = fixture.start.awayScore - fixture.start.homeScore;
-  return (gap ? "Down " + gap : "Tie game") + " · " + fixture.start.seconds + "s left";
+  const standing = gap === 0 ? "Tie game" : gap > 0 ? "Down " + gap : "Up " + -gap;
+  return standing + " · " + fixture.start.seconds + "s left";
 }
 
 export function runMarks(fixture, state) {
@@ -136,8 +137,8 @@ export function runMarks(fixture, state) {
 export function createRunStore(storage) {
   const memory = new Set();
   let sessionOnly = !storage;
-  function has(stage, mark) {
-    const key = RUN_PREFIX + stage + "." + mark;
+  function has(suffix) {
+    const key = RUN_PREFIX + suffix;
     try {
       if (storage?.getItem(key) === "1") return true;
     } catch {
@@ -145,8 +146,8 @@ export function createRunStore(storage) {
     }
     return memory.has(key);
   }
-  function stamp(stage, mark) {
-    const key = RUN_PREFIX + stage + "." + mark;
+  function stamp(suffix) {
+    const key = RUN_PREFIX + suffix;
     memory.add(key);
     try {
       storage.setItem(key, "1");
@@ -158,13 +159,13 @@ export function createRunStore(storage) {
     // Cleared stages are contiguous. Find the frontier without listing a device's other saves.
     let low = 0,
       high = 1;
-    while (has(high, 0)) {
+    while (has(high + ".0")) {
       low = high;
       high *= 2;
     }
     while (high - low > 1) {
       const middle = low + Math.floor((high - low) / 2);
-      if (has(middle, 0)) low = middle;
+      if (has(middle + ".0")) low = middle;
       else high = middle;
     }
     return high;
@@ -173,14 +174,16 @@ export function createRunStore(storage) {
     const marks = runMarks(fixture, state);
     if (participated && marks[0].earned && fixture.stage <= next()) {
       // Independent marks merge concurrent wins and survive a partially saved result.
-      for (const i of [1, 2, 0]) if (marks[i].earned) stamp(fixture.stage, i);
+      for (const i of [1, 2, 0]) if (marks[i].earned) stamp(fixture.stage + "." + i);
     }
     return { marks, sessionOnly };
   }
   return {
     next,
     finish,
-    marks: (stage) => [0, 1, 2].map((i) => has(stage, i)),
+    needsBriefing: () => !has("briefed") && !has("1.0"),
+    rememberBriefing: () => stamp("briefed"),
+    marks: (stage) => [0, 1, 2].map((i) => has(stage + "." + i)),
     get sessionOnly() {
       return sessionOnly;
     },

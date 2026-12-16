@@ -8,7 +8,9 @@ Take over a tied fourth quarter on Gate Court. Carry Backspin through six closin
 
 ## The Run
 
-Every stop starts in the fourth quarter with a different opponent, clock, score and tactical assignment. Both teams check the ball at the arc after a change of possession. Keep an offensive rebound and play on. Score two unassisted threes with the same player and their defender will crowd the next perimeter gather. Drive, use a screen or move the ball to another shooter. A win opens the next court. Earn additional marks by completing the assignment and winning by the posted margin. Visit **Challenges → Court map** to replay a cleared court or see your next opponent. Win Crown Court to hang a championship pennant and open the next circuit. All 18 marks earn a gold pennant. Difficulty rises within fixed bounds and objectives rotate. Court marks are saved in this browser.
+You control Backspin for the closing minutes of six games. At Gate Court you have the ball against Crosscut, tied 58–58 with 36 seconds left. Win to open the next court. Your first briefing shows the teams, opening score, time left and optional bonus before you choose **Tip off**.
+
+Each court has a different closing situation. Both teams check the ball at the arc after a change of possession. Keep an offensive rebound and play on. Score two unassisted threes with the same player and their defender will crowd the next perimeter gather. Drive, use a screen or move the ball to another shooter. Earn additional marks by completing the bonus and winning by the posted margin. Open **Court map** to see the rules, replay a cleared court or see your next opponent. Win Crown Court to hang a championship pennant and open the next circuit. All 18 marks earn a gold pennant. Difficulty rises within fixed bounds and objectives rotate. Court marks are saved in this browser.
 
 The live desktop player sheet sits to the right of the game. On a phone, open **Timeout → Player stats**. Select an athlete for their full line, role, tactical strengths and underlying ratings. Expand Reserves for each bench player’s role, OVR and DNP status. Overall is the rounded average of shooting, finishing, speed and defense. The same six role symbols appear over the athletes during play.
 
@@ -55,15 +57,15 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 
 Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a night-night three or a power stomp. Open **Challenges → Signature book** or the book in Player career. Choose a move to reveal its guide. The first make marks it as discovered. In the dunk drill, try a full 45° upward swipe for an Eastbay. A live catch at the rim opens more options. A centered catch-and-shoot three can trigger a look-away even if the shot misses.
 
-### Broadcast and Film Room
+### Player entrances and Film Room
 
-The first visit to a solo matchup opens with a skippable walk-on. City rivals get a special entrance. Selected dunks, signature releases and late tying or go-ahead attempts cut to a slow-motion baseline angle. Land a signature dunk in Open Court to see the angle in free practice. Press a game control to return immediately, or toggle **Settings → Broadcast cuts**. Reduced motion, ranked drills and head-to-head games keep the normal camera.
+A fresh solo matchup opens in the tunnel. The camera tracks the players onto the floor. Rivalry games and Daily Comeback light the entrance with flame jets, and a fresh Daily Five round gives its first shooter a solo entrance. The clock starts when the walkout finishes or you select **Skip**. The gameplay camera stays with the possession through shots and dunks. **Settings → Player entrances** turns walkouts on or off. Players with reduced motion enabled go straight to the court.
 
 Open **Timeout → Film Room** to scrub the current stretch of play or the three most recent baskets, blocks and steals. Jersey numbers represent the ten players and the trail follows the actual ball. On an interception, a dashed line shows the intended receiver and a ring picks out the defender. The final score screen keeps those clips available until the next match. The film stays in the current game session.
 
 ## Game modes
 
-**Play The Run** launches your next court. **Game modes** opens Quick game, Franchise, Player career, Shootaround and Daily Five. **More challenges & court map** contains Daily comeback, The Run’s court map and the Signature book. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
+**Play The Run** opens the briefing on your first visit. Later visits launch your next court directly. **Game modes** opens Quick game, Franchise, Player career, Shootaround and Daily Five. **More challenges & court map** contains Daily comeback, The Run’s court map and the Signature book. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
 
 | Mode | What carries over |
 | --- | --- |
@@ -74,7 +76,7 @@ Open **Timeout → Film Room** to scrub the current stretch of play or the three
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the clubs, quarter length and difficulty. Tied games go to overtime. |
 | **Franchise** | In **Season**, play or resume the next fixture and expand the schedule to see your opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. Eight city teams play for the title. A fixture in progress keeps its original difficulty when resumed. |
 
-Open **Settings → Restart franchise** or **Settings → Restart player career** inside the career you want to replace. Select a replacement club or create a new guard, then confirm the named save. Cancel or back out to keep your progress. Each mode has its own slot and the Signature book stays with the device.
+Open **Settings → Restart franchise** or **Settings → Restart player career** inside the career you want to replace. Select a replacement club or create a new guard, then confirm the named save. Cancel or back out to keep your progress. To remove a franchise, open its **Settings → Delete franchise**, then confirm deletion of the named club. The game returns home. Each mode has its own slot and the Signature book stays with the device.
 
 The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic.
 

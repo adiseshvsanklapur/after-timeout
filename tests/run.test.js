@@ -66,6 +66,25 @@ test("wins unlock sequentially, merge marks from two tabs and preserve progress 
   assert.equal(createRunStore(disk).next(), 19);
 });
 
+test("the first Run briefing is remembered on tipoff and respects earlier wins and offline sessions", () => {
+  const storage = db();
+  const fresh = createRunStore(storage);
+  assert.equal(fresh.needsBriefing(), true);
+  assert.equal(createRunStore(storage).needsBriefing(), true);
+  fresh.rememberBriefing();
+  assert.equal(createRunStore(storage).needsBriefing(), false);
+  assert.equal(fresh.next(), 1);
+
+  const legacy = db();
+  legacy.setItem("rimwake.run.v1.1.0", "1");
+  assert.equal(createRunStore(legacy).needsBriefing(), false);
+
+  const offline = createRunStore(null);
+  assert.equal(offline.needsBriefing(), true);
+  offline.rememberBriefing();
+  assert.equal(offline.needsBriefing(), false);
+});
+
 test("tactical marks use home team box stats and persist in session when storage is blocked", () => {
   const store = createRunStore(null);
   const f = runFixture(1),

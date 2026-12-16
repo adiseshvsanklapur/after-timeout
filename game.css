@@ -1500,6 +1500,23 @@ dialog .modeChoices :is(button, a) b {
   margin-top: 16px;
   color: #caced1;
 }
+.sheetSettings .deleteFranchise,
+#modalBody .buttons .deleteFranchise {
+  background: #972e3a;
+  color: #fff;
+  border: 1px solid #c65965;
+  border-radius: 5px;
+}
+.sheetSettings .deleteFranchise {
+  padding-inline: 12px;
+  margin-top: 8px;
+}
+#modalBody .deleteFranchise:hover {
+  background: #ac3441;
+}
+#deleteNotice:empty {
+  display: none;
+}
 .sheetSettings small {
   color: var(--secondary);
 }
@@ -2161,4 +2178,8 @@ dialog .modeChoices :is(button,a) b { font: 650 1.07rem/1.18 var(--display); let
   .playing #runLiveGoal { display: none; }
   .playing #chemHud:has(#homeChem[aria-valuenow="0"]):has(#awayChem[aria-valuenow="0"]) { display: none; }
 }
-#stage.broadcasting + #touchControls { opacity: .35; }
+#stage.broadcasting + #touchControls:not(:focus-within) { opacity: 0; }
+@media (min-width: 960px) and (pointer:fine) and (hover:hover) {
+  .inGame #arenaView:has(#stage.broadcasting) #stage { grid-column: 1/-1; grid-row: 1/-1; }
+  #stage.broadcasting ~ #liveStatSheet { visibility: hidden; }
+}

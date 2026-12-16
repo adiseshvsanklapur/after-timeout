@@ -1,5 +1,5 @@
 import { skinTones, tint, ellipse, headSprite } from "./appearance.js";
-import { broadcastCamera, entrancePose } from "./broadcast.js";
+import { broadcastCamera, entrancePose, WALKOUT_JETS, WALKOUT_PYRO_AT } from "./broadcast.js";
 import { createCourtTexture, drawCourtLines } from "./court.js";
 import { BALL_RADIUS } from "./engine.js";
 import { recentScore, signatureTurn } from "./highlights.js";
@@ -387,64 +387,228 @@ function broadcastPolygon(ctx, P, corners, fill) {
   if (out.length > 2) poly(ctx, out, fill);
 }
 function paintBroadcastCourt(ctx, P, w, h, scene) {
-  const gradient = ctx.createLinearGradient(0,0,0,h);
-  gradient.addColorStop(0, "#11171e");
-  gradient.addColorStop(.65, "#313e47");
+  const gradient = ctx.createLinearGradient(0, 0, 0, h);
+  gradient.addColorStop(0, "#111820");
+  gradient.addColorStop(0.65, "#2b3740");
   gradient.addColorStop(1, "#182029");
   ctx.fillStyle = gradient;
-  ctx.fillRect(0,0,w,h);
-  const surface = (pts, fill) => broadcastPolygon(ctx,P,pts,fill);
-  const floor = (x0,z0,x1,z1,fill) => surface([[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]],fill);
-  // Stepped sideline seating, rail and light ribbon behind the far sideline.
-  const far = scene.kind === "entrance" || scene.shooter.z < 0 ? 1 : -1;
-  for (let row=8; row>=0; row--) {
-    const z = far*(9.8 + row*.64);
-    const y = .98 + row*.31;
-    surface([[-18,y-.33,z],[18,y-.33,z],[18,y,z],[-18,y,z]],row%2 ? "#28333e" : "#323b46");
-    surface([[-18,y,z],[18,y,z],[18,y,z+far*.6],[-18,y,z+far*.6]],"#39434e");
-  }
-  // Long steel roof beams and luminous strips give the low camera a ceiling.
-  for (let x = -16; x <= 16; x+=4) {
-    surface([[x,6,-13],[x+.12,6,-13],[x+.12,6,13],[x,6,13]],"#3b4853");
-    for (const z of [-6,0,6]) {
-      surface([[x,5.92,z-1.12],[x+.10,5.92,z-1.12],[x+.10,5.92,z+1.12],[x,5.92,z+1.12]],"#c8dce5");
+  ctx.fillRect(0, 0, w, h);
+  const surface = (pts, fill) => broadcastPolygon(ctx, P, pts, fill);
+  const floor = (x0, z0, x1, z1, fill) =>
+    surface(
+      [
+        [x0, 0, z0],
+        [x1, 0, z0],
+        [x1, 0, z1],
+        [x0, 0, z1],
+      ],
+      fill,
+    );
+  const wall = (x0, x1, y0, y1, z, fill) =>
+    surface(
+      [
+        [x0, y0, z],
+        [x1, y0, z],
+        [x1, y1, z],
+        [x0, y1, z],
+      ],
+      fill,
+    );
+  const left = 4.04,
+    right = 8.7,
+    door = -9.32;
+
+  // On either side of the tunnel, the lower bowl rises above the tunnel roof.
+  for (let row = 9; row >= 0; row--) {
+    const z = -10.1 - row * 0.58;
+    const y = 0.94 + row * 0.42;
+    const fill = row % 2 ? "#2a343e" : "#333e47";
+    for (const [a, b] of [
+      [-19, left],
+      [right, 19],
+    ]) {
+      wall(a, b, y - 0.41, y, z, fill);
+      surface(
+        [
+          [a, y, z],
+          [b, y, z],
+          [b, y, z - 0.58],
+          [a, y, z - 0.58],
+        ],
+        "#414b54",
+      );
+      for (let x = a + 0.24; x < b; x += 0.74) {
+        const pos = P(x, y + 0.37, z - 0.26);
+        if (pos.depth < 1 || pos.x < -10 || pos.x > w + 10 || pos.y < -8) continue;
+        const key = Math.floor(Math.abs(x * 23 + row * 39));
+        if (key % 9 === 0) continue;
+        ellipse(
+          ctx,
+          pos.x,
+          pos.y,
+          pos.scale * 0.093,
+          pos.scale * 0.115,
+          ["#67737b", "#394650", "#535e66"][key % 3],
+        );
+        ellipse(
+          ctx,
+          pos.x,
+          pos.y + 0.17 * pos.scale,
+          pos.scale * 0.16,
+          pos.scale * 0.105,
+          ["#455765", "#35414d", "#5b6871"][key % 3],
+        );
+      }
     }
   }
-  const z = far*9.25;
-  surface([[-17,0,z],[17,0,z],[17,.82,z],[-17,.82,z]],"#202b33");
-  surface([[-17,.77,z],[17,.77,z],[17,.82,z],[-17,.82,z]],"#a4c1cf");
-  floor(-17,-9.3,17,9.3,"#20282e");
-  floor(-14,-7.5,14,7.5,"#bab8b0");
-  for (let i=-7; i<7; i++) {
-    floor(i*2,-7.5,i*2+1,7.5,"#bdbbb3");
-    floor(i*2+.95,-7.5,i*2+.966,7.5,"#a3a49e");
+  for (let x = -16; x <= 16; x += 3.5) {
+    surface(
+      [
+        [x, 6, -16],
+        [x + 0.13, 6, -16],
+        [x + 0.13, 6, 14],
+        [x, 6, 14],
+      ],
+      "#46515b",
+    );
+    for (const z of [-9, -3, 3, 9])
+      surface(
+        [
+          [x, 5.91, z - 1.1],
+          [x + 0.12, 5.91, z - 1.1],
+          [x + 0.12, 5.91, z + 1.1],
+          [x, 5.91, z + 1.1],
+        ],
+        "#c5d7df",
+      );
   }
-  for (const dir of [-1,1]) floor(dir*8.2,-2.45,dir*14,2.45,"#687c87");
-  drawCourtLines(ctx,P);
-  // Entrance pyrotechnics flank the walkway. Every flame is animated from
-  // presentation time only and fades into the court before control begins.
-  if (!scene.rivalry) return;
-  const pulse = Math.sin(Math.PI * Math.min(1, scene.age / scene.length));
-  for (const x of [5.1,10.65]) {
-    for (const side of [-1,1]) {
-      const z = side*5.55;
-      const base = P(x,0,z);
-      if (base.depth < 1) continue;
-      const scale = base.scale;
-      ellipse(ctx,base.x,base.y,scale*.26,scale*.08,"#354550");
-      for (let j=0; j<3; j++) {
-        const t = scene.age * 8 + x*.52 + side + j*1.6;
-        const tall = pulse * (1.68 - j*.31 + .29*Math.sin(t));
-        const tip = P(x + .1*Math.sin(t*.7), tall,z);
-        const spread = scale * (.16 - j*.035) * pulse;
-        ctx.beginPath();
-        ctx.moveTo(base.x - spread,base.y);
-        ctx.bezierCurveTo(base.x-spread*1.4,(base.y+tip.y)*.5,tip.x+spread*.55,tip.y+scale*.25,tip.x,tip.y);
-        ctx.quadraticCurveTo(base.x+spread*1.8,(base.y+tip.y)*.48,base.x+spread,base.y);
-        ctx.closePath();
-        ctx.fillStyle = ["#6fb8ee","#b8e8ff","#f3fbff"][j];
-        ctx.fill();
-      }
+
+  floor(-17, -14, 17, 9.35, "#202930");
+  floor(-14, -7.5, 14, 7.5, "#bab8b0");
+  for (let i = -7; i < 7; i++) {
+    floor(2 * i, -7.5, 2 * i + 1, 7.5, "#bdbbb3");
+    floor(2 * i + 0.95, -7.5, 2 * i + 0.966, 7.5, "#a3a49e");
+  }
+  for (const dir of [-1, 1]) floor(dir * 8.2, -2.45, dir * 14, 2.45, "#687c87");
+  drawCourtLines(ctx, P);
+
+  // The opening has real jambs and depth. Its overhead fixtures recede behind
+  // the lineup as the front tracking camera retreats onto the hardwood.
+  wall(left, right, 0, 3.25, door - 3.7, "#0a1117");
+  for (const edge of [left, right]) {
+    surface(
+      [
+        [edge, 0, door],
+        [edge, 0, door - 3.7],
+        [edge, 3.2, door - 3.7],
+        [edge, 3.2, door],
+      ],
+      "#26333f",
+    );
+    for (const offset of [0.15, 1.4, 2.7]) {
+      surface(
+        [
+          [edge, 0.4, door - offset],
+          [edge, 0.4, door - offset - 0.065],
+          [edge, 2.94, door - offset - 0.065],
+          [edge, 2.94, door - offset],
+        ],
+        "#90bacd",
+      );
+    }
+  }
+  surface(
+    [
+      [left, 3.2, door],
+      [right, 3.2, door],
+      [right, 3.2, door - 3.7],
+      [left, 3.2, door - 3.7],
+    ],
+    "#1d2832",
+  );
+  for (const offset of [0.23, 1.52, 2.8])
+    surface(
+      [
+        [left + 0.54, 3.16, door - offset],
+        [right - 0.54, 3.16, door - offset],
+        [right - 0.54, 3.16, door - offset - 0.12],
+        [left + 0.54, 3.16, door - offset - 0.12],
+      ],
+      "#d5e7ed",
+    );
+  wall(-19, left, 0, 0.95, door, "#27333c");
+  wall(right, 19, 0, 0.95, door, "#27333c");
+  wall(left - 0.22, left, 0, 3.49, door, "#526470");
+  wall(right, right + 0.22, 0, 3.49, door, "#526470");
+  wall(left - 0.22, right + 0.22, 3.2, 3.49, door, "#506370");
+  wall(left, right, 3.2, 3.245, door + 0.015, "#b7e1f1");
+  for (const x of [left + 0.04, right - 0.1]) floor(x, door - 0.1, x + 0.06, -7.52, "#9ec8d8");
+  if (!scene.pyro) return;
+
+  // Two controlled jets flank the apron, outside the walk path. Presentation
+  // time drives flame and sparks; the game RNG and the shooter's ball stay idle.
+  for (const [index, { x, z }] of WALKOUT_JETS.entries()) {
+    const burnAge = scene.age - WALKOUT_PYRO_AT - index * 0.09;
+    const lit = Math.min(
+      1,
+      Math.max(0, burnAge / 0.37),
+      Math.max(0, (scene.length - scene.age - 0.18) / 0.52),
+    );
+    const base = P(x, 0.12, z);
+    if (base.depth < 1 || base.x < -w * 0.15 || base.x > w * 1.15) continue;
+    const s = base.scale;
+    ellipse(ctx, base.x, base.y + s * 0.044, s * 0.19, s * 0.072, "#151c21");
+    ellipse(ctx, base.x, base.y, s * 0.142, s * 0.048, "#517080");
+    if (!lit) continue;
+    const glow = ctx.createRadialGradient(
+      base.x,
+      base.y - s * 0.64,
+      0,
+      base.x,
+      base.y - s * 0.64,
+      s * 1.09,
+    );
+    glow.addColorStop(0, "rgba(255,163,86," + 0.19 * lit + ")");
+    glow.addColorStop(1, "rgba(255,148,63,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(base.x - s * 1.1, base.y - s * 1.76, s * 2.2, s * 2.2);
+    for (let j = 0; j < 3; j++) {
+      const t = scene.age * 7.5 + x * 0.42 + j * 1.5;
+      const tip = P(
+        x + 0.1 * Math.sin(t * 0.82),
+        0.12 + lit * (1.8 - j * 0.33 + 0.12 * Math.sin(t)),
+        z,
+      );
+      const spread = s * (0.153 - j * 0.026) * lit;
+      ctx.beginPath();
+      ctx.moveTo(base.x - spread, base.y);
+      ctx.bezierCurveTo(
+        base.x - spread * 1.7,
+        (base.y + tip.y) * 0.5,
+        tip.x + spread * 0.8,
+        tip.y + s * 0.23,
+        tip.x,
+        tip.y,
+      );
+      ctx.quadraticCurveTo(
+        base.x + spread * 1.65,
+        (base.y + tip.y) * 0.48,
+        base.x + spread,
+        base.y,
+      );
+      ctx.closePath();
+      ctx.fillStyle = ["#ec965f", "#ffe4b0", "#eef9ff"][j];
+      ctx.fill();
+    }
+    for (let j = 0; j < 8; j++) {
+      const progress = (burnAge * 0.84 + j * 0.427) % 1;
+      const a = P(
+        x + Math.sin(j * 15.7 + index * 7) * progress * 0.37,
+        lit * (1.1 + progress * 0.87),
+        z + 0.045 * j,
+      );
+      ctx.fillStyle = "rgba(255,218,157," + (1 - progress) * lit * 0.84 + ")";
+      ctx.fillRect(a.x, a.y, Math.max(1, s * 0.009), Math.max(1, s * 0.02));
     }
   }
 }
@@ -572,6 +736,7 @@ function athlete(
   // Convert to the lens basis for front/back kit details and profile shading.
   const cs = P.forward ? -wx * P.forward.z + wz * P.forward.x : P.direction * wz,
     sn = P.forward ? -wx * P.forward.x - wz * P.forward.z : -P.direction * wx;
+  const walkOn = p.anim === "walkOn";
   const move = clamp(Number(p.moving) || 0, 0, 10);
   const phase = Number.isFinite(p.phase) ? p.phase : time * (5 + move * 0.95) + (key % 19);
   const stride = clamp(move / 4.4, 0, 1) * Math.sin(phase) * (gathering ? 0.28 : 1);
@@ -586,7 +751,7 @@ function athlete(
   const point = (forward, side, up) =>
     P(
       p.x + forward * wx - side * wz,
-      (up - crouch * Math.min(1, up / 0.8) + Math.abs(stride) * 0.035) * h + jump,
+      (up - crouch * Math.min(1, up / 0.8) + Math.abs(stride) * 0.035 * (walkOn ? Math.min(1,up) : 1)) * h + jump,
       p.z + forward * wz + side * wx,
     );
   const root = P(p.x, 0, p.z),
@@ -628,6 +793,19 @@ function athlete(
   ctx.lineCap = "round";
   const legs = [-1, 1]
     .map((side) => {
+      if (walkOn) {
+        // The trailing foot bears weight until the next toe-off. Only the
+        // swinging leg rises, giving the procession a grounded walking gait.
+        const swing = move ? Math.max(0,Math.cos(phase)*side) : 0;
+        const step = stride*side;
+        return {
+          side,
+          hip: point(0,side*.135,.96),
+          knee: point(.10+step*.23+swing*.10,side*.144,.51+swing*.07),
+          ankle: point(-.055+step*.49,side*.153,.094+swing*.13),
+          toe: point(.125+step*.49,side*.15,.060+swing*.11),
+        };
+      }
       const kneeLift =
         powerDunk ||
         ((p.anim === "layup" || p.anim === "dunk" || slamming) && side === shootingSide)
@@ -1279,8 +1457,8 @@ export function createArena(canvas) {
     previous = focus;
     lastState = state;
     lastTime = time;
-    if (scene?.kind === "entrance") state = entrancePose(state, scene);
-    const P = scene ? broadcastCamera(w, h, state, scene)
+    if (scene) state = entrancePose(state, scene);
+    const P = scene ? broadcastCamera(w, h, scene)
       : createCourtCamera(w, h, focus, focus.direction, high, state.openCourt);
     const dir = P.direction;
     const venue = options.venue || "";
@@ -1333,7 +1511,8 @@ export function createArena(canvas) {
     const beat = scored ?? shot;
     const signature = beat?.highlight;
     const entities = players.map(({ p, pos }) => ({ depth: pos.depth, p }));
-    entities.push({ depth: P(dir * 12.74, 0, 0).depth, hoop: true });
+    const hoopDepth = P(dir * 12.74, 0, 0).depth;
+    if (!scene || hoopDepth > 3) entities.push({ depth: hoopDepth, hoop: true });
     if (state.ball) {
       const b = P(state.ball.x, 0, state.ball.z);
       if (b.depth > 2.0) {
@@ -1356,7 +1535,7 @@ export function createArena(canvas) {
           P,
           entity.p,
           kits[entity.p.team === 1 ? 1 : 0],
-          scene?.kind === "entrance" ? null : ball,
+          scene ? null : ball,
           time,
           state.shotPower,
           entity.p.id === dunker,

@@ -9,6 +9,7 @@ import {
   saveTape,
   restoreMatch,
   clearTape,
+  clearFranchiseTapes,
   CHECKPOINT_KEY,
   SKILL_CHECKPOINT_KEY,
   AIM_CHECKPOINT_KEY,
@@ -19,6 +20,18 @@ import {
   LEGACY_CHECKPOINT_KEY,
   STEP,
 } from "../src/checkpoint.js";
+
+test("deleting a club clears its current and archived fixtures without touching a different save", () => {
+  const data = new Map([
+    [CHECKPOINT_KEY, JSON.stringify({ fixture: "backspin-17-3-final-0-backspin-crosscut", revision: 31 })],
+    [LEGACY_CHECKPOINT_KEY, JSON.stringify({ fixture: "davis-17-1-regular-0-davis-oakland", revision: 0 })],
+    [SKILL_CHECKPOINT_KEY, JSON.stringify({ fixture: "backspin-170-2-final-0-backspin-crosscut", revision: 20 })],
+  ]);
+  clearFranchiseTapes({getItem: (key) => data.get(key), removeItem: (key) => data.delete(key)}, {
+    teamId: "backspin", seed: 17,
+  });
+  assert.deepEqual([...data.keys()], [SKILL_CHECKPOINT_KEY]);
+});
 
 test("resuming a franchise rebuilds the same ball, players, clock and random sequence", () => {
   const career = createFranchise("backspin", 127),

@@ -1,3 +1,5 @@
+import { WALKOUT_PYRO_AT } from "./broadcast.js";
+
 // Original court and arena sound effects, synthesized after the first user gesture.
 const MIX_LEVEL = 0.4;
 const VOICE_LIMIT = 20;
@@ -24,6 +26,10 @@ export function createAudio() {
     floorContact = false;
   const voices = new Set();
   const lastCue = new Map();
+  let walkout = null;
+  let crowdPlayed = false;
+  let jetsPlayed = false;
+  const entranceVoices = [];
 
   function unlock() {
     if (!enabled) return;
@@ -92,6 +98,7 @@ export function createAudio() {
     const osc = ctx.createOscillator();
     osc.type = type;
     play(osc, duration, volume, { ...options, pitch: [hz, endHz] });
+    return osc;
   }
 
   function breath(type, hz, q, duration, volume, options = {}) {
@@ -99,10 +106,38 @@ export function createAudio() {
     const source = ctx.createBufferSource();
     source.buffer = noise;
     play(source, duration, volume, { ...options, filter: [type, hz, q] });
+    return source;
   }
 
   function available() {
     return enabled && ctx?.state === "running";
+  }
+
+  function syncWalkout(scene) {
+    if (scene !== walkout) {
+      for (const source of entranceVoices) {
+        if (voices.has(source)) source.stop();
+      }
+      entranceVoices.length = 0;
+      walkout = scene;
+      crowdPlayed = jetsPlayed = false;
+    }
+    if (!scene || !available()) return;
+    // Use the same scene clock as the tunnel lights. A skip can cancel every
+    // layer, and a late audio unlock never plays a cue that is already over.
+    if (!crowdPlayed && scene.age < 0.15) {
+      crowdPlayed = true;
+      const volume = scene.pyro ? 0.27 : 0.15;
+      entranceVoices.push(breath("bandpass", 780, 0.72, 0.64, volume, { attack: 0.22 }));
+    }
+    const sinceIgnition = scene.age - WALKOUT_PYRO_AT;
+    if (!jetsPlayed && scene.pyro && sinceIgnition >= 0 && sinceIgnition < 0.16) {
+      jetsPlayed = true;
+      entranceVoices.push(
+        breath("bandpass", 1580, 0.59, 0.39, 0.34, { attack: 0.05 }),
+        tone("sine", 115, 48, 0.18, 0.23),
+      );
+    }
   }
 
   function resetDribble() {
@@ -208,6 +243,7 @@ export function createAudio() {
   }
 
   function destroy() {
+    syncWalkout(null);
     for (const source of voices) {
       try {
         source.stop();
@@ -222,5 +258,5 @@ export function createAudio() {
     ctx = master = noise = null;
     resetDribble();
   }
-  return { unlock, setEnabled, event, syncDribble, resetDribble, destroy };
+  return { unlock, setEnabled, event, syncDribble, syncWalkout, resetDribble, destroy };
 }
