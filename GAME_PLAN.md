@@ -6,7 +6,7 @@ Home leads with the Rimwake mark, the live court and one featured play action. L
 
 Today’s Daily Five earns 10 XP for finishing and 2 XP per make, including on repeat runs. The world leaderboard ranks server-graded rounds and shows ties and each player’s own place. Offline rounds and completed matches advance personal milestones on the device. Game Winner at 50 XP and Catch & Shoot at 150 XP widen the visible release band in specific Player Career situations. Rim Echo at 500 XP adds a dunk celebration, and Afterglow at 1,000 XP gives made threes an effect that changes color every further 1,000 XP.
 
-In a two-browser playtest against one SQLite database, players tied at 10 XP, then a replay put one ahead at 20. Retrying after a lost response preserved the correct total. The Pages game needs a deployed score service to show live public standings. [Deployment guide](backend/README.md)
+In a two-browser playtest against one SQLite database, players tied at 10 XP, then a replay put one ahead at 20. Retrying after a lost response preserved the correct total. The GitHub Pages game uses the public Rimwake Worker for worldwide standings. [Deployment guide](backend/README.md)
 
 ## Earlier releases
 

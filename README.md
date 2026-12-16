@@ -10,7 +10,7 @@ Create a guard, shoot your way into the draft, and play the last 45 seconds for 
 
 Everyone plays the same five shots on Medium for each UTC day. Finish a round to earn **10 XP plus 2 per make**. Every new round counts. Your best on that course is saved separately. Archived courses are available for practice.
 
-On a connected deployment the server issues a round, grades the five releases and adds the earned XP to the worldwide leaderboard. Equal XP totals share a rank. Play under an automatic player name, or edit the name under **Leaderboard → My progress**. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [World leaderboard](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard)
+When you start Daily Five online, the server issues the round, grades the five releases and adds the earned XP to the worldwide leaderboard. Equal XP totals share a rank. Play under an automatic player name, or edit the name under **Leaderboard → My progress**. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [World leaderboard](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard)
 
 The game also runs offline. Completed rounds and played matches grow personal milestones on that device. An online Daily Five round grows both personal progress and ranked XP. Other completed match modes earn 10 personal XP per played finish. Older saves keep their XP. Player Career has its own development record for the guard’s ratings.
 
@@ -21,7 +21,7 @@ The game also runs offline. Completed rounds and played matches grow personal mi
 | 500 | **Rim Echo** adds expanding rings to a dunk call. |
 | 1,000 | **Afterglow** lights up a made three. Each additional 1,000 XP earns a new colorway. |
 
-**Deployment.** GitHub Pages serves the game. The shared XP database runs in a Cloudflare Worker with SQLite. Its deploy button sets up both the game and API on one URL. Set the public Worker URL in `world-config.json` to connect the Pages game to the same standings. Until an endpoint is configured, Pages shows the leaderboard’s connection status and supports local progress. [Deployment steps](backend/README.md)
+GitHub Pages and the Worker-hosted game share one worldwide leaderboard at `rimwake.adivsanklapur.workers.dev`. The Worker stores scores in SQLite. Each browser keeps its player identity on the site where that player started. [Deployment steps](backend/README.md)
 
 ## Rimwake clubs
 
