@@ -2,15 +2,17 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "4e420376a5bcf77c";
+const RELEASE = "7766e9ee7257b51c";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
-  "sha256-HUpAu5meRfXFS3241RjHy8BEYZee24su8mk4Tyaf95k=",
-  "sha256-Ky16ZApZ8lXw+NVC7NxfU4POh9sscmYb2E2S+rsohsQ=",
+  "sha256-ecBOBs9ox6Q6JIxv1PKhziM7SBFe17PMgtL4HVSLEnI=",
+  "sha256-1tnVdTz2ezMlIAr1sHq4BFkxIEU5XUm+eoBjv85+tlI=",
   "sha256-p4kyYOkbi0RN/CY95e5mZspWITLySNQ9zeuEnsIy5EY=",
   "sha256-pbi8ar6bbYM+j2Hdm5jWcF1ASMhSN17z7sstctlqOdw=",
   "sha256-Yy1Oz5m4QSQm0lt5T7v0Q1yZwRkO/kJIVam1X2DWGAE=",
+  "sha256-J1kO05sQinubGktfXU0HwTi3atu4V8nQqCFuNTCJriw=",
+  "sha256-bRmweXhzI0LwCUXMiWQG2hfL0Jp1CKeZxgQ/n0LaFiQ=",
   "sha256-Hh2d/PLLQbPmR5gep+IvHRCIdho7EPJGx9O4Hjb/aPc=",
   "sha256-G5b0DIXSAmIti6uYA382ZmauymCSybkj8pTbYW1qhOY=",
   "sha256-fd4wf6iH/GX/WDDPrad6fezF2ujTyBbJ05uj8a8cTtc=",
@@ -19,7 +21,11 @@ const INTEGRITIES = [
   "sha256-/ouMiB5QCScbQ/TV2uDwnzAKTP3CdmH2j7qKxsYe/qc=",
   "sha256-hQruMrBd7GhwhhvEdhIP9TFAbnySN/Db2PuTbjeO60I=",
   "sha256-c+wjEnJIjL2OsZt9KtuFJnPzNYV1kHWLCsIK2ffzwx0=",
-  "sha256-4pIj6VHNlENv3a4A4BdHWdHn+GHYexciMcQLlxjQXAY=",
+  "sha256-sVS1QEpdffCgNDRLd6UtxGgTDv+qjWehowE0hdal9t0=",
+  "sha256-p96yrdXblcIT+CqnKdytWdezwiA9ZfcHifQte9Kngm8=",
+  "sha256-SJZ+igPpFfFk51jEAldeRUn+2KexN7qxrULFiDhgspk=",
+  "sha256-NDLm5XClewvi5PxDrl9lsTBfM3SOepB/ZFtpcguGl8k=",
+  "sha256-3DbiEPJV5GcS2E3I1Fp1Lq815NqKSuU+57RAuDjQ+Tw=",
   "sha256-RGFua5Tli/+UjV+Z4Re2HoHBoccJM8EUnAgIHg8MG9k=",
   "sha256-UIPQ/dr5Zu+uKck5B8Nudv2GLSmfBGGBGc+sHnNupG0=",
   "sha256-/U9pm3Fi2OlhWJS+ZO2kovgQE/2nKOSHa6tWCzMXTUk=",
@@ -32,9 +38,9 @@ const INTEGRITIES = [
   "sha256-Hw9iOUWdZTEiS+Lw+T8iYIO20YgUqvj0NrJKOmWMQx0=",
   "sha256-Y7llgArF/STwkYKjp0hxgrRAzoUM8YhcrDBAZcSqyeA=",
   "sha256-YqPBIzqjJvS4dTSO1s3dBvTqyPFh+7HYiOoUSLQJfP0=",
-  "sha256-KAtCUZYKkMLpdJARDeArY8umPNbK3qC4oSiac2oyNIQ=",
+  "sha256-fU3Z17PMHw76JTBW3cLlV16ysspmUA+RAHoTfQSaD50=",
   "sha256-rNB0N1+ChgYDwfFXYl1pY82YFw5J1JRUsa8COy82MTM=",
-  "sha256-Ch0Vql8Msq8xjkqScZNQHbeonp/mC9SGDgeYDrriVcs=",
+  "sha256-DhwCgftLzFQSHY4Iv2OzMAKheOQdt2FY1LzkZByI+EM=",
   "sha256-Nc/97LQjeKRNKGgOyoUyBN0A3ua6x7RXm6z85GO5wQM=",
   "sha256-0QhVWbX/fckOezbHUfGcwM16CkY7GYkshOB63BXqASQ=",
   "sha256-dyvgoW0b/qPvWkCw2PW025ISFfxQnCxCg0em82IxWrs=",
@@ -49,6 +55,8 @@ const FILES = [
   "shot-meter.css",
   "franchise.css",
   "combine.css",
+  "profile.css",
+  "rivals.css",
   "icon.svg",
   "manifest.webmanifest",
   "fonts/BarlowCondensed-Bold.ttf",
@@ -58,6 +66,10 @@ const FILES = [
   "media/apple-touch.png",
   "src/launch.js",
   "src/game.js",
+  "src/profile.js",
+  "src/profile-menu.js",
+  "src/rivals.js",
+  "src/rivals-menu.js",
   "src/combine.js",
   "src/career-menu.js",
   "src/player-career.js",

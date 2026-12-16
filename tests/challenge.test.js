@@ -71,3 +71,51 @@ test("invalid scores cannot produce bogus exports", () => {
   assert.throws(() => downloadScorecard({ score: [-1, 2] }), TypeError);
   assert.throws(() => downloadScorecard({ score: [1.5, 2] }), TypeError);
 });
+
+test("a completed game's scorecard draws both kits and downloads the PNG", (t) => {
+  const previousDocument = globalThis.document;
+  const previousPath = globalThis.Path2D;
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousPath === undefined) delete globalThis.Path2D;
+    else globalThis.Path2D = previousPath;
+  });
+  const printed = [];
+  const ctx = {
+    save() {},
+    translate() {},
+    scale() {},
+    stroke() {},
+    restore() {},
+    fillRect() {},
+    measureText: () => ({ width: 16 }),
+    fillText(value) {
+      printed.push([value, this.fillStyle]);
+    },
+  };
+  const link = { click: t.mock.fn(), remove() {} };
+  globalThis.Path2D = class {};
+  globalThis.document = {
+    createElement: (type) =>
+      type === "canvas" ? { getContext: () => ctx, toDataURL: () => "data:image/png,image" } : link,
+    body: { appendChild() {} },
+  };
+  const name = downloadScorecard({
+    home: "Backspin",
+    away: "Crosscut",
+    score: [81, 79],
+    dateKey: "2026-12-15",
+    chemistry: [40, 16],
+  });
+  assert.equal(link.download, "rimwake-2026-12-15-81-79.png");
+  assert.equal(name, link.download);
+  assert.equal(link.click.mock.callCount(), 1);
+  assert.deepEqual(
+    printed.filter(([value]) => value === "81" || value === "79"),
+    [
+      ["81", "#82d4ff"],
+      ["79", "#101925"],
+    ],
+  );
+});

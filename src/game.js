@@ -26,6 +26,7 @@ import {
   nextFixture,
   recordResult,
   getTeam,
+  getStandings,
   trainPlayer,
   rotatePlayer,
   startNextSeason,
@@ -34,6 +35,10 @@ import {
 } from "./franchise.js";
 import { HIGHLIGHTS } from "./highlights.js";
 import { createSignatureBook } from "./signature-book.js";
+import { createProfileStore, PROFILE_PREFIX } from "./profile.js";
+import { mountProfileMenu, profileBadge } from "./profile-menu.js";
+import { createRivalsStore, gradeRivalsShot, readRivalsLink, rivalsCourse } from "./rivals.js";
+import { mountRivalsMenu } from "./rivals-menu.js";
 import { createPlayerCareer } from "./combine.js";
 import { mountClubSelect, mountOffice } from "./office.js";
 import { PLAYER_CAREER_KEY } from "./player-career.js";
@@ -172,6 +177,16 @@ const dunkCalls = new Map([
   ["reverse", "REVERSE!"],
 ]);
 const book = createSignatureBook(storage);
+const profile = createProfileStore(storage);
+const rivals = createRivalsStore(storage);
+const utcToday = () => new Date().toISOString().slice(0, 10);
+let rivalsDay = utcToday();
+let rivalsFollowToday = true;
+let rivalsRound = null;
+let rivalsResult = null;
+let rivalsNotice = "";
+let profileMenu = null;
+let participated = false;
 const playerCareer = createPlayerCareer({
   storage,
   getDifficulty: () => difficulty,
@@ -362,6 +377,7 @@ function updatePracticeControls() {
 }
 function showScreen(next) {
   screen = next;
+  if (next !== "profile") profileMenu = null;
   lastCall = null;
   el("courtCall").hidden = true;
   document.body.classList.toggle("inGame", next === "game");
@@ -369,6 +385,8 @@ function showScreen(next) {
   el("arenaView").hidden = !["hub", "game"].includes(next);
   el("franchiseView").hidden = next !== "office" && next !== "clubSelect";
   el("playerView").hidden = next !== "player";
+  el("rivalsView").hidden = next !== "rivals";
+  el("profileView").hidden = next !== "profile";
   el("resultsView").hidden = next !== "results";
   el("stage").classList.toggle("playing", next === "game");
   el("cover").hidden = next !== "hub";
@@ -415,6 +433,7 @@ function hub() {
   text(el("todayMatch"), config.home.name + " vs " + config.away.name);
   updateHubDaily();
   updateHubCareers();
+  updateHubProfile();
   el("hubDifficulty").value = difficulty;
   text(el("hubOdds"), releaseWindow[difficulty]);
   showScreen("hub");
@@ -425,12 +444,24 @@ function updateHubCareers() {
     el("prospectCardText"),
     playerCareer.readSummary() || "Take the combine. Earn your draft pick.",
   );
-  text(el("careerCardTitle"), career ? "Continue " + getTeam(career).name : "Franchise");
+  const clubRecord = career && getStandings(career).find((row) => row.teamId === career.teamId);
+  text(el("careerCardTitle"), career ? "Continue Franchise" : "Franchise");
   text(
     el("careerCardText"),
     career
-      ? "Season " + career.season + " · " + (nextFixture(career)?.roundLabel ?? "Offseason")
+      ? getTeam(career).name + " · " + clubRecord.wins + "–" + clubRecord.losses
       : "Five games. Four playoff spots.",
+  );
+}
+function updateHubProfile() {
+  const player = profile.read();
+  text(el("hubXp"), player.xp + " XP");
+  const own = rivals.rows(utcToday(), player).find((row) => row.id === player.id);
+  text(
+    el("rivalsCardText"),
+    own
+      ? "Your best · " + own.makes + "/5 · " + own.precision + " precision"
+      : "Five shots. Challenge your friends.",
   );
 }
 function updateHubDaily() {
@@ -458,13 +489,15 @@ function startGame(game) {
   }
   matchNumber++;
   finalPoseStart = null;
-  if (!["practice", "combine"].includes(game.type)) practice = null;
+  participated = false;
+  if (!["practice", "combine", "rivals"].includes(game.type)) practice = null;
   tape = null;
   finalState = null;
   cancelRestoredGather = false;
   if (game.type === "career") {
     tape = saved ?? newTape(config, career);
     if (saved) {
+      participated = saved.changes?.some((row) => row.slice(1).some(Boolean)) ?? false;
       restoreMatch(match, saved);
       // The original finger or key no longer owns this resumed possession.
       // Record its cancellation in the first new tick so future resumes replay it.
@@ -484,8 +517,16 @@ function startGame(game) {
   text(el("modeLabel"), config.label + " · " + difficultyName(config.difficulty));
   el("practiceDifficulty").value = config.difficulty;
   el("practiceHud").hidden = !practice;
-  el("practiceSpot").hidden = el("practiceDifficulty").hidden = game.type === "combine";
-  text(el("practiceTitle"), game.type === "combine" ? "Draft combine" : "Shootaround");
+  el("practiceSpot").hidden = el("practiceDifficulty").hidden =
+    game.type === "combine" || game.type === "rivals";
+  text(
+    el("practiceTitle"),
+    game.type === "rivals"
+      ? "Daily Five"
+      : game.type === "combine"
+        ? "Draft combine"
+        : "Shootaround",
+  );
   el("matchScore").hidden = !!practice;
   el("screenCall").hidden = !!practice;
   for (const [i, t] of [config.home, config.away].entries()) {
@@ -502,11 +543,198 @@ function startGame(game) {
   el("arena").focus({ preventScroll: true });
 }
 function practiceTip() {
+  if (config.type === "rivals")
+    return shotMode(match.state.players.find((p) => p.id === match.state.controlled)) === "dunk"
+      ? "Finish at the rim. Center a layup or fully extend a dunk for maximum precision."
+      : "Center your aim and lift in the middle of the band for maximum precision.";
   if (practice.spot === "open")
     return "Pull into the blue band to shoot. At the rim, swipe down for a layup or up for a dunk.";
   if (practice.spot === "dunk")
     return "Swipe down for a layup or up for a dunk. Lift in the blue band.";
   return "Steer the crosshair over the rim. Pull into the blue band and lift.";
+}
+const pendingRivalsPrefix = "rimwake.rivals.pending.v1.";
+const pendingRounds = new Map();
+function readRivalsRound(day) {
+  const id = profile.publicProfile().id;
+  const cached = pendingRounds.get(day);
+  if (cached?.id === id) return cached;
+  try {
+    const run = JSON.parse(sessionStorage.getItem(pendingRivalsPrefix + day));
+    if (
+      run?.day === day &&
+      run.id === id &&
+      Array.isArray(run.shots) &&
+      run.shots.length <= 5 &&
+      run.shots.every((shot, i) => gradeRivalsShot(day, i, shot))
+    ) {
+      pendingRounds.set(day, run);
+      return run;
+    }
+  } catch {
+    // A tab with storage disabled can continue its in-memory rounds.
+  }
+  return null;
+}
+function pendingRivalsDays() {
+  const days = new Set(pendingRounds.keys());
+  try {
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith(pendingRivalsPrefix)) days.add(key.slice(pendingRivalsPrefix.length));
+    }
+  } catch {
+    /* In-memory rounds remain discoverable. */
+  }
+  return [...days].filter(
+    (day) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= utcToday() && readRivalsRound(day)?.shots.length,
+  );
+}
+function persistRivalsRound(run) {
+  rivalsRound = run;
+  pendingRounds.set(run.day, run);
+  try {
+    sessionStorage.setItem(pendingRivalsPrefix + run.day, JSON.stringify(run));
+  } catch {
+    /* Retain the round in memory. */
+  }
+}
+function postRivalsRound(run) {
+  const posted = rivals.post(run.day, profile.publicProfile(), run.shots);
+  if (posted?.row) {
+    const reward = profile.award("dailyFive", run.day);
+    rivalsResult = {
+      ...posted.row,
+      shots: run.shots,
+      day: run.day,
+      improved: posted.improved,
+      gained: reward.gained,
+      unlocked: reward.unlocked,
+    };
+  }
+  pendingRounds.delete(run.day);
+  try {
+    sessionStorage.removeItem(pendingRivalsPrefix + run.day);
+  } catch {
+    /* Session only. */
+  }
+  rivalsRound = null;
+}
+function openRivals(day = utcToday()) {
+  stopFriend();
+  close();
+  practice = null;
+  tape = null;
+  rivalsDay = day;
+  const run = readRivalsRound(day);
+  if (run?.shots.length === 5) postRivalsRound(run);
+  showScreen("rivals");
+  renderRivals();
+}
+function setRivalsAddress(day, followToday) {
+  const url = new URL(location.href);
+  url.search = "";
+  url.searchParams.set("mode", "rivals");
+  url.hash = "";
+  if (!followToday) {
+    url.searchParams.set("day", day);
+    // An archived snapshot may exist only in this tab. Keep its scores in the
+    // address as well, so refreshing still opens the advertised competition.
+    if (day !== utcToday())
+      url.hash = new URL(rivals.link(day, profile.publicProfile(), location.href)).hash;
+  }
+  try {
+    history.replaceState(null, "", url);
+  } catch {
+    /* Some file viewers disable navigation. */
+  }
+}
+function selectRivalsDay(day = utcToday(), followToday = day === utcToday()) {
+  rivalsNotice = "";
+  rivalsFollowToday = followToday;
+  setRivalsAddress(day, followToday);
+  openRivals(day);
+}
+function renderRivals() {
+  const day = rivalsDay;
+  el("rivalsView").dataset.renderDay = utcToday();
+  const owner = profile.publicProfile();
+  mountRivalsMenu(el("rivalsView"), {
+    date: day,
+    today: utcToday(),
+    rows: rivals.rows(day, owner),
+    profile: owner,
+    days: [...rivals.days(), ...pendingRivalsDays()],
+    progress: readRivalsRound(day)?.shots.length ?? 0,
+    results: rivalsResult?.day === day ? rivalsResult : null,
+    notice: rivalsNotice,
+    shareUrl: () => rivals.link(day, profile.publicProfile(), location.href),
+    onPlay: beginRivals,
+    onHome: hub,
+    onProfile: () => openProfile(() => openRivals(day), "Daily Five"),
+    onToday: () => selectRivalsDay(),
+    onDate: (next) => selectRivalsDay(next),
+  });
+}
+function openProfile(onBack = hub, backLabel = "Game menu") {
+  stopFriend();
+  close();
+  practice = null;
+  tape = null;
+  showScreen("profile");
+  profileMenu = mountProfileMenu(el("profileView"), {
+    store: profile,
+    onBack,
+    backLabel,
+    onChange: updateHubProfile,
+  });
+}
+function beginRivals() {
+  if (rivalsFollowToday && !readRivalsRound(rivalsDay)?.shots.length) rivalsDay = utcToday();
+  rivalsFollowToday = false;
+  if (!location.hash.startsWith("#rivals=")) setRivalsAddress(rivalsDay, false);
+  const run = readRivalsRound(rivalsDay) ?? {
+    id: profile.publicProfile().id,
+    day: rivalsDay,
+    shots: [],
+  };
+  persistRivalsRound(run);
+  rivalsResult = null;
+  rivalsNotice = "";
+  nextRivalsShot();
+}
+function nextRivalsShot() {
+  const run = rivalsRound;
+  if (!run) {
+    openRivals(rivalsDay);
+    return;
+  }
+  const index = run.shots.length;
+  const station = rivalsCourse(run.day)[index];
+  practice = { spot: "rivals", attempts: 0, makes: 0, resetAt: null, feedback: "" };
+  startGame({
+    ...station,
+    label: station.label,
+    ordinal: index + 1,
+    recordSkillInput: true,
+    type: "rivals",
+  });
+}
+function importRivals() {
+  const snapshot = readRivalsLink(location.href);
+  if (!snapshot) {
+    rivalsNotice = "This board link could not be read. You can play today’s five.";
+  } else {
+    const { added, improved } = rivals.merge(snapshot, profile.publicProfile().id);
+    rivalsNotice = added || improved ? "Standings updated from the shared link." : "";
+  }
+  if (screen === "game") {
+    notify(snapshot ? "Friend standings received." : "Could not read this Daily Five link.");
+    return;
+  }
+  rivalsFollowToday = !snapshot;
+  openRivals(snapshot?.day ?? utcToday());
 }
 function openPlayerCareer() {
   stopFriend();
@@ -926,15 +1154,18 @@ function controls() {
 function pause() {
   if (screen !== "game" || modal.open) return;
   checkpoint();
-  const line = practice
-    ? practice.makes + " / " + practice.attempts + " made in this session."
-    : escapeHtml(config.home.fullName) +
-      " " +
-      match.state.score[0] +
-      " – " +
-      match.state.score[1] +
-      " " +
-      escapeHtml(config.away.fullName);
+  const line =
+    config.type === "rivals"
+      ? "Daily Five · Shot " + config.ordinal + " of 5 · " + escapeHtml(config.label)
+      : practice
+        ? practice.makes + " / " + practice.attempts + " made in this session."
+        : escapeHtml(config.home.fullName) +
+          " " +
+          match.state.score[0] +
+          " – " +
+          match.state.score[1] +
+          " " +
+          escapeHtml(config.away.fullName);
   const prospect =
     config.type === "playerGame"
       ? match.state.players.find((p) => p.id === config.lockedPlayerId)
@@ -984,11 +1215,13 @@ function pause() {
       '<div class="buttons"><button class="primary" data-act="resume">Resume →</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
       (["playerGame", "combine"].includes(config.type)
         ? "Leave appearance"
-        : practice
-          ? "Finish practice"
-          : config.type === "career"
-            ? "Save &amp; leave"
-            : "Leave game") +
+        : config.type === "rivals"
+          ? "Return to standings"
+          : practice
+            ? "Finish practice"
+            : config.type === "career"
+              ? "Save &amp; leave"
+              : "Leave game") +
       '</button></div><details class="preferences"><summary>Game settings</summary><div class="buttons"><button class="secondary" data-act="camera" id="cameraSetting"></button><button class="secondary" data-act="sound" id="soundSetting"></button>' +
       (coarse.matches
         ? '<button class="secondary" data-act="thumbs" id="thumbSetting"></button>'
@@ -1022,11 +1255,19 @@ function leaveDialog(target = "hub") {
           ? saved
             ? "Your franchise game is saved at the current possession."
             : "This possession could not be saved. The office will show your latest available game."
-          : friend
-            ? "Leaving ends this game for both players."
-            : "This exhibition or challenge will end without a recorded result.") +
+          : config.type === "rivals"
+            ? "Your released shots are saved for this round. Continue from the standings in this tab."
+            : friend
+              ? "Leaving ends this game for both players."
+              : "This exhibition or challenge will end without a recorded result.") +
       '</p><div class="buttons"><button class="primary" data-act="resume">Keep playing</button><button class="secondary" id="confirmLeave">' +
-      (prospectMode ? "Player career" : careerMode ? "Return to office" : "Leave game") +
+      (prospectMode
+        ? "Player career"
+        : careerMode
+          ? "Return to office"
+          : config.type === "rivals"
+            ? "Return to standings"
+            : "Leave game") +
       "</button></div>",
     () => {
       el("confirmLeave").onclick = () => {
@@ -1034,6 +1275,7 @@ function leaveDialog(target = "hub") {
         showScreen("hub");
         if (prospectMode || target === "player") openPlayerCareer();
         else if (careerMode || target === "office") office();
+        else if (config.type === "rivals") openRivals(rivalsDay);
         else hub();
       };
     },
@@ -1183,9 +1425,11 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   if (practice) {
     text(
       el("practiceLine"),
-      config.type === "combine"
-        ? config.label + " · " + config.ordinal + "/" + config.total
-        : practice.makes + " / " + practice.attempts + " made",
+      config.type === "rivals"
+        ? config.ordinal + "/5 · " + config.label
+        : config.type === "combine"
+          ? config.label + " · " + config.ordinal + "/" + config.total
+          : practice.makes + " / " + practice.attempts + " made",
     );
     const inFlight = !s.ball.holder && s.phase !== "practiceResult";
     el("practiceSpot").disabled = inFlight;
@@ -1265,6 +1509,17 @@ function consumeEvents() {
         if (event.type === "shot") {
           practice.attempts++;
           practice.feedback = event.release ?? "";
+          if (config.type === "rivals" && rivalsRound?.shots.length === config.ordinal - 1) {
+            const shot = event.skillInput;
+            const grade = gradeRivalsShot(rivalsDay, config.ordinal - 1, shot);
+            if (grade) {
+              persistRivalsRound({ ...rivalsRound, shots: [...rivalsRound.shots, shot] });
+              if (grade.made) practice.feedback = grade.precision + " precision";
+              // A fixed solo station has no post-release defender. Credit the
+              // accepted final stroke on its UTC day while its animation plays.
+              if (rivalsRound.shots.length === 5) postRivalsRound(rivalsRound);
+            }
+          }
         }
         if (event.type === "score" || event.type === "miss" || event.type === "block") {
           if (event.type === "score") practice.makes++;
@@ -1305,10 +1560,12 @@ function finish() {
   finalState = { state: s, game: config };
   const won = s.score[0] > s.score[1];
   const appearance = config.type === "playerGame" ? playerCareer.recordGame(config.id, s) : null;
+  let eligible = participated;
   if (config.type === "career") {
     const newer = newerCareer();
     const otherProgress = readTape(storage, config, career);
     if (newer || !canExtend(otherProgress, tape)) {
+      eligible = false;
       career = newer ?? career;
       saveMessage = "Another tab has this franchise. Its saved game takes precedence.";
       notify(saveMessage);
@@ -1318,6 +1575,7 @@ function finish() {
         awayScore: s.score[1],
       });
       if (next !== career) persist(next);
+      else eligible = false;
       clearTape(storage, config.id, tape.revision);
     }
     tape = null;
@@ -1327,6 +1585,8 @@ function finish() {
       recordDailyFinish(dailyRecords(), config.dateKey, config.difficulty, s.score),
     );
   }
+  const reward =
+    eligible && (config.type !== "playerGame" || appearance) ? profile.award(config.type) : null;
   const closingCall =
     lastCall?.team === (won ? 0 : 1) && s.elapsed - lastCall.time < 0.85 ? lastCall.phrase : "";
   showScreen("results");
@@ -1435,6 +1695,15 @@ function finish() {
     teamTable(config.home, 0) +
     teamTable(config.away, 1) +
     "</div>";
+  if (reward?.gained) {
+    const line = document.createElement("div");
+    line.className = "matchProfileReward";
+    line.append(profileBadge(document, profile.publicProfile()));
+    const amount = document.createElement("span");
+    amount.textContent = "+" + reward.gained + " profile XP";
+    line.append(amount);
+    el("resultsView").querySelector(".buttons").before(line);
+  }
 }
 function showFinalPose(now) {
   const s = match.state;
@@ -1486,6 +1755,21 @@ function frame(now) {
   if (accumulator >= STEP) {
     const owner = playing ? shooterKey() : null;
     let input = playing ? inputs.poll() : { auto: true };
+    if (
+      playing &&
+      (input.pullShot ||
+        input.x ||
+        input.z ||
+        input.shoot ||
+        input.pass ||
+        input.action ||
+        input.switch ||
+        input.screen ||
+        input.steal ||
+        input.contest ||
+        screenRequested)
+    )
+      participated = true;
     if (playing && screenRequested) {
       input.screen = true;
       screenRequested = false;
@@ -1539,6 +1823,10 @@ function frame(now) {
   if (playing) {
     consumeEvents();
     if (practice?.resetAt != null && match.state.elapsed >= practice.resetAt) {
+      if (config.type === "rivals") {
+        nextRivalsShot();
+        return;
+      }
       if (config.type === "combine") {
         practice.resetAt = null;
         playerCareer.continueDrill();
@@ -1580,6 +1868,8 @@ function frame(now) {
 const actions = {
   hub: () => (screen === "game" ? leaveDialog() : hub()),
   franchise: office,
+  rivals: () => selectRivalsDay(),
+  profile: () => openProfile(),
   player: openPlayerCareer,
   book: openBook,
   practice: beginPractice,
@@ -1628,11 +1918,13 @@ const actions = {
     }
   },
   quit: () =>
-    ["combine", "playerGame"].includes(config.type)
-      ? leaveDialog("player")
-      : practice
-        ? hub()
-        : leaveDialog(config.type === "career" ? "office" : "hub"),
+    config.type === "rivals"
+      ? leaveDialog("rivals")
+      : ["combine", "playerGame"].includes(config.type)
+        ? leaveDialog("player")
+        : practice
+          ? hub()
+          : leaveDialog(config.type === "career" ? "office" : "hub"),
   rematch: () => {
     if (!finalState) return;
     const g = finalState.game;
@@ -1699,9 +1991,17 @@ document.addEventListener("click", (event) => {
   }
   if (b) actions[b.dataset.act]?.();
 });
+function refreshDatedMenus() {
+  if (screen === "hub" && config?.dateKey !== utcToday()) hub();
+  if (screen === "rivals" && el("rivalsView").dataset.renderDay !== utcToday()) {
+    if (rivalsFollowToday && !readRivalsRound(rivalsDay)?.shots.length) selectRivalsDay();
+    else renderRivals();
+  }
+}
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && screen === "game") pause();
   else {
+    refreshDatedMenus();
     lastFrame = 0;
     requestDraw();
   }
@@ -1716,6 +2016,15 @@ motion.addEventListener("change", () => {
   requestDraw();
 });
 window.addEventListener("storage", (event) => {
+  if (
+    !event.key ||
+    event.key.startsWith(PROFILE_PREFIX) ||
+    event.key.startsWith("rimwake.rivals.")
+  ) {
+    if (screen === "hub") updateHubProfile();
+    if (screen === "rivals") renderRivals();
+    if (screen === "profile") profileMenu?.refresh();
+  }
   if (event.key === PLAYER_CAREER_KEY && screen === "player") playerCareer.refresh();
   if (screen === "hub" && (event.key === PLAYER_CAREER_KEY || event.key === FRANCHISE_SAVE_KEY)) {
     updateHubCareers();
@@ -1743,7 +2052,11 @@ hub();
 registerGameWorker();
 const route = new URL(location.href).searchParams;
 const linkedDate = route.get("clutch");
-if (location.hash.startsWith("#friend=")) {
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#rivals=")) importRivals();
+});
+if (location.hash.startsWith("#rivals=")) importRivals();
+else if (location.hash.startsWith("#friend=")) {
   const offer = readFriendOffer(location.href);
   friendLobby.join(offer ?? "");
   if (!offer)
@@ -1752,6 +2065,17 @@ if (location.hash.startsWith("#friend=")) {
 else if (route.get("mode") === "quick") quickMenu();
 else if (["player", "combine"].includes(route.get("mode"))) openPlayerCareer();
 else if (route.get("mode") === "franchise") office();
+else if (route.get("mode") === "rivals") {
+  const day = route.get("day");
+  const parsed = day && Date.parse(day + "T00:00:00Z");
+  const pinned =
+    day &&
+    day <= utcToday() &&
+    Number.isFinite(parsed) &&
+    new Date(parsed).toISOString().slice(0, 10) === day;
+  rivalsFollowToday = !pinned;
+  openRivals(pinned ? day : utcToday());
+} else if (route.get("mode") === "profile") openProfile();
 else if (route.get("mode") === "comeback") actions.playToday();
 else if (route.get("mode") === "shootaround")
   beginPractice(

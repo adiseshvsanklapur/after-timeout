@@ -1,5 +1,27 @@
 # Rimwake · Product and release plan
 
+## Daily Five, friend standings and player cards
+
+The design review considered three ways to compete. A public ladder gives strangers an opponent, but this deployment serves static files and has no shared identity or score service. Live head-to-head already offers a competitive match when both friends are available. A weekly table built from Daily Comeback margins rewards participation across many days and makes it hard for someone joining late to catch up. **Daily Five** gives a group a fresh common course in one short session. A result link carries all five release inputs, so the recipient can recompute the score.
+
+| Work | Player experience | Release check |
+| --- | --- | --- |
+| Home menu | Show **Continue Franchise** for a saved club. The subtitle names the club and its regular-season record, using the same standings as the front office. Feature Daily Five and give the locker a direct entry. | Check a new club, a season with results, a restart and another tab’s save. |
+| Course | Rotate a seeded course at midnight UTC. Give everyone the same guard, five stations and Medium release window. Use the game's existing gestures and one release per station. | Play all five with real controls, including a miss and a rim finish. Interrupt a run and resume it in the same tab. |
+| Standings | Keep each profile’s strongest round by makes, then by precision out of 500. Joint scores share a rank. Compare the latest run with the best. | Replay a worse round. Check ties, exact fractional inputs and the grade reported by the playing court. |
+| Friend exchange | Let players share an empty invite or up to eight scored cards. The link carries the date, rules version, public card details and the five releases. The receiver regrades each run. | Two independent browsers exchange and return a board. Test repeated links, stale results, malformed data and attempts to import the local profile’s score. |
+| Profile and progression | Use one device profile across careers. Award 20 XP for today's Daily Five and 10 XP for the first played finish in each other match mode per UTC day. Let players preview and equip original card finishes at 0, 20, 60 and 120 XP. | Check first unlock, equip, callsign editing, interrupted games, imports, two tabs, device storage fallback and career restarts. |
+| Distribution | Ship the same game on Pages, offline and in the downloaded folder. Keep share links playable across devices. | Run the automated suite, play two-browser and offline sessions, then check the live game and worker fingerprint. |
+
+### Release evidence
+
+- In separate Chrome profiles at phone widths of 320 and 390 pixels, one player scored 5/5 for 434 precision, earned Orbit and shared the card. Their friend returned 3/5 for 248. A 0/5 rematch showed the new round while preserving the original best. Reopening the old links kept both bests and granted no extra XP.
+- A Franchise fixture played through the horn updated the same regular-season record in the office and the home menu. Abandoning a daily comeback awarded zero XP. A completed comeback earned 10 XP, and its same-day rematch awarded zero.
+- An independent review found a partial round could be lost when switching dates and an award could fall on the wrong day during the final shot animation. Unfinished rounds now save by date, and the accepted fifth stroke records the result and its XP immediately. Chrome checks covered resuming after refreshing, a fifth release before midnight, and a completed archived course.
+- The installed offline release and the downloaded folder both ran the full course, posted the result, unlocked Orbit and restored the equipped card after reloading.
+
+The first retention question is whether a pair that exchanges a board comes back for another day's course. An opt-in playtest can count returned links and repeat days per pair.
+
 ## Skill shooting and career menus
 
 | Priority | Game design | Acceptance test |

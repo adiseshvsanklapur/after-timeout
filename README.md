@@ -2,9 +2,17 @@
 
 Create a guard, shoot your way into the draft, and play the last 45 seconds for your club. Rimwake also has live five-on-five against a friend, franchise seasons and a daily comeback.
 
-**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try both rim finishes](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
+**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Challenge friends in Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals) · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try both rim finishes](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
 
 ![A player swipes down for a layup, then up for a dunk from the same spot in Rimwake Shootaround](media/gameplay.webp)
+
+## Daily Five and the player locker
+
+Everyone takes the same five shots on Medium for that UTC date. You get two wings, an elbow, an open look from the center and a choice of layup or dunk at the rim. Standings sort by makes, then total precision. A made shot can earn up to 100 precision. Center a jumper or layup in the release band and on the rim, or fully extend a dunk. Equal scores share a place. Replay to improve your best. [Play Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals).
+
+Tap **Share board** to invite friends, even before your first shot. Open a friend's link, finish your five, and send your updated link back. Each link carries up to eight players' best sets of releases. The receiving game recalculates every score and keeps the best for each profile. Boards update when links are exchanged. Callsigns and card designs are visible to recipients. These are friendly standings on each device. Recent boards are available for 30 UTC days.
+
+**My profile** lets you name your player card and equip Baseline, Orbit (20 XP), Flight (60 XP) or Eclipse (120 XP). Finishing today's Daily Five earns 20 XP once that day. Playing to the buzzer earns another 10 XP once per standard mode per UTC day in Daily comeback, Quick game, Franchise, Player Career and live head-to-head. An imported board earns zero XP. Profile XP and cosmetics stay on this device across career restarts. [Open your locker](https://adiseshvsanklapur.github.io/after-timeout/?mode=profile).
 
 ## Rimwake House League
 

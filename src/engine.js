@@ -316,6 +316,7 @@ export function createMatch({
   quarters = 4,
   start = {},
   practiceSpot,
+  recordSkillInput = false,
   multiplayer = false,
   lockedPlayerId = null,
   difficulty = "medium",
@@ -1074,6 +1075,9 @@ export function createMatch({
       {
         points: value,
         release: label,
+        ...(recordSkillInput && skillCue
+          ? { skillInput: { kind: mode, power, aim: dunk ? finishInput.aim : guide.aim } }
+          : {}),
         ...(chosenLayup ? { layup: true } : {}),
         ...(highlight ? { highlight } : {}),
         ...(dunkStyle ? { method: "dunk", dunk: true, dunkStyle } : {}),

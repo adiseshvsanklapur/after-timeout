@@ -31,6 +31,8 @@
     <link rel="stylesheet" href="shot-meter.css" />
     <link rel="stylesheet" href="franchise.css" />
     <link rel="stylesheet" href="combine.css" />
+    <link rel="stylesheet" href="profile.css" />
+    <link rel="stylesheet" href="rivals.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -52,11 +54,23 @@
         <section id="stage" aria-label="Rimwake court">
           <div class="cover" id="cover">
             <div class="menuTitle">
-              <p class="menuKicker">Main menu</p>
+              <div class="homeMenuBar">
+                <p class="menuKicker">Main menu</p>
+                <a class="homeProfile" data-act="profile" href="?mode=profile"
+                  >My profile <span id="hubXp">0 XP</span></a
+                >
+              </div>
               <h1>House <em>League</em></h1>
             </div>
             <nav id="hubModes" class="modeMenu" aria-label="Play modes">
-              <a class="modeMain featuredMode" data-act="player" href="?mode=player">
+              <a class="modeMain featuredMode" data-act="rivals" href="?mode=rivals">
+                <span
+                  ><b>Daily Five</b
+                  ><small id="rivalsCardText">Five shots. Challenge your friends.</small></span
+                >
+                <span class="modeArrow" aria-hidden="true">→</span>
+              </a>
+              <a class="modeMain" data-act="player" href="?mode=player">
                 <span
                   ><b>Player career</b
                   ><small id="prospectCardText"
@@ -264,6 +278,8 @@
         aria-label="Franchise office"
       ></section>
       <section id="playerView" hidden aria-label="Player career"></section>
+      <section id="rivalsView" hidden aria-label="Daily Five standings"></section>
+      <section id="profileView" hidden aria-label="Player profile"></section>
       <section id="resultsView" class="results" hidden aria-label="Final score"></section>
     </main>
     <dialog id="modal">

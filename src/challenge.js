@@ -166,10 +166,10 @@ export function downloadScorecard({
     const homeTeam = side === 0;
     const status = (homeTeam ? "HOME" : "AWAY") + (won ? "  /  WINNER" : "");
     const primary = homeTeam ? paper : ink;
-    const accent = homeTeam ? accent : clubBlue;
+    const trim = homeTeam ? accent : clubBlue;
     ctx.fillStyle = homeTeam ? clubBlue : paper;
     ctx.fillRect(62, y, 1076, 191);
-    ctx.fillStyle = homeTeam ? accent : ink;
+    ctx.fillStyle = homeTeam ? trim : ink;
     ctx.fillRect(62, y, 8, 191);
     displayText(ctx, status, 99, y + 44, 650, 23, 20, primary, "700", label);
     displayText(ctx, club, 97, y + 130, 693, 79, 48, primary);
@@ -189,12 +189,12 @@ export function downloadScorecard({
       );
       ctx.fillStyle = homeTeam ? "#2b5178" : "#becbd7";
       ctx.fillRect(314, y + 155, 150, 9);
-      ctx.fillStyle = accent;
+      ctx.fillStyle = trim;
       ctx.fillRect(314, y + 155, (150 * value) / 100, 9);
     }
     ctx.save();
     ctx.textAlign = "right";
-    displayText(ctx, points, 1098, y + 148, 266, 140, 64, won ? accent : primary);
+    displayText(ctx, points, 1098, y + 148, 266, 140, 64, won ? trim : primary);
     ctx.restore();
   }
 
