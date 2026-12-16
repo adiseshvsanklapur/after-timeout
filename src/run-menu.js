@@ -118,7 +118,11 @@ export function mountRunMap(root, store, page, play, showCircuit, goHome, restar
   options.append(el("summary", "Campaign rules & options"),
     el("p", "You play the final possessions as Backspin. Win six fourth quarters in order to take the circuit. A tie goes to overtime. After a defensive stop, the new offense starts beyond the arc."),
     el("p", "Winning banks one mark. Complete the court’s bonus and winning margin for two more. Replay cleared courts to collect all 18 marks."));
-  if (restart) options.append(button("Restart The Run", restart, "restartRun"));
+  if (restart) {
+    const reset = button("Restart The Run", restart, "actionButton actionDanger");
+    reset.setAttribute("aria-haspopup", "dialog");
+    options.append(reset);
+  }
   root.replaceChildren(nav, hero, panel, route);
   if (pager.childElementCount) root.append(pager);
   root.append(options);

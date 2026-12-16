@@ -116,8 +116,8 @@ export function confirmReplacement(root, title, description, confirmLabel, onCon
   copy.id = "career-reset-description";
   dialog.setAttribute("aria-labelledby", heading.id);
   dialog.setAttribute("aria-describedby", copy.id);
-  const actions = node(doc, "div", undefined, "confirmActions");
-  const keep = menuButton(doc, "Keep current save", () => dialog.close(), "officeButton");
+  const actions = node(doc, "div", undefined, "decisionActions");
+  const keep = menuButton(doc, "Cancel", () => dialog.close(), "actionButton actionKeep");
   keep.autofocus = true;
   actions.append(
     keep,
@@ -128,7 +128,7 @@ export function confirmReplacement(root, title, description, confirmLabel, onCon
         dialog.close();
         onConfirm();
       },
-      "officePlay",
+      "actionButton actionDanger",
     ),
   );
   dialog.addEventListener("close", () => dialog.remove(), { once: true });

@@ -76,7 +76,13 @@ test("public world board is empty until a verified first round and ties share a 
     board.rows.map((row) => row.rank),
     [1, 1],
   );
-  assert.ok(board.rows.every((row) => Object.keys(row).sort().join() === "id,name,rank,xp"));
+  assert.ok(board.rows.every((row) => Object.keys(row).sort().join() === "avatar,id,name,rank,xp"));
+  await b.rename("Pip One", 5);
+  const withLogos = await b.board();
+  assert.equal(withLogos.self.avatar, 5);
+  assert.equal(withLogos.rows.find((row) => row.name === "Pip One").avatar, 5);
+  const legacy = await (await env.fetcher(endpoint + "/v1/board")).json();
+  assert.ok(legacy.rows.every((row) => Object.keys(row).sort().join() === "id,name,rank,xp"));
   const next = await a.start(day);
   assert.notEqual(next.id, one.id);
   env.advance(6000);
@@ -253,7 +259,8 @@ test("official hosts can read before config returns and third-party copies retry
     });
     assert.ok(connection.configured);
     await connection.board();
-    assert.deepEqual(seen, [worker + "/v1/board"]);
+    assert.deepEqual(seen, [worker + "/v1/board?logos=1"]);
+    assert.equal(connection.rankedPlayUrl("career"), null);
   }
   for (const pageUrl of [
     "http://127.0.0.1:8000/index.html",
@@ -276,7 +283,7 @@ test("official hosts can read before config returns and third-party copies retry
     await assert.rejects(connection.board(), { code: "NOT_CONFIGURED" });
     online = true;
     await connection.board();
-    assert.equal(seen.at(-1), new URL("v1/board", pageUrl).href);
+    assert.equal(seen.at(-1), new URL("v1/board?logos=1", pageUrl).href);
     assert.ok(seen.every((url) => !url.startsWith(worker)));
   }
 });
@@ -287,7 +294,7 @@ test("a cold Pages visit with a stale cache and a mirror changing endpoints both
     pageUrl: "https://adiseshvsanklapur.github.io/after-timeout/",
     cachedEndpoint: ".",
     fetcher: async (url) => {
-      assert.equal(String(url), canonical + "/v1/board");
+      assert.equal(String(url), canonical + "/v1/board?logos=1");
       return Response.json({ rows: [], self: null });
     },
   });
@@ -308,11 +315,73 @@ test("a cold Pages visit with a stale cache and a mirror changing endpoints both
         releaseDiscovery();
         throw Error("Old origin went away");
       }
-      assert.equal(String(url), "https://new.example/v1/board");
+      assert.equal(String(url), "https://new.example/v1/board?logos=1");
       return Response.json({ rows: [], self: null });
     },
   });
   const config = connection.reconnect();
   assert.deepEqual((await connection.board()).rows, []);
   await config;
+});
+
+test("a downloaded game reads all live boards without sending a local key, edit or pending score", async (t) => {
+  const env = setup(t);
+  const disk = localStorage();
+  const worker = "https://rimwake.adivsanklapur.workers.dev";
+  const prefix = "rimwake.world.v1." + worker + ".";
+  disk.setItem(prefix + "secret", "f".repeat(64));
+  disk.setItem(prefix + "round." + "a".repeat(32), JSON.stringify(shots));
+  const before = disk.length;
+  const seen = [];
+  let online = false;
+  const connection = createWorldConnection({
+    pageUrl: "file:///tmp/Rimwake/index.html?mode=leaderboard",
+    cachedEndpoint: "https://stale.example",
+    profile: { identity: () => ({ name: "Player", avatar: 6, rev: 4 }) },
+    storage: disk,
+    fetcher: async (url, options) => {
+      assert.equal(new URL(url).origin, worker);
+      assert.equal(options.credentials, "omit");
+      assert.equal(options.method, "GET");
+      assert.deepEqual(options.headers, {});
+      if (!online) throw Error("Connection interrupted");
+      const req = new Request(url, { ...options, headers: { Origin: "null" } });
+      const res = await withCors(req, [], () => env.serve(req, "file-test"));
+      assert.equal(res.headers.get("Access-Control-Allow-Origin"), "*");
+      seen.push(new URL(url).pathname);
+      return res;
+    },
+  });
+  assert.equal(connection.configured, false);
+  const modes = { comeback: "comeback", career: "player", franchise: "franchise", dailyFive: "rivals" };
+  await assert.rejects(connection.board(), { code: "UNAVAILABLE" });
+  online = true;
+  await connection.reconnectProfile();
+  for (const [board, mode] of Object.entries(modes)) {
+    assert.equal(connection.rankedPlayUrl(board), worker + "/?mode=" + mode);
+    assert.equal((await connection.board(board)).self, null);
+  }
+  assert.equal(connection.rankedPlayUrl("profile"), worker + "/?mode=profile");
+  assert.deepEqual(seen, ["/v1/boards/comeback", "/v1/boards/career", "/v1/boards/franchise", "/v1/board"]);
+  await assert.rejects(connection.start(day), { code: "NOT_CONFIGURED" });
+  assert.equal(disk.length, before);
+  assert.equal(env.db.exec("SELECT count(*) AS n FROM players")[0].n, 0);
+});
+
+test("file-origin access is limited to anonymous public leaderboard reads", async () => {
+  for (const [path, method, headers] of [
+    ["board", "GET", { Authorization: "Bearer " + "b".repeat(64) }],
+    ["board", "GET", { Cookie: "session=example" }],
+    ["board", "OPTIONS", { "Access-Control-Request-Headers": "authorization" }],
+    ["boards/comeback", "POST", {}],
+    ["boards/unknown", "GET", {}],
+    ["players", "POST", {}],
+    ["me", "PATCH", {}],
+    ["matches", "GET", {}],
+  ]) {
+    const request = new Request(endpoint + "/v1/" + path, { method, headers: { Origin: "null", ...headers } });
+    const res = await withCors(request, ["null"], () => assert.fail("Restricted request reached the store"));
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.get("Access-Control-Allow-Origin"), null);
+  }
 });

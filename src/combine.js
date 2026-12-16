@@ -205,13 +205,13 @@ export function createPlayerCareer({
       note("Take nine shots to get drafted. Play your club’s closing 45 seconds."),
     );
     const form = el("form", undefined, "playerForm");
-    const nameRow = el("label", "Player name");
+    const nameRow = el("label", "Athlete name");
     const name = el("input");
     name.id = "prospectName";
     name.type = "text";
     name.maxLength = 24;
     name.required = true;
-    name.placeholder = "Player name";
+    name.placeholder = "Athlete name";
     name.autocomplete = "off";
     name.value = (getProfileName?.() ?? "").slice(0, name.maxLength);
     name.oninput = () => name.setCustomValidity("");
@@ -275,7 +275,7 @@ export function createPlayerCareer({
     form.onsubmit = (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
-        name.setCustomValidity("Enter a player name.");
+        name.setCustomValidity("Enter an athlete name.");
         name.reportValidity();
         return;
       }

@@ -12,7 +12,7 @@ body:has(#profileView:not([hidden])) {
   color: var(--paper);
   color-scheme: dark;
 }
-.worldMenu :is(button, input, summary):focus-visible {
+.worldMenu :is(a, button, input, summary):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -56,19 +56,8 @@ body:has(#profileView:not([hidden])) {
 .worldDescription {
   max-width: 52ch;
 }
-.worldPlay,
-.worldNameSave {
-  min-height: 44px;
-  padding: 9px 14px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
-  font: 700 1.1rem/1 var(--score);
-}
-.worldPlay:hover,
-.worldNameSave:hover {
-  background: var(--accent);
+.worldPlay {
+  text-decoration: none;
 }
 .worldMenu summary {
   display: flex;
@@ -276,19 +265,18 @@ body:has(#profileView:not([hidden])) {
   text-decoration: none;
   text-shadow: 0 1px 3px #101419;
 }
-.profilePortrait {
+.profileLogo {
   display: block;
   width: 44px;
   height: 44px;
   flex: none;
-  border-radius: 50%;
-  background: linear-gradient(155deg, #a1c0cc, #627b88);
-  object-fit: cover;
+  border-radius: 8px;
+  background: #15242e;
 }
-.homeIdentity .profilePortrait {
+.homeIdentity .profileLogo {
   width: 49px;
   height: 49px;
-  border: 1px solid #bedce9;
+  border: 1px solid #698296;
 }
 .homeIdentity > span {
   min-width: 0;
@@ -357,38 +345,68 @@ body:has(#profileView:not([hidden])) {
 .worldNameForm .worldProfileFields { align-items: center; gap: 14px; }
 .worldProfileFields > canvas { width: 66px; height: 66px; }
 .worldNameField { flex: 1; min-width: 0; }
-.worldNameForm .worldPortraitPicker { margin: 0; padding: 0; min-width: 0; border: none; }
-.worldPortraitPicker legend { padding: 0; color: var(--on-dark-muted); font: 650 .8rem/1.5 var(--display); }
-.worldPortraitPicker > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-.worldNameForm .worldPortraitChoice {
+.worldNameForm .worldLogoPicker { margin: 0; padding: 0; min-width: 0; border: 0; }
+.worldLogoPicker legend { padding: 0; font: 650 .8rem/1.4 var(--display); }
+.worldLogoPicker > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 425px;
+  margin-top: 7px;
+}
+.worldNameForm .worldLogoChoice {
   display: grid;
   place-items: center;
+  align-content: center;
   position: relative;
-  width: 50px;
-  height: 50px;
+  min-height: 66px;
   margin: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
+  padding: 2px 0 5px;
+  border: 1px solid #43515a;
+  border-radius: 8px;
+  background: #15242e;
+  color: var(--on-dark-muted);
+  font: 700 .9rem/1.1 var(--score);
+  text-align: center;
   cursor: pointer;
 }
-.worldPortraitChoice canvas { width: 40px; height: 40px; }
-.worldPortraitChoice:has(:checked) { border-color: var(--accent); }
-.worldPortraitChoice:has(:focus-visible) { outline: 2px solid var(--paper); outline-offset: 2px; }
-.worldPortraitChoice input {
+.worldLogoChoice canvas { width: 44px; height: 44px; }
+.worldLogoChoice:has(:checked) {
+  color: var(--paper);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.worldLogoChoice:has(:checked)::after {
+  content: "";
   position: absolute;
-  clip-path: inset(50%);
-  overflow: hidden;
-  opacity: 0;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 3px;
+  border: solid var(--accent);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
   pointer-events: none;
 }
+.worldLogoChoice:has(:focus-visible) { outline: 2px solid var(--paper); outline-offset: 2px; }
+.worldLogoChoice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
 .worldNameForm small { max-width: 50ch; margin: 0; }
+.worldNameForm small a { color: var(--accent); text-underline-offset: 2px; }
 .worldNameForm .worldSaveActions { align-items: center; gap: 12px; }
 .worldSaveActions .worldNotice { margin: 0; }
 .worldNameSave:disabled { opacity: .65; }
 
 @media (max-width: 600px) {
   .homeIdentity { gap: 7px; }
-  .homeIdentity .profilePortrait { width: 42px; height: 42px; }
+  .homeIdentity .profileLogo { width: 42px; height: 42px; }
   .homeIdentity bdi { font-size: 1.13rem; }
   .homeIdentity small { font-size: .7rem; }
   .mastInner { gap: 8px; }
@@ -396,7 +414,6 @@ body:has(#profileView:not([hidden])) {
   .mastInner .homeSettings { justify-content: center; width: 44px; padding-left: 5px; }
   .homeSettingsIcon { display: block; }
   .mastInner .homeSettings > span { display: none; }
-  .worldPortraitPicker > div { display: grid; grid-template-columns: repeat(4, 50px); gap: 4px 9px; }
 }
 
 .worldHead {

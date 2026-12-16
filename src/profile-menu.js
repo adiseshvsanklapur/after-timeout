@@ -1,5 +1,5 @@
 import { menuButton, node } from "./career-menu.js";
-import { drawPortrait } from "./appearance.js";
+import { drawProfileLogo, profileLogos } from "./profile-logos.js";
 import { sanitizeProfileName } from "./profile.js";
 import { deliverShare } from "./invite.js";
 
@@ -10,16 +10,6 @@ const utcDate = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   timeZone: "UTC",
 });
-const portraits = [
-  ["High top", 3, 1, 0],
-  ["Headband and stubble", 0, 4, 1],
-  ["Short curls", 2, 0, 0],
-  ["Twists", 5, 2, 0],
-  ["Close shave and beard", 1, 3, 2],
-  ["High top and beard", 4, 1, 2],
-  ["Curls and stubble", 6, 0, 1],
-  ["Headband", 7, 4, 0],
-];
 const boards = {
   comeback: {
     title: "Daily Comeback",
@@ -60,25 +50,20 @@ const boards = {
 const tieRules =
   "Equal totals are settled by wins, total point differential, assists, defensive stops, then fewer turnovers. If those also match, the earlier result places first.";
 
-function paintPortrait(canvas, avatar) {
-  const [, skin, hair, beard] = portraits[avatar] ?? portraits[0];
-  if (canvas.dataset.avatar === String(avatar)) return;
-  drawPortrait(canvas, { skin, hair, beard });
-  canvas.dataset.avatar = String(avatar);
-}
-
 export function renderHomeProfile(link, player) {
   if (!link) return;
+  const edit = link.ownerDocument.location.protocol === "file:" ? "Edit local profile" : "Edit ranked profile";
   link.querySelector("bdi").textContent = player.name;
-  link.title = "Edit profile";
-  link.setAttribute("aria-label", "Edit profile for " + player.name);
-  paintPortrait(link.querySelector("canvas"), player.avatar);
+  link.querySelector("small").textContent = edit;
+  link.title = edit;
+  link.setAttribute("aria-label", edit + " for " + player.name);
+  drawProfileLogo(link.querySelector("canvas"), player.avatar);
 }
 
-function roundPortrait(doc, avatar) {
-  const canvas = node(doc, "canvas", undefined, "profilePortrait");
+function logoCanvas(doc, avatar) {
+  const canvas = node(doc, "canvas", undefined, "profileLogo");
   canvas.setAttribute("aria-hidden", "true");
-  paintPortrait(canvas, avatar);
+  drawProfileLogo(canvas, avatar);
   return canvas;
 }
 
@@ -145,7 +130,7 @@ function standingsTable(doc, board, rows, self) {
     const person = tr.insertCell();
     const identity = node(doc, "div", undefined, "worldRowIdentity");
     if (board !== "dailyFive" || Number.isInteger(row.avatar))
-      identity.append(roundPortrait(doc, row.avatar ?? 0));
+      identity.append(logoCanvas(doc, row.avatar ?? 0));
     const name = node(doc, "div");
     name.append(node(doc, "bdi", row.name));
     if (row.id === self?.id) {
@@ -264,6 +249,8 @@ export function mountProfileMenu(
   let update = () => {};
   let cleanView = () => {};
   const meta = boards[board];
+  const onlineProfile = world?.rankedPlayUrl?.("profile");
+  const profileTitle = onlineProfile ? "Local profile" : "Ranked profile";
 
   function rankings() {
     shell.classList.add("worldLadder");
@@ -288,7 +275,15 @@ export function mountProfileMenu(
     scoreline.hidden = true;
     const target = el("p", "", "worldTarget");
     const actions = el("div", undefined, "worldBoardActions");
-    if (onPlay) actions.append(button(meta.play, () => onPlay(board), "worldPlay"));
+    const rankedUrl = world?.rankedPlayUrl?.(board);
+    const playClass = "actionButton actionKeep worldPlay";
+    const rankedPlay = rankedUrl ? el("a", "Play ranked online", playClass) : null;
+    if (rankedPlay) {
+      rankedPlay.href = rankedUrl;
+      actions.append(rankedPlay);
+    }
+    const localPlay = onPlay ? button(rankedUrl ? "Play here" : meta.play, () => onPlay(board), playClass) : null;
+    if (localPlay) actions.append(localPlay);
     let snapshot = null;
     const shareNotice = el("p", "", "worldNotice");
     shareNotice.setAttribute("role", "status");
@@ -337,12 +332,17 @@ export function mountProfileMenu(
     let latest = 0, loaded = false;
     load = async () => {
       const sequence = ++latest;
+      const online = doc.defaultView.navigator.onLine !== false;
+      if (rankedPlay) {
+        rankedPlay.hidden = !online;
+        if (localPlay) localPlay.className = online ? "worldShare" : playClass;
+      }
       standings.setAttribute("aria-busy", "true");
       if (!loaded) status.textContent = "Loading standings…";
       refresh.setAttribute("aria-disabled", "true");
       refresh.textContent = "Refreshing…";
       try {
-        if (doc.defaultView.navigator.onLine === false) throw Error("Offline");
+        if (!online) throw Error("Offline");
         const result = await world.board(board);
         if (sequence !== latest || !root.contains(standings)) return;
         loaded = true;
@@ -375,7 +375,7 @@ export function mountProfileMenu(
         status.textContent = offline
           ? "You’re offline. Reconnect to see the standings."
           : error?.code === "NOT_CONFIGURED"
-            ? "This copy hasn’t connected to a standings server."
+            ? "World standings are unavailable on this site."
             : "Couldn’t load the standings. Try again.";
         refresh.textContent = "Try again";
         refresh.setAttribute("aria-label", "Try again");
@@ -431,7 +431,7 @@ export function mountProfileMenu(
     let editing = false,
       saving = false;
     const form = el("form", undefined, "worldNameForm");
-    const chosen = roundPortrait(doc, initial.avatar);
+    const chosen = logoCanvas(doc, initial.avatar);
     const label = el("label", "Display name");
     label.htmlFor = "worldPlayerName";
     const input = el("input");
@@ -447,15 +447,15 @@ export function mountProfileMenu(
     nameField.append(label, input);
     const identity = el("div", undefined, "worldProfileFields");
     identity.append(chosen, nameField);
-    const picks = el("fieldset", undefined, "worldPortraitPicker");
-    picks.append(el("legend", "Portrait"));
+    const picks = el("fieldset", undefined, "worldLogoPicker");
+    picks.append(el("legend", "Profile logo"));
     const choices = el("div");
     let selected = initial.avatar;
-    const options = portraits.map(([name], i) => {
-      const choice = el("label", undefined, "worldPortraitChoice");
+    const options = profileLogos.map((name, i) => {
+      const choice = el("label", undefined, "worldLogoChoice");
       const radio = el("input");
       radio.type = "radio";
-      radio.name = "portrait";
+      radio.name = "logo";
       radio.value = String(i);
       radio.setAttribute("aria-label", name);
       radio.checked = i === selected;
@@ -463,20 +463,26 @@ export function mountProfileMenu(
         selected = i;
         editing = true;
         notice.textContent = "";
-        paintPortrait(chosen, i);
+        drawProfileLogo(chosen, i);
       });
-      choice.title = name;
-      choice.append(radio, roundPortrait(doc, i));
+      choice.append(radio, logoCanvas(doc, i), el("span", name));
       choices.append(choice);
       return radio;
     });
     picks.append(choices);
-    const save = el("button", "Save profile", "worldNameSave");
+    const save = el("button", "Save profile", "actionButton actionKeep worldNameSave");
     save.type = "submit";
     const help = el(
       "small",
-      "Your name and portrait appear beside your scores. Your profile stays in this browser.",
+      onlineProfile
+        ? "This downloaded game saves your name and logo here. "
+        : "Your name and logo appear on the leaderboards. Your profile is saved in this browser.",
     );
+    if (onlineProfile) {
+      const visit = el("a", "Edit online profile");
+      visit.href = onlineProfile;
+      help.append(visit);
+    }
     help.id = "worldNameHelp";
     input.setAttribute("aria-describedby", help.id);
     const notice = el("p", "", "worldNotice");
@@ -512,9 +518,12 @@ export function mountProfileMenu(
       onChange?.();
       notice.textContent = "Saving profile…";
       try {
-        await world?.ready();
-        if (!world?.configured || doc.defaultView.navigator.onLine === false)
-          throw Error("Offline");
+        if (!onlineProfile) await world?.ready();
+        if (!world?.configured) {
+          if (root.contains(form)) notice.textContent = "Saved on this device.";
+          return;
+        }
+        if (doc.defaultView.navigator.onLine === false) throw Error("Offline");
         await world.syncProfile();
         if (root.contains(form)) notice.textContent = "Profile saved.";
       } catch {
@@ -532,7 +541,7 @@ export function mountProfileMenu(
         input.value = data.name;
         selected = data.avatar;
         options[selected].checked = true;
-        paintPortrait(chosen, selected);
+        drawProfileLogo(chosen, selected);
       }
       if (initial.xp !== data.xp) {
         const replacement = profileProgress(doc, data);
@@ -568,8 +577,8 @@ export function mountProfileMenu(
     const isProfile = current === "profile";
     kicker.hidden = isProfile;
     kicker.textContent = "Leaderboard";
-    title.textContent = isProfile ? "Player profile" : meta.title;
-    toggle.textContent = isProfile ? "Leaderboard" : "My profile";
+    title.textContent = isProfile ? profileTitle : meta.title;
+    toggle.textContent = isProfile ? "Leaderboard" : profileTitle;
     if (isProfile) profile();
     else rankings();
     if (navigated) {

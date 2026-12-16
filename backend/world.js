@@ -50,9 +50,9 @@ export function createWorldService(db, { now = Date.now } = {}) {
         : null;
     return { id: p.id, name: p.name, xp: p.xp, rank };
   }
-  function board(self) {
+  function board(self, logos) {
     const rows = db.exec(
-      "SELECT id, name, xp FROM players WHERE xp > 0 ORDER BY xp DESC, id LIMIT ?",
+      "SELECT id, name, xp" + (logos ? ", avatar" : "") + " FROM players WHERE xp > 0 ORDER BY xp DESC, id LIMIT ?",
       TOP,
     );
     let rank = 0;
@@ -61,7 +61,7 @@ export function createWorldService(db, { now = Date.now } = {}) {
         if (i === 0 || p.xp !== rows[i - 1].xp) rank = i + 1;
         return { ...p, rank };
       }),
-      self: standing(self),
+      self: logos && self ? { ...standing(self), avatar: self.avatar } : standing(self),
     };
   }
   function join(secretHash, scope, bucketEnd) {
@@ -179,7 +179,7 @@ export function createWorldService(db, { now = Date.now } = {}) {
     }
     if (method === "GET" && pathname === "/v1/board") {
       if (hash && !p) throw rule(401, "SESSION_INVALID", "This player session could not be found.");
-      return board(p);
+      return board(p, searchParams.get("logos") === "1");
     }
     if (!hash) throw rule(401, "SESSION_INVALID", "Open a player session to play ranked.");
     if (method === "POST" && pathname === "/v1/players") {
@@ -278,10 +278,22 @@ async function readJson(request, maxBody) {
 
 export async function withCors(request, allowed, run) {
   const origin = request.headers.get("Origin");
-  if (origin && origin !== new URL(request.url).origin && !allowed.includes(origin)) {
+  const url = new URL(request.url);
+  // A local file and a sandboxed web page can both send Origin: null. Expose
+  // only the same anonymous standings the game already publishes on the web.
+  if (origin === "null" && request.method === "GET" &&
+      /^\/v1\/(board|boards\/(comeback|career|franchise))$/.test(url.pathname) &&
+      !request.headers.has("Authorization") && !request.headers.has("Cookie")) {
+    const res = await run();
+    const headers = new Headers(res.headers);
+    headers.set("Vary", "Origin");
+    headers.set("Access-Control-Allow-Origin", "*");
+    return new Response(res.body, { status: res.status, headers });
+  }
+  if (origin === "null" || (origin && origin !== url.origin && !allowed.includes(origin))) {
     return Response.json(
       { code: "ORIGIN_DENIED", message: "This origin is not configured." },
-      { status: 403 },
+      { status: 403, headers: { Vary: "Origin" } },
     );
   }
   const res = request.method === "OPTIONS" ? new Response(null, { status: 204 }) : await run();

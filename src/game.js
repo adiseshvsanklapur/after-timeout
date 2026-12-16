@@ -600,7 +600,7 @@ function openRunMap(page = runFixture(runStore.next()).circuit) {
 function confirmRunReset() {
   childDialog(() => dialog(
     '<h2>Restart The Run?</h2><p>Erase every cleared court, mark and pennant in this campaign? You’ll return Home and start at Gate Court next time.</p>' +
-    '<div class="buttons"><button id="keepRun" data-act="back">Keep progress</button><button id="resetRun" class="restartRun">Restart The Run</button></div><p id="resetStatus" role="status"></p>',
+    '<div class="decisionActions"><button type="button" class="actionButton actionKeep" id="keepRun" data-act="back">Cancel</button><button type="button" class="actionButton actionDanger" id="resetRun">Restart The Run</button></div><p id="resetStatus" role="status"></p>',
     () => {
       el("keepRun").focus({ preventScroll: true });
       el("resetRun").onclick = () => {
@@ -820,7 +820,9 @@ function postRivalsRound(run) {
       improved: posted.improved,
       gained: reward.gained,
       unlocked: reward.unlocked,
-      rankedStatus: run.ticket ? "Posting global XP…" : (run.worldNote ?? ""),
+      rankedStatus: run.ticket ? "Posting global XP…" : (run.worldNote ?? (
+        world.rankedPlayUrl("dailyFive") ? "Local result saved. Open the leaderboard to play ranked online." : ""
+      )),
     };
     if (run.ticket) {
       const shown = rivalsResult;
@@ -904,6 +906,7 @@ function renderRivals() {
     days: [...rivals.days(), ...pendingRivalsDays()],
     progress: readRivalsRound(day)?.shots.length ?? 0,
     results: rivalsResult?.day === day ? rivalsResult : null,
+    localPlay: Boolean(world.rankedPlayUrl("dailyFive")),
     notice: rivalsNotice,
     rankedStatus: startingRound
       ? "Opening the court…"
@@ -1210,6 +1213,9 @@ function clutch(day, fromInvite = false) {
   const isToday = fixture.dateKey === utcToday();
   const chase = target ? { home: target[0], away: target[1] } : prior;
   const goalLabel = target ? "Friend’s finish" : "Personal best";
+  let rankHint = "Every ranked finish adds to today’s Comeback XP.";
+  if (!isToday) rankHint = "Practice this dated matchup. Ranked play uses today’s fixture.";
+  else if (world.rankedPlayUrl("comeback")) rankHint = "This game saves locally. Open today’s leaderboard to play ranked online.";
   const date = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(fixture.dateKey + "T00:00:00Z"));
   dialog(
     '<section class="dailyBrief"><p class="sheetKicker">' + (isToday ? "Today" : "Practice") + ' · ' + escapeHtml(date) + ' UTC</p>' +
@@ -1220,7 +1226,7 @@ function clutch(day, fromInvite = false) {
       '<p class="fixtureClock">Q4 · ' + gameClock(fixture.start.seconds) + ' left · Your ball · ' + difficultyName(fixture.difficulty) + '</p>' +
       '<div class="nextPossession"><small>' + (chase ? goalLabel + ' · ' + chase.home + '–' + chase.away : 'Objective') + '</small><strong>' + nextMarginGoal(chase) + '</strong></div>' +
       '<button class="primary playCommand" id="playDaily">Play the fourth <span aria-hidden="true">▶</span></button>' +
-      '<p class="rankHint">' + (isToday ? 'Every ranked finish adds to today’s Comeback XP.' : 'Practice this dated matchup. Ranked play uses today’s fixture.') + '</p>' +
+      '<p class="rankHint">' + rankHint + '</p>' +
       '<div class="sheetUtilities"><button id="dailyBoard">Today’s leaderboard</button><button id="copyDaily">Share matchup</button></div></section>',
     () => {
       el("playDaily").onclick = () => {
@@ -1416,8 +1422,8 @@ function confirmFranchiseDeletion(selected) {
   const name = escapeHtml(getTeam(selected).name);
   childDialog(() => dialog(
     "<h2>Delete " + name + " franchise?</h2><p>This permanently deletes the season, roster changes and saved game on this device.</p>" +
-    '<div class="buttons"><button data-act="back" id="keepFranchise">Keep franchise</button>' +
-    '<button class="deleteFranchise" id="confirmDeleteFranchise">Delete franchise</button></div>' +
+    '<div class="decisionActions"><button type="button" class="actionButton actionKeep" data-act="back" id="keepFranchise">Cancel</button>' +
+    '<button type="button" class="actionButton actionDanger" id="confirmDeleteFranchise">Delete franchise</button></div>' +
     '<p role="status" id="deleteNotice"></p>',
     () => {
       el("keepFranchise").focus({ preventScroll: true });
@@ -1479,12 +1485,12 @@ function gameSettings(onRestart, trigger) {
         ? row("fullscreen", "Fullscreen", "fullscreenSetting")
         : "") +
       '</fieldset>' + (onRestart
-        ? '<fieldset><legend>Saved game</legend><button class="settingRow restartSetting" id="restartSave">Restart ' +
+        ? '<fieldset><legend>Saved game</legend><div class="saveActions"><button type="button" class="actionButton" id="restartSave">Restart ' +
           (screen === "office" ? "franchise" : "player career") +
           "</button>"
         : "") +
-      (selected ? '<button class="settingRow deleteFranchise" id="deleteFranchise">Delete franchise</button>' : "") +
-      (onRestart ? '</fieldset>' : '') +
+      (selected ? '<button type="button" class="actionButton actionDanger" aria-haspopup="dialog" id="deleteFranchise">Delete franchise</button>' : "") +
+      (onRestart ? '</div></fieldset>' : '') +
       "</div>" +
       (onCourt && !dialogTrail.length
         ? '<button class="primary settingsResume" data-act="back">Resume game</button>' : ""),
@@ -1652,7 +1658,7 @@ function pause() {
       '<button class="pauseLeave" data-act="quit">' +
       escapeHtml(leaveActions[type]) +
       "</button>" +
-      (type === "run" ? '<button class="restartRun" data-act="restartRun">Restart The Run</button>' : "") +
+      (type === "run" ? '<button type="button" class="actionButton actionDanger" data-act="restartRun" aria-haspopup="dialog">Restart The Run</button>' : "") +
       "</div>",
   );
 }
@@ -1829,11 +1835,12 @@ function leaveDialog(target = "hub") {
         title +
         "</h2><p>" +
         message +
-        '</p><div class="leaveActions"><button class="primary" data-act="resume">Keep playing</button>' +
-        '<button class="secondary" id="confirmLeave">' +
+        '</p><div class="decisionActions"><button type="button" class="actionButton actionKeep" id="keepPlaying" data-act="resume">Keep playing</button>' +
+        '<button type="button" class="actionButton actionDanger" id="confirmLeave">' +
         leave +
         "</button></div>",
       () => {
+        el("keepPlaying").focus({ preventScroll: true });
         el("confirmLeave").onclick = () => leaveCourt(target);
       },
     ),

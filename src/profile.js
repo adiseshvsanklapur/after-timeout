@@ -1,4 +1,4 @@
-// Shared Daily Five links retain their legacy cosmetic field independently of the public portrait.
+// Shared Daily Five links retain their legacy cosmetic field independently of the ranked logo.
 export const PROFILE_PREFIX = "rimwake.profile.v1.";
 const legacyFinishes = new Set(["baseline", "orbit", "flight", "eclipse"]);
 const legacyRewards = {
@@ -229,13 +229,13 @@ export function createProfileStore(
     const name = sanitizeProfileName(value);
     if (!name) return false;
     const current = identity();
-    const portrait = avatar === undefined ? current.avatar : avatar;
-    if (!Number.isInteger(portrait) || portrait < 0 || portrait > 7) return false;
-    if (current.name === name && current.avatar === portrait) return true;
+    const logo = avatar === undefined ? current.avatar : avatar;
+    if (!Number.isInteger(logo) || logo < 0 || logo > 7) return false;
+    if (current.name === name && current.avatar === logo) return true;
     if (current.rev === Number.MAX_SAFE_INTEGER) return false;
     set(
       "appearance",
-      JSON.stringify({ name, avatar: portrait, cosmetic: "baseline", rev: current.rev + 1 }),
+      JSON.stringify({ name, avatar: logo, cosmetic: "baseline", rev: current.rev + 1 }),
     );
     return true;
   }

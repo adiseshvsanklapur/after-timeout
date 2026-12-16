@@ -1,6 +1,8 @@
 // A player's private device key never appears in a shared link or public ranking.
 const TOKEN = /^[a-f0-9]{64}$/;
 const TICKET = /^[a-f0-9]{32}$/;
+const worker = "https://rimwake.adivsanklapur.workers.dev";
+const onlineModes = { comeback: "comeback", career: "player", franchise: "franchise", dailyFive: "rivals", profile: "profile" };
 const problem = (message, code, status = 0, retryAfter = 0) =>
   Object.assign(new Error(message), { code, status, retryAfter });
 
@@ -33,16 +35,19 @@ export function createWorldConnection({
   fetcher = globalThis.fetch,
 }) {
   const page = new URL(pageUrl);
-  const worker = "https://rimwake.adivsanklapur.workers.dev";
+  // A file has an opaque origin. Read public scores without handing the reader
+  // any device storage, profile or pending receipts. Ranked play stays on HTTPS.
+  const file = page.protocol === "file:";
+  const publicReader = file ? createWorldClient({ endpoint: worker, fetcher }) : null;
   const official =
     page.origin === worker ||
     (page.origin === "https://adiseshvsanklapur.github.io" &&
       page.pathname.startsWith("/after-timeout/"));
-  let base = official ? worker : endpointBase(cachedEndpoint, pageUrl);
+  let base = file ? "" : official ? worker : endpointBase(cachedEndpoint, pageUrl);
   let client = createWorldClient({ endpoint: base, storage, profile, fetcher });
   let discovering;
   async function discover() {
-    if (page.protocol === "file:") return;
+    if (file) return;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3500);
     try {
@@ -79,6 +84,9 @@ export function createWorldConnection({
     get configured() {
       return client.configured;
     },
+    rankedPlayUrl(kind) {
+      return file && Object.hasOwn(onlineModes, kind) ? worker + "/?mode=" + onlineModes[kind] : null;
+    },
     ready,
     reconnect,
     async reconnectProfile() {
@@ -92,6 +100,7 @@ export function createWorldConnection({
       }
     },
     async board(kind) {
+      if (publicReader) return publicReader.board(kind);
       await ready();
       const attempted = client;
       try {
@@ -349,7 +358,7 @@ export function createWorldClient({ endpoint, storage, profile, fetcher = global
       if (!["dailyFive", "comeback", "career", "franchise"].includes(kind))
         throw problem("Unknown leaderboard.", "INVALID_BOARD", 400);
       const dailyFive = kind === "dailyFive";
-      const path = dailyFive ? "board" : "boards/" + kind;
+      const path = dailyFive ? "board?logos=1" : "boards/" + kind;
       // A rate-limited or unavailable write route must leave public reads usable.
       try {
         await flushPending(dailyFive ? outbox : matchOutbox);

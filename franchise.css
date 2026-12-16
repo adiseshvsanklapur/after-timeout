@@ -575,34 +575,8 @@ body:has(.playerRoom:not([hidden])) {
   font-size: 1rem;
   padding-inline: 8px;
 }
-dialog.careerConfirm {
-  width: min(430px, calc(100% - 28px));
-  padding: 22px;
-  color: #edf1f4;
-  background: #202427;
-  border: 1px solid #6b6f72;
-}
-.careerConfirm h2 {
-  color: #edf1f4;
-}
 .careerConfirm p {
-  margin: 11px 0 20px;
-  color: #caced1;
   overflow-wrap: anywhere;
-}
-.confirmActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.careerConfirm .officeButton {
-  background: #23272a;
-  color: #ebeff2;
-  border-color: #777b7e;
-}
-.careerConfirm .officePlay {
-  background: #d4d8db;
-  color: #101419;
 }
 @media (max-width: 600px) {
   .clubSetup {
@@ -688,17 +662,7 @@ dialog.careerConfirm {
 .playerRoom .playerAction::after { content: "▸" / ""; font: 700 1.1rem/1 var(--score); color: #345362; }
 .frontOffice .officePlay:hover,
 .playerRoom .playerAction:hover { background: #d9eefb; }
-:is(.careerConfirm, .appearanceStudio) :is(.officePlay, .playerAction)::after { display: none; }
-:is(.frontOffice, .playerRoom) .careerConfirm .officePlay {
-  width: auto;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid #935b62;
-  border-radius: 6px;
-  background: #302126;
-  color: #ffbdc2;
-  font: 700 1rem/1.1 var(--score);
-}
+.appearanceStudio .playerAction::after { display: none; }
 .frontOffice .officeTabs button,
 .playerRoom .officeTabs button { font: 700 1.1rem/1 var(--score); }
 .careerGoal {

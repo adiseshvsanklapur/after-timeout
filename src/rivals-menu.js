@@ -53,6 +53,7 @@ export function mountRivalsMenu(root, options) {
     onShare,
     notice,
     rankedStatus = "",
+    localPlay = false,
     onPlay,
     onHome,
     onLeaderboard,
@@ -177,7 +178,9 @@ export function mountRivalsMenu(root, options) {
   details.append(
     rules,
     list,
-    el("p", "Finish a ranked round for 10 XP plus 2 per make on the Daily Five leaderboard."),
+    el("p", localPlay
+      ? "This round saves locally. Open the leaderboard to play ranked online for 10 XP plus 2 per make."
+      : "Finish a ranked round for 10 XP plus 2 per make on the Daily Five leaderboard."),
     el(
       "p",
       "A new course opens at midnight UTC. Everyone shoots the same five spots on Medium. Each make earns up to 100 precision. Lift in the center of the backboard box for a precise jumper or layup. Fully extend a dunk.",

@@ -151,7 +151,10 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
 }
 :is(.runOptions, .rivalsRules)[open] summary::after { transform: rotate(225deg); margin-top: 4px; }
 .runOptions p, .rivalsRules p { margin: 0 0 12px; max-width: 62ch; }
-.runOptions .restartRun { margin-bottom: 15px; }
+.runOptions .actionButton { width: min(100%, 19rem); margin-bottom: 15px; }
+@media (max-width: 520px) {
+  .runOptions .actionButton { width: 100%; }
+}
 
 .rivalsCourseIntro {
   display: grid;
@@ -200,17 +203,6 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
 }
 #dailySlip { width: 100%; padding: 12px; font: inherit; color: var(--ink); background: var(--paper); }
 
-.runMap button.restartRun, #modalBody button.restartRun {
-  min-height: 44px;
-  padding: 8px 14px;
-  background: #972e3a;
-  color: #fff;
-  border: 1px solid #c65965;
-  border-radius: 5px;
-  font: 650 .86rem/1.2 var(--display);
-}
-.runMap button.restartRun:hover, #modalBody button.restartRun:hover { background: #ac3441; }
-.pauseSheet .restartRun { width: 100%; }
 #resetStatus:empty { display: none; }
 .rankedReceipt { border-left: 2px solid var(--accent); padding-left: 12px; margin-block: 15px; }
 .rankedReceipt p { margin: 4px 0; font-size: .85rem; color: var(--on-dark-muted); }

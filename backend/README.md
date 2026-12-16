@@ -2,7 +2,7 @@
 
 Rimwake’s website and the leaderboard can share one Cloudflare Worker. The Worker serves the game files and sends ranking requests to one SQLite-backed Durable Object, so players in different regions see the same standings. GitHub Pages can use that same service.
 
-The official Worker and Pages entry points can open the live board before the game downloads its configuration. Other deployments discover the service from their own `world-config.json`. The standings screen retries on reconnect and offers a manual retry. It reads current XP from the server and keeps pending score receipts on the originating device.
+The official Worker and Pages entry points can open the live board before the game downloads its configuration. The downloaded file launcher reads the same public boards anonymously and links to the corresponding hosted mode for ranked play. Local saves and identity remain on disk. Other web deployments discover the service from their own `world-config.json`. The standings screen retries on reconnect and offers a manual retry.
 
 ## Deploy
 
@@ -20,7 +20,7 @@ The three match boards have separate totals for each profile. The home menu show
 
 For equal points the boards compare wins, total point margin, assists, defensive stops and fewer turnovers, in that order. Career uses the guard's individual line for assists, stops and turnovers. Remaining ties go to the profile that reached its current total first, with a stable profile identifier deciding a same-millisecond finish. The top 50 and the signed-in player's own rank are available on every board. When a scored player's immediate rival also falls outside the top 50, the three match boards return that rival's public ID, name, XP or league points, and rank in the optional `ahead` field.
 
-Public reads work without a profile. The first online match or profile edit registers a random browser credential. The server stores its hash and uses a separate public ID. The player's chosen name and avatar follow that identity across all boards. Each browser origin has its own device credential. Clearing the browser's storage loses access to its profile.
+Public reads work without a profile. The first ranked match or profile edit on a configured web host registers a random browser credential. The server stores its hash and uses a separate public ID. The player's chosen name and basketball logo follow that identity across all boards. Numeric logo IDs use the existing `avatar` field, including on Daily Five when the client requests `/v1/board?logos=1`. Each browser origin has its own device credential. Clearing the browser's storage loses access to its profile.
 
 ## Match API
 

@@ -14,9 +14,9 @@ Each court has a different closing situation. Both teams check the ball at the a
 
 The live desktop player sheet sits to the right of the game. On a phone, open **Timeout → Player stats**. Select an athlete for their full line, role, tactical strengths and underlying ratings. Expand Reserves for each bench player’s role, OVR and DNP status. Overall is the rounded average of shooting, finishing, speed and defense. The same six role symbols appear over the athletes during play.
 
-## Player profile and leaderboards
+## Ranked profile and leaderboards
 
-Select your portrait on Home to change the display name and portrait shown beside your ranked results. The same device profile represents you in each competition. Restarting a player or franchise preserves its online record. Profiles and saves are specific to the browser and site where you play.
+Select **Edit ranked profile** on Home to choose the display name and basketball logo shown beside your scores. All four competitions use that ranked identity. Your Player Career athlete has a separate name and customizable face. Restarting a career or franchise preserves your ranked record. Profiles and saves are specific to the browser and site where you play.
 
 | Where to open the board | How to climb |
 | --- | --- |
@@ -36,7 +36,7 @@ At 70% Team chemistry your guard gains +2 speed and finishing. At 70% Coach chem
 
 Everyone plays the same five shots on Medium for each UTC day. Finish a round to earn **10 XP plus 2 per make**. Every new round counts. Your best on that course is saved separately. Archived courses are available for practice. A finished score slip shares the five outcomes and a link to the exact course. The recipient can try to beat the shared makes and precision. The seven-day strip counts completed, on-date courses on this device. Your next target advances from makes to precision.
 
-When you start Daily Five online, the server issues the round, grades the five releases and adds the earned XP to the separate Daily Five standings. Equal Daily Five XP totals share a rank. Edit your public identity from your portrait on Home. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [Daily Five standings](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard&board=dailyFive)
+When you start Daily Five in the hosted game while connected, the server issues the round, grades the five releases and adds the earned XP to the separate Daily Five standings. Equal Daily Five XP totals share a rank. Clearing the browser’s storage starts a new ranked identity. [Daily Five standings](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard&board=dailyFive)
 
 The game also runs offline. Completed rounds and played matches grow personal milestones on that device. An online Daily Five round grows both personal progress and ranked XP. Quick, friend, franchise, player-career and comeback matches earn 10 personal XP per played finish. The Run awards court marks. Older saves keep their XP. Player Career has its own development record for the guard’s ratings.
 
@@ -126,7 +126,7 @@ Rimwake can be added to the home screen from a supporting browser. After the fir
 
 ## Run and test
 
-To play from a downloaded copy, keep the repository folder together and open `index.html` in a browser. **Daily comeback** starts today's fourth quarter from disk. Shared challenges link to the public game.
+To play from a downloaded copy, keep the repository folder together and open `index.html` in a browser. Games and profile edits save on that device. When connected, the downloaded copy shows the same public standings as the hosted game. Choose **Play ranked online** on a leaderboard to open its mode on the official site and compete using that site's profile.
 
 For development, serve the repository root with Python 3 and open [the local game](http://127.0.0.1:8000/).
 
