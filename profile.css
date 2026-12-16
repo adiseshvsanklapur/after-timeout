@@ -1,117 +1,23 @@
-.rwProfileBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5em;
-  max-width: 100%;
-  min-width: 0;
-  vertical-align: middle;
-}
-.rwProfileBadge bdi {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rwProfileMark {
-  --badge-light: #bce8ff;
-  --badge-bg: #234465;
-  display: inline-grid;
-  vertical-align: middle;
-  width: 1.8em;
-  height: 1.8em;
-  flex: none;
-  place-items: center;
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid rgb(173 209 241 / 38%);
-  border-radius: 5px;
-  background: var(--badge-bg);
-  color: var(--badge-light);
-}
-.rwProfileMark::before,
-.rwProfileMark::after {
-  content: "";
-  position: absolute;
-  display: block;
-}
-.rwProfileMark[data-kit="baseline"]::before {
-  width: 64%;
-  height: 36%;
-  transform: skew(-20deg);
-  background: repeating-linear-gradient(0deg, currentColor 0 21%, transparent 21% 39%);
-}
-.rwProfileMark[data-kit="orbit"] {
-  --badge-bg: #493669;
-  --badge-light: #e1c7ff;
-}
-.rwProfileMark[data-kit="orbit"]::before {
-  width: 72%;
-  height: 36%;
-  border: 0.12em solid currentColor;
-  border-radius: 50%;
-  transform: rotate(-34deg);
-}
-.rwProfileMark[data-kit="orbit"]::after {
-  width: 24%;
-  height: 24%;
-  background: currentColor;
-  border-radius: 50%;
-}
-.rwProfileMark[data-kit="flight"] {
-  --badge-bg: #26517c;
-  --badge-light: #bbf2ff;
-}
-.rwProfileMark[data-kit="flight"]::before {
-  width: 62%;
-  height: 62%;
-  background: currentColor;
-  clip-path: polygon(95% 4%, 69% 85%, 49% 67%, 13% 98%, 29% 55%, 4% 46%);
-}
-.rwProfileMark[data-kit="eclipse"] {
-  --badge-bg: #44375f;
-  --badge-light: #f4dbff;
-}
-.rwProfileMark[data-kit="eclipse"]::before {
-  width: 62%;
-  height: 62%;
-  border-radius: 50%;
-  background: currentColor;
-}
-.rwProfileMark[data-kit="eclipse"]::after {
-  width: 50%;
-  height: 50%;
-  border-radius: 50%;
-  background: var(--badge-bg);
-  transform: translate(17%, -18%);
-}
 body:has(#profileView:not([hidden])) {
   background: #0b1521;
 }
-.rwProfileMenu {
-  max-width: 980px;
-  margin: auto;
+.worldMenu {
+  --world-line: #304459;
+  max-width: 680px;
   min-height: 100svh;
-  padding: max(8px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 40px), env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 40px), env(safe-area-inset-left));
+  margin: 0 auto;
+  padding: max(8px, env(safe-area-inset-top))
+    max(clamp(16px, 4vw, 40px), env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(clamp(16px, 4vw, 40px), env(safe-area-inset-left));
   color: var(--paper);
   color-scheme: dark;
 }
-.rwProfileMenu :is(button, input, summary):focus-visible {
-  outline: 3px solid var(--accent);
+.worldMenu :is(button, input, summary):focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.rwProfileCardTop,
-.rwProfileMeter > div,
-.rwProfileNameForm > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.rwProfileHeader {
-  margin: clamp(12px, 3vw, 24px) 0 clamp(18px, 3vw, 28px);
-}
-.rwProfileBack {
+.worldNav button,
+.worldRetry {
   min-height: 44px;
   padding: 0 2px;
   border: 0;
@@ -119,269 +25,253 @@ body:has(#profileView:not([hidden])) {
   color: var(--on-dark-muted);
   font: 650 0.84rem/1.2 var(--display);
 }
-.rwProfileBack:hover {
+.worldNav button:hover,
+.worldRetry:hover {
   color: var(--accent);
 }
-.rwProfileHeader h1 {
+.worldHead {
+  margin: clamp(12px, 3vw, 24px) 0 12px;
+}
+.worldHead h1 {
   font:
-    italic 800 clamp(3rem, 8vw, 5.25rem) / 0.95 Broadcast,
+    italic 800 clamp(2.65rem, 8.4vw, 5.1rem) / 0.98 Broadcast,
     var(--score);
+  letter-spacing: -0.012em;
   text-transform: uppercase;
 }
-.rwProfileSave,
-.rwProfileEquip {
-  min-height: 44px;
-  font-weight: 700;
-  font-size: 0.85rem;
+.worldHead p {
+  margin-top: 8px;
+  color: var(--on-dark-muted);
+  font: 680 0.8rem/1.3 var(--display);
 }
-.rwProfileSave {
+.worldEntry {
+  margin: 16px 0 20px;
+}
+.worldDescription,
+.worldStatus,
+.worldNotice,
+.worldNameForm small,
+.worldMilestones small,
+.worldMeter span {
+  color: var(--on-dark-muted);
+  font: 450 0.83rem/1.5 var(--display);
+}
+.worldDescription {
+  max-width: 52ch;
+}
+.worldRank {
+  margin: 0 0 7px;
+  color: var(--accent);
+  font: 700 1.45rem/1.1 var(--score);
+}
+.worldPlay,
+.worldNameSave {
+  min-height: 44px;
+  padding: 9px 14px;
   border: 1px solid var(--accent);
   border-radius: 5px;
-  color: var(--ink);
   background: var(--accent);
-  padding: 0.5rem 0.8rem;
+  color: #101925;
+  font: 700 0.86rem/1.2 var(--display);
 }
-.rwProfileColumns {
-  display: grid;
-  gap: clamp(22px, 4vw, 36px);
+.worldPlay {
+  margin-top: 12px;
 }
-.rwProfileIdentity,
-.rwProfileInventory {
-  min-width: 0;
+.worldPlay:hover,
+.worldNameSave:hover {
+  background: #b6e5ff;
 }
-.rwProfileCard {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  aspect-ratio: 2.28;
-  min-height: 128px;
-  padding: clamp(15px, 3vw, 22px);
-  border: 1px solid #5b7b9a;
-  border-radius: 9px;
-  background: #142a42;
-}
-.rwProfileCard::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background:
-    repeating-linear-gradient(121deg, transparent 0 7%, #78b7de36 7.2% 7.7%, transparent 7.9% 12%),
-    linear-gradient(100deg, #13273b, #29628b);
-}
-.rwProfileCard[data-kit="orbit"]::before {
-  background:
-    repeating-radial-gradient(
-      ellipse at 89% 0%,
-      transparent 0 8%,
-      #d7b4ff52 8.4% 9%,
-      transparent 9.4% 17%
-    ),
-    linear-gradient(130deg, #19273e 2%, #503c77);
-}
-.rwProfileCard[data-kit="flight"]::before {
-  background:
-    repeating-linear-gradient(-42deg, transparent 0 9%, #b1f1ff65 9.3% 10%, transparent 10.3% 13%),
-    linear-gradient(36deg, #14344f 50%, #3181a2 50.4%, #233755 69.4%, #5ba1c0 69.6%);
-}
-.rwProfileCard[data-kit="eclipse"]::before {
-  background:
-    radial-gradient(
-      circle at 77% 30%,
-      #302b51 0 19%,
-      #f0c9ff 19.6% 20.5%,
-      #a67cbd8c 21% 23%,
-      transparent 29%
-    ),
-    linear-gradient(113deg, #1e223b, #4a365f);
-}
-.rwProfileCardTop {
-  font: 700 0.71rem/1.2 var(--display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-shadow: 0 1px 3px #08121a;
-}
-.rwProfileCardFoot {
+.worldMenu summary {
   display: flex;
   align-items: center;
-  gap: 11px;
-  min-width: 0;
-  margin-top: 18px;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  list-style: none;
+  color: var(--paper);
+  font: 650 0.87rem/1.25 var(--display);
+  cursor: pointer;
 }
-.rwProfileCardFoot .rwProfileMark {
-  font-size: 1.5rem;
+.worldMenu summary::-webkit-details-marker {
+  display: none;
 }
-.rwProfileCardFoot bdi {
-  font:
-    italic 800 clamp(1.8rem, 5vw, 3rem) / 1 Broadcast,
-    var(--score);
-  overflow-wrap: anywhere;
-  text-shadow: 0 2px 5px #102034;
+.worldMenu summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 4px;
+  border: solid var(--on-dark-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
-.rwProfileMeter {
-  padding: 13px 0 0;
+.worldMenu details[open] > summary::after {
+  transform: rotate(225deg);
 }
-.rwProfileMeter strong {
-  font: 700 1.35rem/1 var(--score);
+.worldProgress {
+  margin-bottom: 18px;
+  border-block: 1px solid var(--world-line);
+}
+.worldProgressBody {
+  padding-bottom: 10px;
+}
+.worldMeter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 10px;
+  margin: 9px 0 7px;
+}
+.worldMeter strong {
   color: var(--accent);
+  font: 700 1.5rem/1.1 var(--score);
+  font-variant-numeric: tabular-nums;
 }
-.rwProfileMeter span,
-.rwProfileNameForm small,
-.rwProfilePersistence,
-.rwProfileEarning p {
-  color: var(--on-dark-muted);
-  font-size: 0.77rem;
-  line-height: 1.45;
+.worldMeter span {
+  text-align: end;
 }
-.rwProfileMeter progress {
+.worldMeter progress {
+  grid-column: 1 / -1;
   display: block;
   appearance: none;
   width: 100%;
   height: 5px;
-  margin-top: 8px;
   border: 0;
-  background: #34465d;
+  background: #30475d;
   color: var(--accent);
 }
-.rwProfileMeter progress::-webkit-progress-bar {
-  background: #34465d;
+.worldMeter progress::-webkit-progress-bar {
+  background: #30475d;
 }
-.rwProfileMeter progress::-webkit-progress-value {
+.worldMeter progress::-webkit-progress-value {
   background: var(--accent);
 }
-.rwProfileMeter progress::-moz-progress-bar {
+.worldMeter progress::-moz-progress-bar {
   background: var(--accent);
 }
-.rwProfileNameForm {
-  padding-bottom: 12px;
+.worldMilestones {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
 }
-.rwProfileNameForm label,
-.rwProfileCollection h2 {
+.worldMilestones li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 7px 14px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--world-line);
+}
+.worldMilestones b {
+  font: 700 1.1rem/1.15 var(--score);
+}
+.worldMilestones small {
   display: block;
-  margin: 0 0 8px;
-  font: 700 1.17rem/1.1 var(--score);
+  margin-top: 2px;
 }
-.rwProfileCollection h2 {
-  margin-bottom: 12px;
-  font-size: clamp(1.35rem, 3vw, 1.65rem);
+.worldMilestones li > span {
+  color: var(--on-dark-muted);
+  font: 700 0.79rem/1.2 var(--display);
+  font-variant-numeric: tabular-nums;
 }
-.rwProfileNameForm input {
+.worldMilestones .earned > span {
+  color: var(--accent);
+}
+.worldNameForm label {
+  display: block;
+  margin-bottom: 5px;
+  font: 650 0.77rem var(--display);
+}
+.worldNameForm > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.worldNameForm input {
   min-width: 0;
   width: 100%;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid #506780;
+  border: 1px solid #526a81;
   border-radius: 5px;
-  background: #101f30;
   color: var(--paper);
-  font: 1rem/1.3 var(--display);
+  background: #142536;
+  font: 1rem/1.2 var(--display);
 }
-.rwProfileNameForm small {
+.worldNameSave {
+  flex: none;
+}
+.worldNameForm small {
   display: block;
-  margin-top: 5px;
+  margin-block: 5px;
 }
-.rwProfileChoices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
+.worldNotice:not(:empty) {
+  margin-top: 7px;
 }
-.rwProfileChoice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  min-height: 60px;
-  padding: 8px;
-  border: 1px solid #3b5068;
-  border-radius: 6px;
-  background: #122134;
-  color: var(--paper);
-  text-align: start;
-}
-.rwProfileChoice[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: #203a52;
-}
-.rwProfileChoice:hover {
-  border-color: #8caec5;
-}
-.rwProfileChoiceText {
-  display: grid;
-  gap: 2px;
-}
-.rwProfileChoiceText b {
-  font: 700 1.13rem/1 var(--score);
-}
-.rwProfileChoiceText small {
-  color: var(--on-dark-muted);
-  font-size: 0.7rem;
-}
-.rwProfileEquip {
-  width: 100%;
-  margin-top: 8px;
-  border: 1px solid var(--accent);
-  border-radius: 5px;
-  background: var(--accent);
-  color: var(--ink);
-}
-.rwProfileLock:not(:empty) {
-  margin-top: 10px;
-  color: var(--on-dark-muted);
-  font-size: 0.82rem;
-}
-.rwProfileEdit {
-  margin-top: 16px;
-  border-top: 1px solid #34485f;
-}
-.rwProfileEdit,
-.rwProfileEarning {
-  border-bottom: 1px solid #34485f;
-}
-.rwProfileMenu summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 46px;
-  list-style: none;
-  color: var(--on-dark-muted);
-  font: 650 0.83rem/1.2 var(--display);
-  cursor: pointer;
-}
-.rwProfileMenu summary::-webkit-details-marker {
-  display: none;
-}
-.rwProfileMenu summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  margin-right: 4px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-}
-.rwProfileMenu details[open] summary::after {
-  transform: rotate(225deg);
-}
-.rwProfileEarning p {
-  margin: 0 0 14px;
-}
-.rwProfileNotice {
-  margin: 12px 0 0;
+.worldNotice[role="status"] {
   color: var(--accent);
-  font-size: 0.8rem;
 }
-.rwProfileNotice:empty {
-  margin: 0;
+.worldBoard {
+  margin-top: 22px;
 }
-.rwProfilePersistence {
-  margin-top: 18px;
+.worldStatus:not(:empty) {
+  padding-block: 4px;
 }
-@media (min-width: 720px) {
-  .rwProfileColumns {
-    grid-template-columns: 1.12fr 1fr;
+.worldRetry {
+  color: var(--accent);
+}
+.worldStandings {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.worldStandings :is(td, th) {
+  text-align: left;
+  border-bottom: 1px solid var(--world-line);
+}
+.worldStandings :is(td, th):first-child {
+  width: 3.3rem;
+  padding-left: 6px;
+}
+.worldStandings :is(td, th):last-child {
+  width: 6rem;
+  text-align: right;
+  padding-right: 6px;
+}
+.worldStandings th {
+  padding: 0 4px 7px;
+  color: var(--on-dark-muted);
+  font: 650 0.71rem/1.2 var(--display);
+}
+.worldStandings td {
+  padding: 11px 4px;
+  font: 700 1.12rem/1.2 var(--score);
+}
+.worldStandings bdi {
+  overflow-wrap: anywhere;
+}
+.worldSelf {
+  background: #142a3c;
+}
+.worldSelf td:first-child {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.worldYou {
+  margin-inline-start: 6px;
+  color: var(--accent);
+  font: 700 0.71rem var(--display);
+}
+@media (max-width: 360px) {
+  .worldMeter {
+    grid-template-columns: 1fr;
+  }
+  .worldMeter span {
+    text-align: start;
+  }
+  .worldStandings :is(td, th):first-child {
+    width: 2.7rem;
+  }
+  .worldStandings :is(td, th):last-child {
+    width: 4.6rem;
   }
 }

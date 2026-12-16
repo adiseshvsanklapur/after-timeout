@@ -1,5 +1,17 @@
 # Rimwake · Product and release plan
 
+## Worldwide XP and player progression
+
+Home leads with the Rimwake mark, the live court and one featured play action. Leaderboard and Settings sit above the court. A player can start immediately under an automatic name. Player Career’s Progress tab shows Shooting, Finishing, Speed and Defense as current ratings out of that guard’s attainable potential.
+
+Today’s Daily Five earns 10 XP for finishing and 2 XP per make, including on repeat runs. The world leaderboard ranks server-graded rounds and shows ties and each player’s own place. Offline rounds and completed matches advance personal milestones on the device. Game Winner at 50 XP and Catch & Shoot at 150 XP widen the visible release band in specific Player Career situations. Rim Echo at 500 XP adds a dunk celebration, and Afterglow at 1,000 XP gives made threes an effect that changes color every further 1,000 XP.
+
+In a two-browser playtest against one SQLite database, players tied at 10 XP, then a replay put one ahead at 20. Retrying after a lost response preserved the correct total. The Pages game needs a deployed score service to show live public standings. [Deployment guide](backend/README.md)
+
+## Earlier releases
+
+The sections below record the designs and playtests from previous versions.
+
 ## Daily Five, friend standings and player cards
 
 The design review considered three ways to compete. A public ladder gives strangers an opponent, but this deployment serves static files and has no shared identity or score service. Live head-to-head already offers a competitive match when both friends are available. A weekly table built from Daily Comeback margins rewards participation across many days and makes it hard for someone joining late to catch up. **Daily Five** gives a group a fresh common course in one short session. A result link carries all five release inputs, so the recipient can recompute the score.

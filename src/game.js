@@ -35,9 +35,16 @@ import {
 } from "./franchise.js";
 import { HIGHLIGHTS } from "./highlights.js";
 import { createSignatureBook } from "./signature-book.js";
-import { createProfileStore, PROFILE_PREFIX } from "./profile.js";
-import { mountProfileMenu, profileBadge } from "./profile-menu.js";
-import { createRivalsStore, gradeRivalsShot, readRivalsLink, rivalsCourse } from "./rivals.js";
+import { createProfileStore, PROFILE_PREFIX, sanitizeProfileName } from "./profile.js";
+import { createWorldClient } from "./world-client.js";
+import { mountProfileMenu, showLeaderboardLoading } from "./profile-menu.js";
+import {
+  courseAwardDay,
+  createRivalsStore,
+  gradeRivalsShot,
+  readRivalsLink,
+  rivalsCourse,
+} from "./rivals.js";
 import { mountRivalsMenu } from "./rivals-menu.js";
 import { createPlayerCareer } from "./combine.js";
 import { mountClubSelect, mountOffice } from "./office.js";
@@ -181,6 +188,34 @@ const dunkCalls = new Map([
 ]);
 const book = createSignatureBook(storage);
 const profile = createProfileStore(storage);
+const endpointKey = "rimwake.world.endpoint." + new URL(".", location.href).href;
+let world = createWorldClient({ endpoint: readSetting(endpointKey, ""), storage });
+let worldLoaded = false;
+async function connectWorld() {
+  if (location.protocol !== "file:") {
+    const controller = new AbortController();
+    const deadline = setTimeout(() => controller.abort(), 2500);
+    try {
+      const response = await fetch("world-config.json", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        const { apiBase } = await response.json();
+        if (typeof apiBase === "string") {
+          world = createWorldClient({ endpoint: apiBase, storage });
+          saveSetting(endpointKey, apiBase);
+        }
+      }
+    } catch {
+      /* A previously configured host remains available on reconnect. */
+    } finally {
+      clearTimeout(deadline);
+    }
+  }
+  worldLoaded = true;
+}
+const worldReady = connectWorld();
 const rivals = createRivalsStore(storage);
 const utcToday = () => new Date().toISOString().slice(0, 10);
 let rivalsDay = utcToday();
@@ -188,6 +223,7 @@ let rivalsFollowToday = true;
 let rivalsRound = null;
 let rivalsResult = null;
 let rivalsNotice = "";
+let startingRound = null;
 let profileMenu = null;
 let participated = false;
 let homeEntry = null;
@@ -451,10 +487,11 @@ function showScreen(next) {
     office: "franchise",
     clubSelect: "franchise",
     player: "player",
-    profile: "profile",
+    profile: "leaderboard",
   }[next];
   if (route) replaceAddress(menuAddress(route));
   if (next !== "profile") profileMenu = null;
+  if (next !== "rivals") startingRound = null;
   lastCall = null;
   el("courtCall").hidden = true;
   document.body.classList.toggle("inGame", next === "game");
@@ -521,7 +558,6 @@ function hub(clearAddress = true) {
   for (let i = 0; i < 330; i++) match.update(STEP, { auto: true });
   text(el("todayMatch"), config.home.name + " vs " + config.away.name);
   updateHubCareers();
-  updateHubProfile();
   showScreen("hub");
 }
 function updateHubCareers() {
@@ -554,11 +590,10 @@ function updateHubCareers() {
       : "Manage a club through the season",
   );
 }
-function updateHubProfile() {
-  const player = profile.read();
-  text(el("hubXp"), player.xp + " XP");
-  el("hubXp").hidden = player.xp === 0;
-}
+const runId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
 function startGame(game) {
   if (game.type !== "friend") stopFriend();
   unlock();
@@ -569,6 +604,13 @@ function startGame(game) {
     ...game,
     difficulty: normalizeDifficulty(saved ? saved.difficulty : (game.difficulty ?? difficulty)),
   };
+  if (!["practice", "rivals", "combine"].includes(game.type))
+    config.receiptId = (["career", "playerGame"].includes(game.type) ? game.id : null) ?? runId();
+  if (game.type === "playerGame") {
+    const xp = profile.read().xp;
+    config.careerPerks = { gameWinner: xp >= 50, catchAndShoot: xp >= 150 };
+    config.celebrationXP = xp;
+  }
   match = createMatch(config);
   if (game.type === "friend" && friend.side === 1) {
     match = { state: viewForSide(match.state, 1) };
@@ -686,9 +728,22 @@ function persistRivalsRound(run) {
   }
 }
 function postRivalsRound(run) {
+  if (!worldLoaded && run.ticket) {
+    worldReady.then(() => {
+      if (readRivalsRound(run.day)?.key === run.key) {
+        postRivalsRound(run);
+        if (screen === "rivals" && rivalsDay === run.day) renderRivals();
+      }
+    });
+    return;
+  }
   const posted = rivals.post(run.day, profile.publicProfile(), run.shots);
   if (posted?.row) {
-    const reward = profile.award("dailyFive", run.day);
+    const reward = profile.award("dailyFive", {
+      id: run.key ?? "v12-" + run.day,
+      day: run.awardDay ?? run.day,
+      makes: posted.row.makes,
+    });
     rivalsResult = {
       ...posted.row,
       shots: run.shots,
@@ -696,7 +751,36 @@ function postRivalsRound(run) {
       improved: posted.improved,
       gained: reward.gained,
       unlocked: reward.unlocked,
+      rankedStatus: run.ticket ? "Posting global XP…" : (run.worldNote ?? ""),
     };
+    if (run.ticket) {
+      const shown = rivalsResult;
+      const update = (message) => {
+        shown.rankedStatus = message;
+        if (shown === rivalsResult && screen === "rivals" && rivalsDay === run.day) renderRivals();
+      };
+      if (world.configured) {
+        world.finish(run.ticket, run.shots).then(
+          ({ self, replayed }) =>
+            update(
+              (replayed ? "Round already counted" : "Ranked round counted") +
+                " · #" +
+                self.rank +
+                " worldwide · " +
+                self.xp.toLocaleString() +
+                " global XP",
+            ),
+          (err) =>
+            update(
+              ["TICKET_EXPIRED", "TICKET_NOT_FOUND", "SESSION_INVALID", "INVALID_ROUND"].includes(
+                err.code,
+              )
+                ? "This round could not be ranked. Your local result is saved."
+                : "Score saved. Open Leaderboard when connected to sync global XP.",
+            ),
+        );
+      } else update("Global rankings unavailable. Your local result is saved.");
+    }
   }
   pendingRounds.delete(run.day);
   try {
@@ -707,6 +791,7 @@ function postRivalsRound(run) {
   rivalsRound = null;
 }
 function openRivals(day = utcToday()) {
+  startingRound = null;
   stopFriend();
   close();
   practice = null;
@@ -724,10 +809,6 @@ function setRivalsAddress(day, followToday) {
   url.hash = "";
   if (!followToday) {
     url.searchParams.set("day", day);
-    // An archived snapshot may exist only in this tab. Keep its scores in the
-    // address as well, so refreshing still opens the advertised competition.
-    if (day !== utcToday())
-      url.hash = new URL(rivals.link(day, profile.publicProfile(), location.href)).hash;
   }
   replaceAddress(url);
 }
@@ -750,10 +831,14 @@ function renderRivals() {
     progress: readRivalsRound(day)?.shots.length ?? 0,
     results: rivalsResult?.day === day ? rivalsResult : null,
     notice: rivalsNotice,
-    shareUrl: () => rivals.link(day, profile.publicProfile(), location.href),
+    rankedStatus: startingRound
+      ? "Opening the court…"
+      : rivalsResult?.day === day
+        ? rivalsResult.rankedStatus
+        : "",
     onPlay: beginRivals,
     onHome: hub,
-    onProfile: () => {
+    onLeaderboard: () => {
       const board = new URL(location.href);
       openProfile(() => {
         replaceAddress(board);
@@ -770,22 +855,65 @@ function openProfile(onBack = hub, backLabel = "Home") {
   practice = null;
   tape = null;
   showScreen("profile");
-  profileMenu = mountProfileMenu(el("profileView"), {
-    store: profile,
-    onBack,
-    backLabel,
-    onChange: updateHubProfile,
-  });
+  const root = el("profileView");
+  const render = () => {
+    if (screen !== "profile") return;
+    profileMenu = mountProfileMenu(root, {
+      store: profile,
+      world,
+      onBack,
+      backLabel,
+      onPlay: () => selectRivalsDay(),
+      onRename: async (value) => {
+        const name = sanitizeProfileName(value);
+        if (!name) return false;
+        if (world.configured) await world.rename(name);
+        return profile.rename(name);
+      },
+    });
+  };
+  if (worldLoaded) render();
+  else {
+    const pending = showLeaderboardLoading(root, onBack, backLabel);
+    worldReady.then(() => {
+      if (screen !== "profile" || !root.contains(pending)) return;
+      const backFocused = pending.contains(document.activeElement);
+      render();
+      if (backFocused) root.querySelector(".rwProfileBack").focus({ preventScroll: true });
+    });
+  }
 }
-function beginRivals() {
+async function beginRivals() {
+  if (startingRound) return;
+  const launch = Symbol();
+  startingRound = launch;
   if (rivalsFollowToday && !readRivalsRound(rivalsDay)?.shots.length) rivalsDay = utcToday();
   rivalsFollowToday = false;
   if (!location.hash.startsWith("#rivals=")) setRivalsAddress(rivalsDay, false);
-  const run = readRivalsRound(rivalsDay) ?? {
+  const day = rivalsDay;
+  renderRivals();
+  await worldReady;
+  if (startingRound !== launch || screen !== "rivals" || day !== rivalsDay) return;
+  const saved = readRivalsRound(day);
+  if (saved?.shots.length === 5) postRivalsRound(saved);
+  const run = readRivalsRound(day) ?? {
     id: profile.publicProfile().id,
-    day: rivalsDay,
+    day,
+    key: runId(),
     shots: [],
   };
+  run.key ??= runId();
+  if (!run.startedAt && day === utcToday()) run.startedAt = Date.now();
+  if (!run.ticket && !run.shots.length && day === utcToday() && world.configured) {
+    try {
+      const ticket = await world.start(day);
+      run.ticket = ticket.id;
+    } catch {
+      run.worldNote = "Played offline or unranked. Your local XP is saved.";
+    }
+  }
+  if (startingRound !== launch || screen !== "rivals" || day !== rivalsDay) return;
+  startingRound = null;
   persistRivalsRound(run);
   rivalsResult = null;
   rivalsNotice = "";
@@ -811,13 +939,14 @@ function nextRivalsShot() {
 function importRivals() {
   const snapshot = readRivalsLink(location.href);
   if (!snapshot) {
-    rivalsNotice = "This board link could not be read. You can play today’s five.";
+    rivalsNotice = "This course link could not be read. You can play today’s five.";
   } else {
-    const { added, improved } = rivals.merge(snapshot, profile.publicProfile().id);
-    rivalsNotice = added || improved ? "Standings updated from the shared link." : "";
+    rivalsNotice = "";
   }
   if (screen === "game") {
-    notify(snapshot ? "Friend standings received." : "Could not read this Daily Five link.");
+    notify(
+      snapshot ? "Finish this game before opening the course." : "Could not read this course link.",
+    );
     return;
   }
   rivalsFollowToday = !snapshot;
@@ -839,7 +968,7 @@ function openBook() {
   const moves = Object.entries(HIGHLIGHTS);
   const total = moves.filter(([id]) => book.has(id)).length;
   dialog(
-    '<p class="smallCaps">House League · ' +
+    '<p class="smallCaps">' +
       total +
       " / " +
       moves.length +
@@ -959,7 +1088,7 @@ function challengesMenu() {
         "Daily Five",
         own
           ? "Your best · " + own.makes + "/5 · " + own.precision + " precision"
-          : "Five shots against your friends’ best",
+          : "Five shots · A new course every day",
       ) +
       modeChoice(
         "playToday",
@@ -1370,7 +1499,6 @@ function pause() {
   const playerStatus = prospect
     ? "<p><b>" +
       escapeHtml(prospect.name) +
-      (config.nameplate ? " · " + escapeHtml(config.nameplate) : "") +
       "</b><br>" +
       prospect.points +
       " PTS · " +
@@ -1416,7 +1544,7 @@ function pause() {
       (["playerGame", "combine"].includes(config.type)
         ? "Leave appearance"
         : config.type === "rivals"
-          ? "Return to standings"
+          ? "Return to Daily Five"
           : practice
             ? "Finish practice"
             : config.type === "career"
@@ -1453,7 +1581,7 @@ function leaveDialog(target = "hub") {
             ? "Your franchise game is saved at the current possession."
             : "This possession could not be saved. The office will show your latest available game."
           : config.type === "rivals"
-            ? "Your released shots are saved for this round. Continue from the standings in this tab."
+            ? "Your released shots are saved for this round. Continue from Daily Five in this tab."
             : friend
               ? "Leaving ends this game for both players."
               : "This exhibition or challenge will end without a recorded result.") +
@@ -1463,7 +1591,7 @@ function leaveDialog(target = "hub") {
         : careerMode
           ? "Return to office"
           : config.type === "rivals"
-            ? "Return to standings"
+            ? "Return to Daily Five"
             : "Leave game") +
       "</button></div>",
     () => {
@@ -1654,7 +1782,7 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
     meter.style.setProperty("--meter-mark", cue.progress * 100 + "%");
     meter.setAttribute("aria-valuenow", String(Math.round(cue.progress * 100)));
     meter.setAttribute("aria-valuetext", name + " · " + label);
-    text(el("meterMode"), name);
+    text(el("meterMode"), cue.perk || name);
     text(el("meterLabel"), label);
   }
   el("courtCall").hidden = !lastCall || s.elapsed - lastCall.time >= 1.0;
@@ -1693,6 +1821,15 @@ function scoringCall(event) {
       : team.name + " · +" + event.points,
   );
   el("courtCall").dataset.team = event.team === 1 ? "away" : "home";
+  const personalMake = config.type === "playerGame" && event.playerId === config.lockedPlayerId;
+  const tier = Math.floor((config.celebrationXP ?? 0) / 1000);
+  el("courtCall").dataset.effect =
+    personalMake && event.dunk && config.celebrationXP >= 500
+      ? "echo"
+      : personalMake && event.points === 3 && tier
+        ? "afterglow"
+        : "";
+  el("courtCall").style.setProperty("--glow-hue", String((195 + (tier - 1) * 43) % 360));
 }
 function consumeEvents() {
   const s = match.state;
@@ -1709,7 +1846,13 @@ function consumeEvents() {
             const shot = event.skillInput;
             const grade = gradeRivalsShot(rivalsDay, config.ordinal - 1, shot);
             if (grade) {
-              persistRivalsRound({ ...rivalsRound, shots: [...rivalsRound.shots, shot] });
+              persistRivalsRound({
+                ...rivalsRound,
+                shots: [...rivalsRound.shots, shot],
+                ...(config.ordinal === 5
+                  ? { awardDay: courseAwardDay(rivalsDay, rivalsRound.startedAt, Date.now()) }
+                  : {}),
+              });
               if (grade.made) practice.feedback = grade.precision + " precision";
               // A fixed solo station has no post-release defender. Credit the
               // accepted final stroke on its UTC day while its animation plays.
@@ -1782,7 +1925,9 @@ function finish() {
     );
   }
   const reward =
-    eligible && (config.type !== "playerGame" || appearance) ? profile.award(config.type) : null;
+    eligible && (config.type !== "playerGame" || appearance)
+      ? profile.award(config.type, { id: config.receiptId })
+      : null;
   const closingCall =
     lastCall?.team === (won ? 0 : 1) && s.elapsed - lastCall.time < 0.85 ? lastCall.phrase : "";
   showScreen("results");
@@ -1873,10 +2018,7 @@ function finish() {
         escapeHtml(appearance.rank) +
         " · +" +
         appearance.xp +
-        " XP" +
-        ((appearance.earnedNameplates ?? []).length
-          ? " · Earned " + appearance.earnedNameplates.map(escapeHtml).join(" / ")
-          : "") +
+        " career XP" +
         "</p>"
       : config.type === "playerGame"
         ? "<p>Open Player career for the latest recorded appearance.</p>"
@@ -1895,10 +2037,11 @@ function finish() {
   if (reward?.gained) {
     const line = document.createElement("div");
     line.className = "matchProfileReward";
-    line.append(profileBadge(document, profile.publicProfile()));
-    const amount = document.createElement("span");
-    amount.textContent = "+" + reward.gained + " profile XP";
-    line.append(amount);
+    line.textContent =
+      "+" +
+      reward.gained +
+      " XP" +
+      (reward.unlocked.length ? " · Unlocked " + reward.unlocked.join(", ") : "");
     el("resultsView").querySelector(".buttons").before(line);
   }
 }
@@ -2227,7 +2370,6 @@ window.addEventListener("storage", (event) => {
     event.key.startsWith(PROFILE_PREFIX) ||
     event.key.startsWith("rimwake.rivals.")
   ) {
-    if (screen === "hub") updateHubProfile();
     if (screen === "rivals") renderRivals();
     if (screen === "profile") profileMenu?.refresh();
   }
@@ -2281,7 +2423,7 @@ else if (route.get("mode") === "rivals") {
     new Date(parsed).toISOString().slice(0, 10) === day;
   rivalsFollowToday = !pinned;
   openRivals(pinned ? day : utcToday());
-} else if (route.get("mode") === "profile") openProfile();
+} else if (["profile", "leaderboard"].includes(route.get("mode"))) openProfile();
 else if (route.get("mode") === "comeback") actions.playToday();
 else if (route.get("mode") === "shootaround")
   beginPractice(

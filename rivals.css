@@ -6,10 +6,11 @@ body:has(.rivalsRoom:not([hidden])) {
   color: var(--paper);
   color-scheme: dark;
   min-height: 100svh;
-  max-width: 980px;
+  max-width: 680px;
   margin: 0 auto;
-  padding: max(8px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 40px), env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 40px), env(safe-area-inset-left));
+  padding: max(8px, env(safe-area-inset-top))
+    max(clamp(16px, 4vw, 40px), env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(clamp(16px, 4vw, 40px), env(safe-area-inset-left));
 }
 .rivalsRoom * {
   min-width: 0;
@@ -19,8 +20,7 @@ body:has(.rivalsRoom:not([hidden])) {
   outline-offset: 3px;
 }
 .rivalsNav,
-.rivalsHead,
-.rivalsSectionHead {
+.rivalsHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,7 +44,9 @@ body:has(.rivalsRoom:not([hidden])) {
   margin: clamp(12px, 3vw, 24px) 0 clamp(18px, 3vw, 28px);
 }
 .rivalsHead h1 {
-  font: italic 800 clamp(3rem, 8vw, 5.25rem) / 0.95 Broadcast, var(--score);
+  font:
+    italic 800 clamp(3rem, 8vw, 5.25rem) / 0.95 Broadcast,
+    var(--score);
   text-transform: uppercase;
 }
 .rivalsHead time,
@@ -68,11 +70,6 @@ body:has(.rivalsRoom:not([hidden])) {
   font-size: 0.86rem;
   line-height: 1.4;
 }
-.rivalsBody {
-  display: grid;
-  gap: clamp(22px, 4vw, 36px);
-  align-items: start;
-}
 .rivalsCourse {
   padding: clamp(15px, 3vw, 24px);
   border: 1px solid #39546c;
@@ -87,15 +84,16 @@ body:has(.rivalsRoom:not([hidden])) {
   margin-bottom: clamp(18px, 3vw, 26px);
 }
 .rivalsCourse h2 {
-  font: italic 800 clamp(1.8rem, 4vw, 2.8rem) / 0.98 Broadcast, var(--score);
+  font:
+    italic 800 clamp(1.8rem, 4vw, 2.8rem) / 0.98 Broadcast,
+    var(--score);
   text-transform: uppercase;
 }
 .rivalsCourseCaption,
-.rivalsEmpty,
 .rivalsRules p,
-.rivalsNote,
+.rivalsBest,
 .rivalsStatus,
-.rivalsManual label {
+.rivalsUnlock {
   color: var(--on-dark-muted);
   font: 450 0.85rem/1.5 var(--display);
 }
@@ -124,32 +122,22 @@ body:has(.rivalsRoom:not([hidden])) {
 .rivalsActions button:hover {
   background: #264058;
 }
-.rivalsActions .rivalsPrimary {
+.rivalsActions .rivalsPlay {
   flex: 1;
   color: var(--ink);
   border-color: var(--accent);
   background: var(--accent);
 }
-.rivalsActions .rivalsPrimary:hover {
+.rivalsActions .rivalsPlay:hover {
   background: #bde6ff;
 }
 .rivalsStatus:not(:empty),
-.rivalsManual:not(:empty) {
-  margin-top: 10px;
+.rivalsBest,
+.rivalsUnlock {
+  margin-top: 9px;
 }
-.rivalsManual label {
-  display: grid;
-  gap: 4px;
-}
-.rivalsManual input {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px;
-  color: var(--paper);
-  background: var(--ink);
-  border: 1px solid #688098;
-  border-radius: 5px;
-  font-size: 16px;
+.rivalsUnlock {
+  color: var(--accent);
 }
 .rivalsRules {
   border-bottom: 1px solid var(--rv-line);
@@ -224,10 +212,11 @@ body:has(.rivalsRoom:not([hidden])) {
 }
 .rivalsRound b {
   color: var(--accent);
-  font: italic 800 clamp(1.65rem, 4vw, 2.4rem) / 0.95 Broadcast, var(--score);
+  font:
+    italic 800 clamp(1.65rem, 4vw, 2.4rem) / 0.95 Broadcast,
+    var(--score);
 }
-.rivalsRound small,
-.rivalsStandings th {
+.rivalsRound small {
   color: var(--on-dark-muted);
   font: 680 0.66rem/1.3 var(--display);
 }
@@ -236,82 +225,7 @@ body:has(.rivalsRoom:not([hidden])) {
   color: var(--on-dark-muted);
   font: 620 0.75rem/1.4 var(--display);
 }
-.rivalsStandings h2 {
-  font: 700 clamp(1.35rem, 3vw, 1.65rem) / 1.05 var(--score);
-}
-.rivalsSectionHead {
-  margin-bottom: 14px;
-}
-.rivalsPlace {
-  flex-shrink: 0;
-  color: var(--accent);
-  font: 700 0.95rem/1 var(--score);
-}
-.rivalsNote {
-  margin-top: 9px;
-  font-size: 0.77rem;
-}
-.rivalsEmpty {
-  max-width: 38ch;
-}
-.rivalsStandings table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-}
-.rivalsStandings th,
-.rivalsStandings td {
-  text-align: right;
-  border-bottom-color: var(--rv-line);
-}
-.rivalsStandings th {
-  padding: 0 2px 5px;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.rivalsStandings :is(th, td):nth-child(1) {
-  width: 35px;
-  text-align: center;
-}
-.rivalsStandings :is(th, td):nth-child(2) {
-  text-align: left;
-  padding-left: 8px;
-}
-.rivalsStandings :is(th, td):nth-child(3) {
-  width: 41px;
-}
-.rivalsStandings :is(th, td):nth-child(4) {
-  width: 65px;
-  padding-right: 5px;
-}
-.rivalsStandings td {
-  padding: 9px 2px;
-  border-top: 1px solid var(--rv-line);
-  font: 700 1.06rem/1.1 var(--score);
-  font-variant-numeric: tabular-nums;
-}
-.rivalsStandings .isMine {
-  background: #172c3e;
-}
-.rivalsStandings .isMine td:first-child {
-  color: var(--accent);
-  box-shadow: inset 2px 0 var(--accent);
-}
-.rivalsYou {
-  display: block;
-  margin-top: 2px;
-  font: 650 0.66rem/1.1 var(--display);
-  color: var(--accent);
-}
 .rivalsToday {
   margin-top: 12px;
   color: var(--accent);
-}
-@media (min-width: 720px) {
-  .rivalsBody {
-    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-  }
-  .rivalsStandings {
-    padding-top: 6px;
-  }
 }

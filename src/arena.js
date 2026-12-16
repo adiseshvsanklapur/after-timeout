@@ -274,7 +274,7 @@ function makeEndWall() {
   c.font = 'italic 800 25px Broadcast, "Arial Narrow", sans-serif';
   c.fillText("RIMWAKE", 467, 351);
   c.font = '700 20px Score, "Arial Narrow", sans-serif';
-  c.fillText("HOUSE LEAGUE", 748, 351);
+  c.fillText("BASKETBALL", 748, 351);
   drawWake(c, 399, 349, 41, RIMWAKE.accent);
   drawWake(c, 673, 349, 37, RIMWAKE.accent);
   return wall;

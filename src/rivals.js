@@ -65,6 +65,20 @@ export function rivalsCourse(day = TODAY()) {
   return courseFor(day).course;
 }
 
+// A live round can cross midnight within the ranked ticket's one-hour lifetime.
+// Opening an older course today is still practice.
+export function courseAwardDay(day, startedAt, finishedAt) {
+  const now = new Date(finishedAt).toISOString().slice(0, 10);
+  if (day === now) return now;
+  const age = finishedAt - startedAt;
+  return Number.isFinite(startedAt) &&
+    age >= 0 &&
+    age < 3600000 &&
+    new Date(startedAt).toISOString().slice(0, 10) === day
+    ? now
+    : day;
+}
+
 export function gradeRivalsShot(day, index, shot) {
   if (
     !validDay(day) ||

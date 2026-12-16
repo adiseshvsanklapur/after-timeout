@@ -8,20 +8,20 @@ import {
   node,
 } from "./career-menu.js";
 import {
+  ATTRIBUTES,
   BUILDS,
   COMBINE_ATTEMPTS,
-  NAMEPLATES,
   RANKS,
   STATIONS,
   createProspectStore,
   draftPick,
   enterDraft,
-  equipPlate,
   finishAppearance,
   issueAppearance,
   newProspect,
   nextAppearance,
   nextDrill,
+  playerDevelopment,
   rankOf,
   scoreDrill,
 } from "./player-career.js";
@@ -130,7 +130,7 @@ export function createPlayerCareer({
     name.type = "text";
     name.maxLength = 24;
     name.required = true;
-    name.placeholder = "Your court name";
+    name.placeholder = "Player name";
     name.autocomplete = "off";
     name.oninput = () => name.setCustomValidity("");
     nameRow.append(name);
@@ -207,7 +207,7 @@ export function createPlayerCareer({
             previous.name +
             " with " +
             profile.name +
-            "? Their combine, draft, career stats and nameplates will be cleared.",
+            "? Their combine, draft, ratings and career record will be cleared.",
           "Restart career",
           enter,
         );
@@ -254,7 +254,7 @@ export function createPlayerCareer({
     if (pick) {
       panel.dataset.club = pick.club.short;
       panel.append(
-        overline("House League draft"),
+        overline("Rimwake draft"),
         el("h2", "Pick " + String(pick.pick).padStart(2, "0")),
         el(
           "p",
@@ -289,7 +289,6 @@ export function createPlayerCareer({
       rank.name + " · " + BUILDS[p.build].name + " · Pick " + pick,
       "playerIdentity",
     );
-    if (p.equipped) identity.append(el("span", NAMEPLATES[p.equipped].title, "wornPlate"));
     titles.append(identity);
     const fixture = nextAppearance(p, getDifficulty());
     head.append(jersey(root.ownerDocument, club.short, fixture.home.players[0].number), titles);
@@ -299,7 +298,7 @@ export function createPlayerCareer({
     const tabs = menuTabs(
       root.ownerDocument,
       "Player career sections",
-      ["Play", "Progress", "Locker"],
+      ["Play", "Progress"],
       body,
       section,
       (tab) => {
@@ -331,27 +330,41 @@ export function createPlayerCareer({
       appearance,
       period,
       board,
-      el("p", fixture.goal + " for +3 XP.", "draftLine"),
+      el("p", fixture.goal + " for +3 career XP.", "draftLine"),
       action(p.gameMode ? "Restart appearance →" : "Take the floor →", () => launchGame(p)),
     );
     const path = el("section", undefined, "playerProgress");
-    path.append(el("h2", "Rotation"));
-    const rankLine = el("div", undefined, "rankLine");
-    rankLine.append(
-      el("strong", rank.name),
-      el("span", rank.next ? p.xp + " / " + rank.next.xp + " XP" : p.xp + " XP"),
-    );
-    path.append(rankLine);
-    if (rank.next) {
-      const progress = el("progress");
-      progress.max = rank.next.xp - rank.xp;
-      progress.value = p.xp - rank.xp;
-      progress.setAttribute("aria-label", "Progress to " + rank.next.name);
-      path.append(
-        progress,
-        note(rank.next.name + " at " + rank.next.xp + " XP · +2 to all ratings"),
+    const { current, potential, nextXp } = playerDevelopment(p);
+    const ratingHead = el("div", undefined, "ratingHead");
+    ratingHead.append(el("h2", "Ratings"), el("span", "Current / potential"));
+    path.append(ratingHead);
+    for (const [key, title] of Object.entries(ATTRIBUTES)) {
+      const row = el("div", undefined, "ratingRow");
+      const label = el("label", title);
+      const rating = el("meter");
+      rating.id = "career-rating-" + key;
+      label.htmlFor = rating.id;
+      rating.min = 0;
+      rating.max = potential[key];
+      rating.value = current[key];
+      rating.setAttribute(
+        "aria-valuetext",
+        current[key] + " out of " + potential[key] + " potential",
       );
+      const values = el("span", undefined, "ratingValues");
+      values.append(el("b", current[key]), " / " + potential[key]);
+      row.append(label, values, rating);
+      path.append(row);
     }
+    path.append(
+      note(
+        nextXp === null
+          ? p.xp + " career XP · Full potential reached."
+          : p.xp + " career XP · " + (nextXp - p.xp) + " more for +1 to every rating.",
+      ),
+    );
+    const records = el("details", undefined, "careerDetail");
+    records.append(el("summary", "Career totals"));
     const stats = el("dl", undefined, "careerStats");
     for (const [key, value] of [
       ["Games", p.games],
@@ -366,9 +379,9 @@ export function createPlayerCareer({
       col.append(el("dt", key), el("dd", String(value)));
       stats.append(col);
     }
-    path.append(stats);
+    records.append(stats);
     if (p.last)
-      path.append(
+      records.append(
         note(
           "Last game · " +
             (p.last.won ? "W" : "L") +
@@ -389,42 +402,15 @@ export function createPlayerCareer({
       row.append(el("b", tier.name), el("span", tier.xp + " XP"));
       ladder.append(row);
     }
-    path.append(ladder);
-    const kit = el("section", undefined, "playerLocker");
-    kit.append(
-      el("h2", "Nameplates · " + p.plates.length + " / " + Object.keys(NAMEPLATES).length),
-    );
-    for (const [key, value] of Object.entries(NAMEPLATES)) {
-      const row = el("div", undefined, "plateRow");
-      const text = el("div");
-      text.append(el("strong", value.title), el("small", value.hint));
-      row.append(text);
-      if (p.plates.includes(key)) {
-        const isEquipped = p.equipped === key;
-        const use = button(
-          isEquipped ? "Wearing" : "Wear",
-          () => {
-            update(p, equipPlate(p, isEquipped ? null : key));
-            show(root);
-            const locker = root.querySelector(".playerLocker");
-            locker?.querySelector('[data-plate="' + key + '"]')?.focus();
-          },
-          "plateButton",
-        );
-        use.dataset.plate = key;
-        use.setAttribute("aria-pressed", String(isEquipped));
-        row.append(use);
-      }
-      kit.append(row);
-    }
-    if (onBook) kit.append(button("Signature book →", onBook, "playerLink bookLink"));
+    const ranks = el("details", undefined, "careerDetail");
+    ranks.append(el("summary", "Career ranks"), ladder);
+    path.append(records, ranks);
+    if (onBook) path.append(button("Signature book →", onBook, "playerLink bookLink"));
     function renderSection() {
       if (section === "Play") {
         appearanceDifficulty.textContent = properMode(p.gameMode ?? getDifficulty());
         body.replaceChildren(panel);
-      } else if (section === "Progress") {
-        body.replaceChildren(path);
-      } else body.replaceChildren(kit);
+      } else body.replaceChildren(path);
     }
     renderSection();
     root.append(head, tabs, body);

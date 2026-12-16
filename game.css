@@ -91,22 +91,22 @@ a {
   top: 8px;
 }
 .mast {
+  position: absolute;
+  inset: env(safe-area-inset-top) 0 auto;
+  z-index: 3;
   color: var(--paper);
-  background: var(--ink);
-  border-bottom: 1px solid #2f3b48;
+  pointer-events: none;
 }
 .mastInner {
-  max-width: 1280px;
+  max-width: 1440px;
   margin: auto;
-  min-height: 58px;
-  padding: max(4px, env(safe-area-inset-top))
-    max(clamp(18px, 4.5vw, 66px), env(safe-area-inset-right)) 4px
-    max(clamp(18px, 4.5vw, 66px), env(safe-area-inset-left));
+  padding: 12px max(20px, env(safe-area-inset-right));
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
 }
-.brand,
+.mast nav {
+  pointer-events: auto;
+}
 .navLink,
 .util,
 .textButton,
@@ -114,24 +114,13 @@ a {
   background: transparent;
   border: 0;
 }
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-weight: 800;
-  font-size: 30px;
-  letter-spacing: -0.06em;
-  line-height: 1;
-  padding: 0;
-}
-.brand img {
-  border-radius: 25%;
-  display: block;
-}
 .mast nav {
   display: flex;
   align-items: center;
-  gap: 1.4rem;
+  gap: 12px;
+  padding-inline: 12px;
+  border-radius: 7px;
+  background: #101925eb;
 }
 .navLink,
 .textButton,
@@ -163,10 +152,6 @@ a {
 .homeProfile:hover,
 .homeSettings:hover {
   color: var(--accent);
-}
-.homeProfile span {
-  color: var(--accent);
-  font-size: 0.7rem;
 }
 .homeSettings {
   padding-left: 16px;
@@ -200,8 +185,8 @@ a {
   position: relative;
   isolation: isolate;
   max-width: 1440px;
-  min-height: calc(100vh - 59px);
-  min-height: calc(100svh - 59px);
+  min-height: 100vh;
+  min-height: 100svh;
   margin-inline: auto;
   display: flex;
   align-items: center;
@@ -221,16 +206,20 @@ a {
   text-transform: uppercase;
 }
 .menuTitle h1 {
-  margin: 0 0 clamp(28px, 5svh, 48px);
+  margin: 0 0 clamp(20px, 4svh, 40px);
+  display: flex;
+  gap: 0.09em;
+  align-items: center;
   font:
-    italic 800 clamp(5.5rem, 9vw, 8rem) / 0.82 Broadcast,
+    italic 800 clamp(3.8rem, 6.6vw, 6rem) / 0.9 Broadcast,
     var(--score);
-  letter-spacing: -0.035em;
   text-transform: uppercase;
+  letter-spacing: -0.035em;
 }
-.menuTitle em {
-  display: block;
-  color: var(--accent);
+.menuTitle h1 img {
+  width: 0.84em;
+  height: 0.84em;
+  border-radius: 25%;
 }
 .matchProfileReward {
   display: flex;
@@ -345,69 +334,88 @@ a {
 }
 @media (max-width: 700px) and (orientation: portrait), (max-width: 530px) {
   #stage:not(.playing) {
-    display: block;
-    --menu-preview-height: clamp(128px, calc(100svh - 428px), 360px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(190px, 1fr) auto;
+    height: 100svh;
+    min-height: min-content;
+    align-items: stretch;
   }
   .cover {
-    width: auto;
-    margin: 0;
-    padding: 0 max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
-      max(20px, env(safe-area-inset-left));
+    display: contents;
   }
   .menuTitle {
-    min-height: var(--menu-preview-height);
-    display: grid;
-    align-items: end;
-    padding-bottom: 16px;
+    grid-area: 1/1;
+    z-index: 1;
+    align-self: end;
+    padding: 0 18px 12px;
+    pointer-events: none;
   }
   .menuTitle h1 {
     margin: 0;
-    font-size: clamp(3.25rem, 14.2vw, 6.3rem);
-    line-height: 0.9;
-  }
-  .menuTitle em {
-    display: inline;
+    font-size: clamp(2.25rem, 9.5vw, 3.3rem);
   }
   .modeMenu {
+    grid-area: 2/1;
     max-width: none;
+    padding: 7px max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+      max(18px, env(safe-area-inset-left));
+    background: var(--ink);
   }
   .modeMain {
-    min-height: 52px;
+    min-height: 44px;
+    padding: 4px;
+  }
+  .modeMain b {
+    font-size: 1.18rem;
+  }
+  .modeMain:not(.featuredMode) small {
+    display: none;
   }
   .featuredMode {
-    min-height: 71px;
-    margin-bottom: 6px;
+    min-height: 50px;
+    margin-bottom: 3px;
+    padding: 6px 13px;
+    border-radius: 6px;
   }
   .featuredMode b {
-    font-size: clamp(1.55rem, 7vw, 2rem);
+    font-size: 1.37rem;
+  }
+  .featuredMode small {
+    margin-top: 2px;
+    font-size: 0.7rem;
+  }
+  .featuredMode .modeArrow {
+    min-width: 26px;
+    height: 26px;
   }
   #stage:not(.playing) #courtWindow {
-    inset: 0 0 auto;
+    grid-area: 1/1;
+    position: relative;
+    inset: auto;
     width: 100%;
-    height: var(--menu-preview-height);
+    height: 100%;
+    min-height: 0;
   }
   #stage:not(.playing) #courtWindow::after {
-    background: linear-gradient(0deg, var(--ink), #101925bc 14%, transparent 54%);
+    background: linear-gradient(0deg, #101925ed, #10192557 11%, transparent 25%);
   }
   #arenaCredit {
-    top: 10px;
-    right: 12px;
-    bottom: auto;
-    padding: 5px 8px;
+    top: auto;
+    bottom: 12px;
+    right: 18px;
+    max-width: 43%;
     gap: 2px;
-    background: #101925de;
-    border-radius: 4px;
   }
   #arenaCredit .previewLabel {
     font-size: 0.55rem;
   }
   #todayMatch {
-    font-size: 0.85rem;
+    font-size: 0.9rem;
   }
-}
-@media (max-height: 620px) and (orientation: portrait) {
-  #arenaCredit {
-    display: none;
+  .mast .mastInner {
+    height: auto;
+    padding: 6px max(10px, env(safe-area-inset-right));
   }
 }
 @media (max-height: 540px) and (min-width: 531px) and (orientation: landscape) {
@@ -419,9 +427,6 @@ a {
   .menuTitle h1 {
     font-size: 2.5rem;
     margin-bottom: 12px;
-  }
-  .menuTitle em {
-    display: inline;
   }
   .modeMain {
     min-height: 44px;
@@ -842,6 +847,69 @@ body.inGame {
   color: var(--paper);
   font: 650 0.67rem var(--display);
   border-radius: 4px;
+}
+.courtCall[data-effect="echo"] b {
+  text-shadow:
+    2px 2px var(--ink),
+    0 0 9px #4899c4;
+}
+.courtCall[data-effect="afterglow"] b {
+  color: hsl(var(--glow-hue) 90% 78%);
+  text-shadow:
+    1px 2px var(--ink),
+    0 0 12px hsl(var(--glow-hue) 74% 60% / 65%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .courtCall[data-effect="echo"]::before,
+  .courtCall[data-effect="echo"]::after {
+    content: "";
+    position: absolute;
+    top: 38%;
+    left: 40%;
+    width: 4.2rem;
+    height: 1.2rem;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    pointer-events: none;
+    animation: rim-echo 720ms ease-out both;
+  }
+  .courtCall[data-effect="echo"]::after {
+    animation-delay: 110ms;
+  }
+  .courtCall[data-effect="afterglow"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 62%;
+    width: 90%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, hsl(var(--glow-hue) 90% 76%), white);
+    transform-origin: left center;
+    animation: rim-streak 700ms ease-out both;
+  }
+}
+@keyframes rim-echo {
+  from {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4);
+  }
+}
+@keyframes rim-streak {
+  0% {
+    opacity: 0;
+    transform: scaleX(0) skewX(-20deg);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1.4) skewX(-20deg);
+  }
 }
 @keyframes call-in {
   from {
@@ -1603,13 +1671,6 @@ dl.controls dd {
   .mastInner {
     height: 62px;
   }
-  .brand {
-    font-size: 26px;
-  }
-  .brand img {
-    width: 32px;
-    height: 32px;
-  }
   .mast nav {
     gap: 12px;
   }
@@ -1680,20 +1741,9 @@ dl.controls dd {
   .mastInner {
     padding-inline: 12px;
   }
-  .brand {
-    font-size: 23px;
-    gap: 5px;
-  }
-  .brand img {
-    width: 28px;
-    height: 28px;
-  }
   .homeProfile,
   .homeSettings {
     font-size: 0.76rem;
-  }
-  .homeProfile span {
-    display: none;
   }
   .navLink {
     font-size: 0.74rem;

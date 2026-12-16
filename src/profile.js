@@ -1,12 +1,54 @@
-// The House League profile belongs to this device, independently of either career slot.
+// Older shared courses still carry a cosmetic code. New players only choose a name.
 export const PROFILE_PREFIX = "rimwake.profile.v1.";
-export const COSMETICS = Object.freeze({
-  baseline: { title: "Baseline", xp: 0 },
-  orbit: { title: "Orbit", xp: 20 },
-  flight: { title: "Flight", xp: 60 },
-  eclipse: { title: "Eclipse", xp: 120 },
-});
-const rewards = { dailyFive: 20, daily: 10, quick: 10, career: 10, playerGame: 10, friend: 10 };
+const legacyFinishes = new Set(["baseline", "orbit", "flight", "eclipse"]);
+const legacyRewards = {
+  dailyFive: 20,
+  daily: 10,
+  quick: 10,
+  career: 10,
+  playerGame: 10,
+  friend: 10,
+};
+export const MILESTONES = [
+  {
+    id: "gameWinner",
+    xp: 50,
+    title: "Game Winner",
+    description: "A wider release band on go-ahead shots in the final 10 seconds of a career game.",
+  },
+  {
+    id: "catchAndShoot",
+    xp: 150,
+    title: "Catch & Shoot",
+    description: "A wider band on an open career jumper just after a teammate’s pass.",
+  },
+  {
+    id: "rimEcho",
+    xp: 500,
+    title: "Rim Echo",
+    description: "Your career dunks send a ripple through the scoring animation.",
+  },
+  {
+    id: "afterglow",
+    xp: 1000,
+    title: "Afterglow",
+    description:
+      "Your career threes light up the scoring call. A new colorway arrives every 1,000 XP.",
+  },
+];
+export function progressionAt(xp) {
+  const tier = Math.floor(xp / 1000);
+  const encore = (n) => ({
+    xp: n * 1000,
+    title: "Afterglow " + n,
+    description: "A new colorway for your career threes.",
+  });
+  const nextMilestone = MILESTONES.find((m) => m.xp > xp) ?? encore(tier + 1);
+  const milestones = [...MILESTONES];
+  if (tier > 1) milestones.push(encore(tier));
+  if (tier >= 1) milestones.push(nextMilestone);
+  return { milestones, nextMilestone };
+}
 const idPattern = /^[0-9a-f]{16}$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -25,7 +67,7 @@ export function validPublicProfile(profile) {
       profile.name.length > 0 &&
       sanitizeProfileName(profile.name) === profile.name &&
       typeof profile.cosmetic === "string" &&
-      Object.hasOwn(COSMETICS, profile.cosmetic) &&
+      legacyFinishes.has(profile.cosmetic) &&
       (profile.rev === undefined || (Number.isSafeInteger(profile.rev) && profile.rev >= 0)),
   );
 }
@@ -84,6 +126,66 @@ export function createProfileStore(
       pending.add(field);
     }
   }
+  const earnedPrefix = "earned.";
+  const archivePrefix = "total.";
+  function earnedFields() {
+    const fields = new Set(
+      [...cached.keys()].filter((k) => k.startsWith(earnedPrefix) || k.startsWith(archivePrefix)),
+    );
+    try {
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (
+          key?.startsWith(PROFILE_PREFIX + earnedPrefix) ||
+          key?.startsWith(PROFILE_PREFIX + archivePrefix)
+        )
+          fields.add(key.slice(PROFILE_PREFIX.length));
+      }
+    } catch {
+      /* The session still owns its receipts. */
+    }
+    return fields;
+  }
+  function earnedXP() {
+    const days = new Map();
+    for (const field of earnedFields()) {
+      const record = field.startsWith(earnedPrefix);
+      const day = field.slice(record ? earnedPrefix.length : archivePrefix.length).split(".")[0];
+      if (!datePattern.test(day)) continue;
+      const bucket = days.get(day) ?? { total: 0, receipts: [] };
+      days.set(day, bucket);
+      const value = Number(get(field));
+      if (!Number.isSafeInteger(value) || value <= 0 || (record && value > 20)) continue;
+      if (record) {
+        bucket.total += value;
+        bucket.receipts.push(field);
+      }
+    }
+    let xp = 0;
+    const yesterday = Date.parse(today()) - 86400000;
+    for (const [day, bucket] of days) {
+      const existing = Number(get(archivePrefix + day));
+      const total = Math.max(Number.isSafeInteger(existing) ? existing : 0, bucket.total);
+      xp += total;
+      // Closed days accept no new runs. Write the aggregate before removing any
+      // receipts, so interruption and concurrent compaction keep the full total.
+      if (Date.parse(day) < yesterday && bucket.receipts.length) {
+        const archive = archivePrefix + day;
+        set(archive, String(Math.max(total, Number(get(archive)) || 0)));
+        if (pending.has(archive)) continue;
+        for (const field of bucket.receipts) {
+          try {
+            storage.removeItem(PROFILE_PREFIX + field);
+            cached.delete(field);
+            pending.delete(field);
+          } catch {
+            /* The larger of the two representations is used until cleanup succeeds. */
+          }
+        }
+      }
+    }
+    return xp;
+  }
   function read() {
     let id = get("id");
     if (!id || !idPattern.test(id)) {
@@ -94,74 +196,63 @@ export function createProfileStore(
     try {
       appearance = JSON.parse(get("appearance"));
     } catch {
-      // A damaged card can be customized again without losing identity or XP.
+      /* Recover the default name. */
     }
     if (!validPublicProfile({ ...appearance, id })) appearance = null;
-    const name = appearance?.name ?? "Rookie " + id.slice(-4).toUpperCase();
-    let xp = 0;
-    for (const [mode, amount] of Object.entries(rewards)) {
+    const name = appearance?.name ?? "Player " + id.slice(-4).toUpperCase();
+    let xp = earnedXP();
+    for (const [mode, amount] of Object.entries(legacyRewards))
       xp += readAward(get("xp." + mode)).count * amount;
-    }
-    const equipped = appearance?.cosmetic;
-    const cosmetic =
-      Object.hasOwn(COSMETICS, equipped) && COSMETICS[equipped].xp <= xp ? equipped : "baseline";
-    const next = Object.values(COSMETICS).find((c) => c.xp > xp) ?? null;
     return {
       id,
       name,
-      cosmetic,
       rev: appearance?.rev ?? 0,
       xp,
-      next,
+      ...progressionAt(xp),
       sessionOnly: !readable || pending.size > 0,
     };
   }
   function publicProfile() {
-    const { id, name, cosmetic, rev } = read();
-    return { id, name, cosmetic, rev };
-  }
-  function changeAppearance(current, name, cosmetic) {
-    if (name === current.name && cosmetic === current.cosmetic) return true;
-    if (current.rev === Number.MAX_SAFE_INTEGER) return false;
-    set("appearance", JSON.stringify({ name, cosmetic, rev: current.rev + 1 }));
-    return true;
+    const { id, name, rev } = read();
+    return { id, name, cosmetic: "baseline", rev };
   }
   function rename(value) {
     const name = sanitizeProfileName(value);
     if (!name) return false;
     const current = read();
-    return changeAppearance(current, name, current.cosmetic);
+    if (current.name === name) return true;
+    if (current.rev === Number.MAX_SAFE_INTEGER) return false;
+    set("appearance", JSON.stringify({ name, cosmetic: "baseline", rev: current.rev + 1 }));
+    return true;
   }
-  function equip(id) {
-    const current = read();
-    if (!Object.hasOwn(COSMETICS, id) || current.xp < COSMETICS[id].xp) return false;
-    return changeAppearance(current, current.name, id);
-  }
-  function award(mode, courseDay) {
-    const day = today();
-    const before = read().xp;
-    const unchanged = { xp: before, gained: 0, unlocked: [] };
+  function award(mode, options) {
+    const before = read();
+    const unchanged = { xp: before.xp, gained: 0, unlocked: [] };
+    if (!options || typeof options !== "object" || Array.isArray(options)) return unchanged;
+    const { id, day = today(), makes = 0 } = options;
     if (
-      !Object.hasOwn(rewards, mode) ||
+      typeof mode !== "string" ||
+      !Object.hasOwn(legacyRewards, mode) ||
+      typeof id !== "string" ||
+      !/^[a-zA-Z0-9/:._-]{1,200}$/.test(id) ||
+      day !== today() ||
       !datePattern.test(day) ||
-      (courseDay !== undefined && courseDay !== day)
-    ) {
+      !Number.isFinite(Date.parse(day)) ||
+      new Date(day).toISOString().slice(0, 10) !== day ||
+      get(archivePrefix + day) !== null
+    )
       return unchanged;
-    }
-    // Each mode has its own lifetime count and latest paid day. Two tabs that finish the
-    // same mode today compute the same record. Different modes never overwrite each other.
-    const field = "xp." + mode;
-    const record = readAward(get(field));
-    if (day <= record.day) return unchanged;
-    set(field, JSON.stringify({ day, count: record.count + 1 }));
-    const xp = before + rewards[mode];
-    return {
-      xp,
-      gained: rewards[mode],
-      unlocked: Object.keys(COSMETICS).filter(
-        (id) => COSMETICS[id].xp > before && COSMETICS[id].xp <= xp,
-      ),
-    };
+    if (mode === "dailyFive" && (!Number.isInteger(makes) || makes < 0 || makes > 5))
+      return unchanged;
+    const field = earnedPrefix + day + "." + mode + "." + id;
+    const gained = mode === "dailyFive" ? 10 + 2 * makes : 10;
+    if (get(field) !== null) return unchanged;
+    set(field, String(gained));
+    const xp = before.xp + gained;
+    const unlocked = progressionAt(xp)
+      .milestones.filter((m) => m.xp > before.xp && m.xp <= xp)
+      .map((m) => m.title);
+    return { xp, gained, unlocked };
   }
-  return { read, publicProfile, rename, equip, award };
+  return { read, publicProfile, rename, award };
 }

@@ -2,19 +2,28 @@
 
 Create a guard, shoot your way into the draft, and play the last 45 seconds for your club. Rimwake also has live five-on-five against a friend, franchise seasons and a daily comeback.
 
-**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Challenge friends in Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals) · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try both rim finishes](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
+**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Play Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals) · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try both rim finishes](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
 
 ![A player swipes down for a layup, then up for a dunk from the same spot in Rimwake Shootaround](media/gameplay.webp)
 
-## Daily Five and the player locker
+## Daily Five and worldwide XP
 
-Everyone takes the same five shots on Medium for that UTC date. You get two wings, an elbow, an open look from the center and a choice of layup or dunk at the rim. Standings sort by makes, then total precision. A made shot can earn up to 100 precision. Center a jumper or layup in the release band and on the rim, or fully extend a dunk. Equal scores share a place. Replay to improve your best. [Play Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals).
+Everyone plays the same five shots on Medium for each UTC day. Finish a round to earn **10 XP plus 2 per make**. Every new round counts. Your best on that course is saved separately. Archived courses are available for practice.
 
-Tap **Share board** to invite friends, even before your first shot. Open a friend's link, finish your five, and send your updated link back. Each link carries up to eight players' best sets of releases. The receiving game recalculates every score and keeps the best for each profile. Boards update when links are exchanged. Callsigns and card designs are visible to recipients. These are friendly standings on each device. Recent boards are available for 30 UTC days.
+On a connected deployment the server issues a round, grades the five releases and adds the earned XP to the worldwide leaderboard. Equal XP totals share a rank. Play under an automatic player name, or edit the name under **Leaderboard → My progress**. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [World leaderboard](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard)
 
-**My profile** lets you name your player card and equip Baseline, Orbit (20 XP), Flight (60 XP) or Eclipse (120 XP). Finishing today's Daily Five earns 20 XP once that day. Playing to the buzzer earns another 10 XP once per standard mode per UTC day in Daily comeback, Quick game, Franchise, Player Career and live head-to-head. An imported board earns zero XP. Profile XP and cosmetics stay on this device across career restarts. [Open your locker](https://adiseshvsanklapur.github.io/after-timeout/?mode=profile).
+The game also runs offline. Completed rounds and played matches grow personal milestones on that device. An online Daily Five round grows both personal progress and ranked XP. Other completed match modes earn 10 personal XP per played finish. Older saves keep their XP. Player Career has its own development record for the guard’s ratings.
 
-## Rimwake House League
+| Personal XP | Player Career unlock |
+| --- | --- |
+| 50 | **Game Winner** widens the release band on a go-ahead jumper or layup in the final 10 seconds. A defender can still block it. |
+| 150 | **Catch & Shoot** widens the band on an open jumper within two seconds of a teammate’s pass. |
+| 500 | **Rim Echo** adds expanding rings to a dunk call. |
+| 1,000 | **Afterglow** lights up a made three. Each additional 1,000 XP earns a new colorway. |
+
+**Deployment.** GitHub Pages serves the game. The shared XP database runs in a Cloudflare Worker with SQLite. Its deploy button sets up both the game and API on one URL. Set the public Worker URL in `world-config.json` to connect the Pages game to the same standings. Until an endpoint is configured, Pages shows the leaderboard’s connection status and supports local progress. [Deployment steps](backend/README.md)
+
+## Rimwake clubs
 
 Backspin, Crosscut, Ripline, Slipstream, Highrail and Upshift share one league. Your players wear deep blue with sky-blue trim. Opponents wear chalk with ink trim. The scoreboard and exported scorecard use the same kit colors.
 
@@ -40,11 +49,11 @@ Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a
 
 ## Game modes
 
-Home opens with **Quick game** for a new player. A saved Franchise takes the lead with its club and record. A saved Player career takes the lead when it is the only career. **Careers** opens both starting paths, **Challenges** holds Daily Five and Daily comeback, and **Shootaround** opens directly onto the court. **My profile** and **Settings** are in the top bar.
+Home opens with **Quick game** for a new player. A saved Franchise takes the lead with its club and record. A saved Player career takes the lead when it is the only career. **Careers** opens both starting paths, **Challenges** holds Daily Five and Daily comeback, and **Shootaround** opens directly onto the court. **Leaderboard** and **Settings** sit above the court preview.
 
 | Mode | What carries over |
 | --- | --- |
-| **Player career** | Create a named guard, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play, Progress and Locker show your next appearance, growth and collection. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
+| **Player career** | Create a named guard, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play opens the next appearance. Progress shows Shooting, Finishing, Speed and Defense as current rating / potential, the exact ratings used on court, and your next upgrade. Each build can develop eight points in each rating. Career totals, ranks and the Signature book are available there. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
 | **Shootaround** | In Open Court, dribble to a spot, pull up for a jumper or drive to the rim for a layup or dunk. The ball comes back to you after each attempt. Use the mode selector for close jumpers, elbows, wing threes or a rim-finishing station. Each session tracks makes and attempts. [Play Open Court](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=open) |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Challenge a friend** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the clubs, quarter length and difficulty. Tied games go to overtime. |

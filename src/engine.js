@@ -185,6 +185,11 @@ export function skillReleaseCue(state, p, mode, power, guide = null) {
   }
   const pressure = clamp((2.0 - gap) / 2, 0, 1);
   const finish = mode !== "jump";
+  const freshCatch =
+    mode === "jump" &&
+    gap >= 1.5 &&
+    state.assistCatchAt != null &&
+    state.elapsed - state.assistCatchAt <= 2;
   let start, end;
   if (finish) {
     // Even a short natural downward stroke finishes an open layup. A dunk
@@ -193,8 +198,6 @@ export function skillReleaseCue(state, p, mode, power, guide = null) {
     end = 1;
   } else {
     const target = clamp(0.38 + range * 0.037, 0.46, 0.93);
-    const freshCatch =
-      gap >= 1.5 && state.assistCatchAt != null && state.elapsed - state.assistCatchAt <= 2;
     const chemistry = freshCatch ? (state.chemistry?.[p.team]?.value ?? 0) * 0.00035 : 0;
     const width = clamp(
       margin + rating + chemistry - pressure * 0.075 - Math.max(0, range - 7) * 0.009,
@@ -203,6 +206,29 @@ export function skillReleaseCue(state, p, mode, power, guide = null) {
     );
     start = target - width;
     end = Math.min(1, target + width);
+  }
+  let perk;
+  if (
+    state.careerPerks &&
+    state.lockedPlayerId === p.id &&
+    state.ball.holder === p.id &&
+    state.phase === "live" &&
+    (mode === "jump" || mode === "layup")
+  ) {
+    const deficit = state.score[1] - state.score[0];
+    const goAhead =
+      state.quarter >= state.quarters &&
+      state.seconds > 0 &&
+      state.seconds <= 10 &&
+      deficit >= 0 &&
+      deficit < shotValue(p);
+    if (state.careerPerks.gameWinner && goAhead) perk = "Game Winner";
+    else if (state.careerPerks.catchAndShoot && freshCatch) perk = "Catch & Shoot";
+    if (perk) {
+      const extra = perk === "Game Winner" ? 0.035 : 0.02;
+      start = Math.max(0, start - extra);
+      end = Math.min(1, end + extra);
+    }
   }
   const progress = clamp(power, 0, 1);
   const phase = progress < start ? "rising" : progress > end ? "late" : "set";
@@ -215,7 +241,19 @@ export function skillReleaseCue(state, p, mode, power, guide = null) {
   else if (phase === "late") reason = "Long";
   else if (!aligned) reason = guide?.aimError < 0 ? "Left of rim" : "Right of rim";
   else reason = mode === "dunk" ? "Strong takeoff" : mode === "layup" ? "Clean layup" : "On target";
-  return { mode, progress, start, end, phase, aligned, blocked, blocker, ready, reason };
+  return {
+    mode,
+    progress,
+    start,
+    end,
+    phase,
+    aligned,
+    blocked,
+    blocker,
+    ready,
+    reason,
+    ...(perk ? { perk } : {}),
+  };
 }
 
 function pullQuality(guide, assisted) {
@@ -319,6 +357,8 @@ export function createMatch({
   recordSkillInput = false,
   multiplayer = false,
   lockedPlayerId = null,
+  type,
+  careerPerks,
   difficulty = "medium",
 } = {}) {
   const random = randomGenerator(seed);
@@ -374,6 +414,17 @@ export function createMatch({
     events: [],
     lastEvent: null,
   };
+  // These belong only to the human's drafted guard. Copy unlocked flags at tipoff.
+  if (prospect?.rosterId === "rw-prospect" && (type == null || type === "playerGame")) {
+    const gameWinner = careerPerks?.gameWinner === true;
+    const catchAndShoot = careerPerks?.catchAndShoot === true;
+    if (gameWinner || catchAndShoot) {
+      state.careerPerks = {
+        ...(gameWinner && { gameWinner }),
+        ...(catchAndShoot && { catchAndShoot }),
+      };
+    }
+  }
   let flight = null;
   let phaseTime = 0;
   let netDrop = 0;
@@ -1075,6 +1126,7 @@ export function createMatch({
       {
         points: value,
         release: label,
+        ...(skillCue?.perk ? { perk: skillCue.perk } : {}),
         ...(recordSkillInput && skillCue
           ? { skillInput: { kind: mode, power, aim: dunk ? finishInput.aim : guide.aim } }
           : {}),

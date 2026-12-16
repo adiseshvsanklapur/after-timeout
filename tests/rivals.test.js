@@ -4,6 +4,7 @@ import { aimShotGuide, createMatch, skillReleaseCue } from "../src/engine.js";
 import { dailyFixture } from "../src/challenge.js";
 import { TEAMS } from "../src/franchise.js";
 import {
+  courseAwardDay,
   createRivalsStore,
   gradeRivalsShot,
   readRivalsLink,
@@ -12,6 +13,14 @@ import {
 } from "../src/rivals.js";
 
 const day = "2026-12-15";
+test("a live five can finish across midnight while an archived or expired course remains practice", () => {
+  const started = Date.parse(day + "T23:59:45Z");
+  const closed = started + 30000;
+  assert.equal(courseAwardDay(day, started, closed), "2026-12-16");
+  assert.equal(courseAwardDay(day, started, started + 3600000), day);
+  assert.equal(courseAwardDay(day, closed, closed + 10000), day);
+  assert.equal(courseAwardDay(day, null, closed), day);
+});
 const base = "https://example.com/arcade/?mode=player#old";
 const profile = (n, name = "Player " + n) => ({
   id: n.toString(16).padStart(16, "0"),

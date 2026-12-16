@@ -1,191 +1,285 @@
 import { menuButton, node } from "./career-menu.js";
-import { COSMETICS } from "./profile.js";
 
-function insignia(doc, cosmetic) {
-  const mark = node(doc, "span", undefined, "rwProfileMark");
-  mark.dataset.kit = cosmetic;
-  mark.setAttribute("aria-hidden", "true");
-  return mark;
+const points = new Intl.NumberFormat();
+const compactPoints = new Intl.NumberFormat(undefined, {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+function standingsTable(doc, rows, self) {
+  const table = node(doc, "table", undefined, "worldStandings");
+  table.setAttribute("aria-label", "All-time worldwide XP standings");
+  const head = table.createTHead().insertRow();
+  for (const label of ["Rank", "Player", "XP"]) {
+    const th = node(doc, "th", label);
+    th.scope = "col";
+    head.append(th);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const isSelf = row.id === self?.id;
+    const tr = body.insertRow();
+    if (isSelf) tr.className = "worldSelf";
+    tr.insertCell().textContent = points.format(row.rank);
+    const name = tr.insertCell();
+    name.append(node(doc, "bdi", row.name));
+    if (isSelf) name.append(node(doc, "span", "You", "worldYou"));
+    const xp = tr.insertCell();
+    xp.textContent = row.xp >= 1_000_000 ? compactPoints.format(row.xp) : points.format(row.xp);
+    if (row.xp >= 1_000_000) {
+      xp.title = points.format(row.xp);
+      xp.setAttribute("aria-label", xp.title + " XP");
+    }
+  }
+  return table;
 }
 
-export function profileBadge(doc, profile) {
-  const kit = Object.hasOwn(COSMETICS, profile.cosmetic) ? profile.cosmetic : "baseline";
-  const badge = node(doc, "span", undefined, "rwProfileBadge");
-  const name = node(doc, "bdi", profile.name);
-  badge.title = profile.name + " · " + COSMETICS[kit].title;
-  badge.append(insignia(doc, kit), name);
-  return badge;
+function leaderboardFrame(root, onBack, backLabel) {
+  const doc = root.ownerDocument;
+  const shell = node(doc, "div", undefined, "worldMenu");
+  const nav = node(doc, "nav", undefined, "worldNav");
+  nav.setAttribute("aria-label", "Leaderboard menu");
+  nav.append(menuButton(doc, "← " + backLabel, onBack, "rwProfileBack"));
+  const header = node(doc, "header", undefined, "worldHead");
+  header.append(node(doc, "h1", "Leaderboard"), node(doc, "p", "Worldwide · All time"));
+  shell.append(nav, header);
+  return shell;
+}
+
+export function showLeaderboardLoading(root, onBack, backLabel) {
+  const shell = leaderboardFrame(root, onBack, backLabel);
+  const message = node(root.ownerDocument, "p", "Loading standings…", "worldStatus");
+  message.setAttribute("role", "status");
+  shell.append(message);
+  root.replaceChildren(shell);
+  return shell;
 }
 
 export function mountProfileMenu(
   root,
-  { store, onBack, backLabel = "Home", onChange = () => {} },
+  { store, onBack, backLabel = "Home", world, onPlay, onRename, onChange },
 ) {
   const doc = root.ownerDocument;
-  const el = (tag, text, cls) => node(doc, tag, text, cls);
-  const button = (title, action, cls) => menuButton(doc, title, action, cls);
-  const shell = el("div", undefined, "rwProfileMenu");
-  const nav = el("nav", undefined, "rwProfileNav");
-  nav.setAttribute("aria-label", "Profile menu");
-  nav.append(button("← " + backLabel, onBack, "rwProfileBack"));
-  const head = el("header", undefined, "rwProfileHeader");
-  head.append(el("h1", "My profile"));
-  const card = el("section", undefined, "rwProfileCard");
-  const cardTop = el("div", undefined, "rwProfileCardTop");
-  const kitTitle = el("span");
-  cardTop.append(el("span", "Rimwake"), kitTitle);
-  const cardFoot = el("div", undefined, "rwProfileCardFoot");
-  const initialMark = insignia(doc, "baseline");
-  const tag = el("bdi");
-  cardFoot.append(initialMark, tag);
-  card.append(cardTop, cardFoot);
-
-  const meterPanel = el("div", undefined, "rwProfileMeter");
-  const meterLine = el("div");
-  const xp = el("strong"),
-    next = el("span"),
-    meter = el("progress");
-  meterLine.append(xp, next);
-  meterPanel.append(meterLine, meter);
-  const collection = el("section", undefined, "rwProfileCollection");
-  const collectionTitle = el("h2", "Card finishes");
-  const choices = el("div", undefined, "rwProfileChoices");
-  choices.setAttribute("role", "group");
-  choices.setAttribute("aria-label", "Preview a card finish");
-  let preview = null;
-  const tiles = new Map();
-  for (const [id, kit] of Object.entries(COSMETICS)) {
-    const tile = button(
-      "",
-      () => {
-        preview = id;
-        refresh();
-      },
-      "rwProfileChoice",
-    );
-    const lines = el("span", undefined, "rwProfileChoiceText");
-    const state = el("small");
-    lines.append(el("b", kit.title), state);
-    tile.dataset.kit = id;
-    tile.append(insignia(doc, id), lines);
-    choices.append(tile);
-    tiles.set(id, { tile, state });
-  }
-  const use = button(
-    "",
-    () => {
-      if (preview && store.equip(preview)) {
-        notice.textContent = COSMETICS[preview].title + " equipped.";
-        onChange();
-      }
-      refresh();
-    },
-    "rwProfileEquip",
+  const shell = leaderboardFrame(root, onBack, backLabel);
+  const el = (tag, content, cls) => node(doc, tag, content, cls);
+  const button = (label, run, cls) => menuButton(doc, label, run, cls);
+  const entry = el("section", undefined, "worldEntry");
+  const yourRank = el("p", undefined, "worldRank");
+  yourRank.hidden = true;
+  const description = el(
+    "p",
+    world?.configured
+      ? "Finish Daily Five online for 10 global XP, plus 2 per make. Replays count."
+      : "Play Daily Five to earn XP.",
+    "worldDescription",
   );
-  const lock = el("p", undefined, "rwProfileLock");
-  lock.setAttribute("role", "status");
-  collection.append(collectionTitle, choices, lock, use);
+  entry.append(yourRank, description);
+  if (onPlay) entry.append(button("Play Daily Five", onPlay, "worldPlay"));
 
-  const identitySettings = el("details", undefined, "rwProfileEdit");
-  const edit = el("summary", "Edit callsign");
-  identitySettings.append(edit);
-  const form = el("form", undefined, "rwProfileNameForm");
-  const label = el("label", "Callsign");
-  label.htmlFor = "profileCallsign";
-  const nameLine = el("div");
+  const progress = el("details", undefined, "worldProgress");
+  const progressSummary = el("summary", "My progress");
+  const progressArea = el("div", undefined, "worldProgressBody");
+  const xp = el("strong");
+  const next = el("span");
+  const bar = el("progress");
+  const meter = el("div", undefined, "worldMeter");
+  meter.append(xp, next, bar);
+  const milestones = el("ul", undefined, "worldMilestones");
+  milestones.setAttribute("aria-label", "Ability milestones");
+  const edit = el("details", undefined, "worldEdit");
+  const editSummary = el("summary", "Edit player name");
+  const form = el("form", undefined, "worldNameForm");
+  const label = el("label", "Player name");
+  label.htmlFor = "worldPlayerName";
   const input = el("input");
   input.id = label.htmlFor;
-  input.name = "callsign";
+  input.name = "playerName";
   input.maxLength = 40;
+  input.dir = "auto";
   input.autocomplete = "off";
   input.spellcheck = false;
-  input.dir = "auto";
   input.required = true;
-  const save = el("button", "Save", "rwProfileSave");
+  const save = el("button", "Save name", "worldNameSave");
   save.type = "submit";
+  const fields = el("div");
+  fields.append(input, save);
+  const help = el(
+    "small",
+    world?.configured
+      ? "Save to show this name on the worldwide leaderboard."
+      : "Saves your player name on this device.",
+  );
+  help.id = "worldNameHelp";
+  input.setAttribute("aria-describedby", help.id);
+  const nameNotice = el("p", "", "worldNotice");
+  nameNotice.id = "worldNameNotice";
+  nameNotice.setAttribute("role", "status");
+  const persistence = el("p", "", "worldNotice");
+  form.append(label, fields, help);
+  edit.append(editSummary, form);
+  progressArea.append(
+    meter,
+    el(
+      "p",
+      "Completed games earn XP toward these milestones. Online Daily Five XP also counts in the worldwide standings.",
+      "worldDescription",
+    ),
+    milestones,
+    edit,
+    nameNotice,
+    persistence,
+  );
+  progress.append(progressSummary, progressArea);
+
+  const standings = el("section", undefined, "worldBoard");
+  standings.setAttribute("aria-label", "World rankings");
+  const status = el("p", "", "worldStatus");
+  status.setAttribute("role", "status");
+  const scores = el("div");
+  const retry = button(
+    "Try again",
+    () => {
+      if (retry.getAttribute("aria-disabled") !== "true") loadBoard();
+    },
+    "worldRetry",
+  );
+  retry.hidden = true;
+  standings.append(status, scores, retry);
+  shell.append(entry, progress, standings);
+  root.replaceChildren(shell);
+
+  let self = null;
+  let latestRequest = 0;
   let editing = false;
+  let savingName = false;
+  function refresh() {
+    const data = store.read();
+    if (!editing && !savingName) input.value = self?.name || data.name;
+    xp.textContent = points.format(data.xp) + " XP";
+    const upcoming = data.nextMilestone;
+    next.hidden = bar.hidden = !upcoming;
+    if (upcoming) {
+      next.textContent = upcoming.title + " at " + points.format(upcoming.xp) + " XP";
+      const previous = (data.milestones ?? []).reduce(
+        (threshold, item) => (item.xp <= data.xp ? Math.max(threshold, item.xp) : threshold),
+        0,
+      );
+      bar.max = Math.max(1, upcoming.xp - previous);
+      bar.value = Math.max(0, Math.min(data.xp - previous, bar.max));
+      bar.setAttribute("aria-label", "Progress to " + upcoming.title);
+      bar.setAttribute(
+        "aria-valuetext",
+        points.format(data.xp) + " of " + points.format(upcoming.xp) + " XP",
+      );
+    }
+    const items = data.milestones ?? [];
+    milestones.replaceChildren(
+      ...items.map((item) => {
+        const earned = data.xp >= item.xp;
+        const row = el("li");
+        const text = el("div");
+        text.append(el("b", item.title), el("small", item.description));
+        row.append(text, el("span", earned ? "Unlocked" : points.format(item.xp) + " XP"));
+        if (earned) row.className = "earned";
+        return row;
+      }),
+    );
+    persistence.textContent = data.sessionOnly
+      ? "Progress lasts for this session on this browser."
+      : "";
+  }
+
+  async function loadBoard() {
+    const request = ++latestRequest;
+    if (!world?.configured) {
+      status.textContent = "Worldwide standings aren’t connected on this site yet.";
+      return;
+    }
+    retry.setAttribute("aria-disabled", "true");
+    status.textContent = "Loading standings…";
+    standings.setAttribute("aria-busy", "true");
+    try {
+      const board = await world.board();
+      if (request !== latestRequest || !root.contains(shell)) return;
+      self = board.self;
+      const ranked = self?.rank != null;
+      yourRank.hidden = !ranked;
+      if (ranked)
+        yourRank.textContent =
+          "Your rank #" + points.format(self.rank) + " · " + points.format(self.xp) + " global XP";
+      scores.replaceChildren();
+      if (board.rows.length) {
+        scores.append(standingsTable(doc, board.rows, self));
+        status.textContent = "";
+      } else {
+        status.textContent =
+          "The leaderboard is open. Finish a ranked round to post the first score.";
+      }
+      refresh();
+      if (doc.activeElement === retry) {
+        const destination = scores.querySelector("table") || status;
+        destination.tabIndex = -1;
+        destination.focus({ preventScroll: true });
+      }
+      retry.hidden = true;
+    } catch {
+      if (request !== latestRequest || !root.contains(shell)) return;
+      const offline = doc.defaultView.navigator.onLine === false;
+      status.textContent = offline
+        ? "You’re offline. Reconnect to see worldwide standings."
+        : "Couldn’t load worldwide standings.";
+      retry.hidden = false;
+    } finally {
+      if (request === latestRequest) {
+        standings.removeAttribute("aria-busy");
+        retry.removeAttribute("aria-disabled");
+      }
+    }
+  }
+
   input.addEventListener("input", () => {
     editing = true;
     input.removeAttribute("aria-invalid");
-    input.removeAttribute("aria-describedby");
+    input.setAttribute("aria-describedby", help.id);
+    nameNotice.textContent = "";
   });
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!store.rename(input.value)) {
-      notice.textContent = "Use a callsign of 1–20 characters, with a letter, number or symbol.";
-      input.setAttribute("aria-invalid", "true");
-      input.setAttribute("aria-describedby", notice.id);
-      input.focus();
-      return;
+    if (savingName) return;
+    savingName = true;
+    save.setAttribute("aria-disabled", "true");
+    input.readOnly = true;
+    try {
+      const saved = await (onRename ? onRename(input.value) : store.rename(input.value));
+      if (!root.contains(shell)) return;
+      if (saved === false) {
+        nameNotice.textContent = "Use 1–20 characters, including a letter, number or symbol.";
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", help.id + " " + nameNotice.id);
+        input.focus();
+        return;
+      }
+      editing = false;
+      input.removeAttribute("aria-invalid");
+      input.setAttribute("aria-describedby", help.id);
+      nameNotice.textContent = "Player name saved.";
+      edit.open = false;
+      editSummary.focus({ preventScroll: true });
+      onChange?.();
+      // The server owns public names, including the initially assigned guest name.
+      if (world?.configured) await loadBoard();
+    } catch (error) {
+      if (root.contains(shell)) {
+        nameNotice.textContent = error?.message || "Couldn’t save your name. Try again.";
+      }
+    } finally {
+      savingName = false;
+      input.readOnly = false;
+      save.removeAttribute("aria-disabled");
+      refresh();
     }
-    editing = false;
-    input.removeAttribute("aria-invalid");
-    input.removeAttribute("aria-describedby");
-    notice.textContent = "Callsign saved.";
-    onChange();
-    refresh();
-    identitySettings.open = false;
-    edit.focus();
   });
-  nameLine.append(input, save);
-  form.append(label, nameLine, el("small", "Shown with the scores you share."));
-  identitySettings.append(form);
-  const earning = el("details", undefined, "rwProfileEarning");
-  earning.append(
-    el("summary", "How to earn XP"),
-    el(
-      "p",
-      "Finish today’s Daily Five for 20 XP. Play to the buzzer in Daily comeback, Quick game, Franchise, Player career or a friend game to earn 10 XP in each mode. Each award resets at midnight UTC.",
-    ),
-  );
-  const persistence = el("p", undefined, "rwProfilePersistence");
-  const notice = el("p", undefined, "rwProfileNotice");
-  notice.id = "profileNotice";
-  notice.setAttribute("role", "status");
-  const left = el("div", undefined, "rwProfileIdentity");
-  left.append(card, meterPanel);
-  const right = el("div", undefined, "rwProfileInventory");
-  right.append(collection, identitySettings, notice, earning);
-  const columns = el("div", undefined, "rwProfileColumns");
-  columns.append(left, right);
-  shell.append(nav, head, columns, persistence);
-  root.replaceChildren(shell);
-  function refresh() {
-    const data = store.read();
-    const selected = preview ?? data.cosmetic;
-    const kit = COSMETICS[selected];
-    if (!editing) input.value = data.name;
-    tag.textContent = data.name;
-    card.dataset.kit = initialMark.dataset.kit = selected;
-    kitTitle.textContent = kit.title + (selected === data.cosmetic ? " · Equipped" : " · Preview");
-    xp.textContent = data.xp + " XP";
-    next.textContent = data.next
-      ? data.next.title + " at " + data.next.xp + " XP"
-      : "All finishes unlocked";
-    meter.max = data.next?.xp ?? COSMETICS.eclipse.xp;
-    meter.value = Math.min(meter.max, data.xp);
-    meter.setAttribute(
-      "aria-label",
-      data.next ? "Progress to " + data.next.title : "Card collection complete",
-    );
-    for (const [id, { tile, state }] of tiles) {
-      tile.setAttribute("aria-pressed", String(id === selected));
-      state.textContent =
-        id === data.cosmetic
-          ? "Equipped"
-          : COSMETICS[id].xp <= data.xp
-            ? "Unlocked"
-            : COSMETICS[id].xp + " XP";
-    }
-    const moveFocus = doc.activeElement === use;
-    use.hidden = use.disabled = selected === data.cosmetic || data.xp < kit.xp;
-    use.textContent = "Equip " + kit.title;
-    if (use.hidden && moveFocus) tiles.get(selected).tile.focus({ preventScroll: true });
-    lock.textContent = data.xp < kit.xp ? kit.xp - data.xp + " XP to unlock " + kit.title : "";
-    persistence.textContent = data.sessionOnly
-      ? "Storage is unavailable. Your profile lasts for this session."
-      : "Profile saved on this device.";
-  }
   refresh();
+  loadBoard();
   return { refresh };
 }

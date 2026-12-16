@@ -42,12 +42,14 @@ export const RANKS = [
   { name: "Captain", xp: 65 },
   { name: "Club icon", xp: 110 },
 ];
-export const NAMEPLATES = {
-  range: { title: "Deep Cut", hint: "Sweep the wing station or hit three threes in a game." },
-  passer: { title: "Floor General", hint: "Deliver two assists in one appearance." },
-  stopper: { title: "Locksmith", hint: "Collect two steals or blocks in one appearance." },
-  closer: { title: "Closer", hint: "Score five points in a win." },
+export const ATTRIBUTES = {
+  shoot: "Shooting",
+  finish: "Finishing",
+  speed: "Speed",
+  defense: "Defense",
 };
+// Older installations can still read the same save slot, including its retired cosmetics.
+const legacyPlates = new Set(["range", "passer", "stopper", "closer"]);
 const goals = [
   { title: "Score 4 points", check: (line) => line.points >= 4 },
   { title: "Deliver an assist", check: (line) => line.assists >= 1 },
@@ -102,6 +104,21 @@ export function rankOf(p) {
   return { ...RANKS[index], index, next: RANKS[index + 1] ?? null };
 }
 
+export function playerDevelopment(p) {
+  const rank = rankOf(p);
+  const halfway = rank.next ? Math.ceil((rank.xp + rank.next.xp) / 2) : null;
+  const halfwayEarned = halfway !== null && p.xp >= halfway;
+  const gain = rank.index * 2 + Number(halfwayEarned);
+  const build = BUILDS[p.build];
+  const current = {};
+  const potential = {};
+  for (const key of Object.keys(ATTRIBUTES)) {
+    current[key] = Math.min(99, build[key] + gain);
+    potential[key] = Math.min(99, build[key] + 2 * (RANKS.length - 1));
+  }
+  return { current, potential, nextXp: halfwayEarned ? rank.next.xp : halfway };
+}
+
 export function draftPick(p) {
   if (p.shots.length !== COMBINE_ATTEMPTS) return null;
   const makes = p.shots.filter(Boolean).length;
@@ -111,8 +128,6 @@ export function draftPick(p) {
 }
 
 function homeWithProspect(p, club) {
-  const { shoot, finish, speed, defense } = BUILDS[p.build];
-  const growth = rankOf(p).index * 2;
   let number = 24;
   while (club.players.slice(1).some((mate) => mate.number === number)) number++;
   const player = {
@@ -120,10 +135,7 @@ function homeWithProspect(p, club) {
     name: p.name,
     number,
     position: "PG",
-    shoot: Math.min(99, shoot + growth),
-    finish: Math.min(99, finish + growth),
-    speed: Math.min(99, speed + growth),
-    defense: Math.min(99, defense + growth),
+    ...playerDevelopment(p).current,
   };
   return { ...club, players: [player, ...club.players.slice(1)] };
 }
@@ -152,13 +164,7 @@ export function scoreDrill(p, id, made) {
 }
 export function enterDraft(p) {
   if (!p || p.drafted || !draftPick(p)) return null;
-  const plates = p.shots.slice(3, 6).every(Boolean) ? ["range"] : [];
-  return { ...p, drafted: true, plates, equipped: plates[0] ?? null };
-}
-export function equipPlate(p, plate) {
-  return p?.drafted && p.equipped !== plate && (plate === null || p.plates.includes(plate))
-    ? { ...p, equipped: plate }
-    : null;
+  return { ...p, drafted: true };
 }
 
 export function issueAppearance(p, difficulty) {
@@ -183,7 +189,6 @@ export function nextAppearance(p, preference = "medium") {
     quarters: 4,
     start: { quarter: 4, seconds: 45, homeScore: 74, awayScore: 74 + deficit },
     lockedPlayerId: PROSPECT_ID,
-    nameplate: p.equipped ? NAMEPLATES[p.equipped].title : null,
     goal: goals[p.games % goals.length].title,
   };
 }
@@ -217,15 +222,6 @@ export function finishAppearance(p, id, state) {
       (won ? 3 : 0) +
       (goalMet ? 3 : 0)
     : 0;
-  const plates = [...p.plates];
-  for (const [key, earned] of [
-    ["range", avatar.threes >= 3],
-    ["passer", line.assists >= 2],
-    ["stopper", line.steals + line.blocks >= 2],
-    ["closer", won && line.points >= 5],
-  ]) {
-    if (earned && !plates.includes(key)) plates.push(key);
-  }
   const last = { ...line, won, goalMet, xp, score: [...state.score], opponent: fixture.away.id };
   const next = {
     ...p,
@@ -234,13 +230,10 @@ export function finishAppearance(p, id, state) {
     xp: p.xp + xp,
     gameMode: null,
     last,
-    plates,
-    equipped: p.equipped,
     totals: Object.fromEntries(statNames.map((key) => [key, p.totals[key] + line[key]])),
   };
   const rank = rankOf(next).name;
-  const earnedNameplates = plates.slice(p.plates.length).map((key) => NAMEPLATES[key].title);
-  return { next, result: { ...last, rank, promoted: rank !== rankOf(p).name, earnedNameplates } };
+  return { next, result: { ...last, rank, promoted: rank !== rankOf(p).name } };
 }
 
 export function decodeProspect(raw) {
@@ -267,7 +260,7 @@ export function decodeProspect(raw) {
       !unsigned(p.xp) ||
       !validLine(p.totals) ||
       !Array.isArray(p.plates) ||
-      p.plates.some((key) => typeof key !== "string" || !Object.hasOwn(NAMEPLATES, key)) ||
+      p.plates.some((key) => !legacyPlates.has(key)) ||
       new Set(p.plates).size !== p.plates.length ||
       (p.equipped !== null && !p.plates.includes(p.equipped)) ||
       (p.gameMode !== null && !mode(p.gameMode)) ||

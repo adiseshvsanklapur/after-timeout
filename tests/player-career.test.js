@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { createMatch } from "../src/engine.js";
 import { TEAMS } from "../src/franchise.js";
 import {
+  ATTRIBUTES,
+  BUILDS,
   PLAYER_CAREER_KEY,
   PROSPECT_ID,
   STATIONS,
@@ -10,12 +12,12 @@ import {
   decodeProspect,
   draftPick,
   enterDraft,
-  equipPlate,
   finishAppearance,
   issueAppearance,
   newProspect,
   nextAppearance,
   nextDrill,
+  playerDevelopment,
   rankOf,
   scoreDrill,
 } from "../src/player-career.js";
@@ -53,7 +55,28 @@ test("combine issues exactly nine seeded real shot opportunities and resumes at 
   }
   assert.equal(nextDrill(p), null);
   assert.equal(draftPick(p).pick, 3);
-  assert.equal(enterDraft(p).equipped, "range");
+  assert.ok(enterDraft(p).drafted);
+});
+
+test("every displayed attribute matches the engine at each XP threshold and reaches its build’s potential", () => {
+  const draft = enterDraft(finishCombine());
+  const steps = [6, 12, 22, 32, 49, 65, 88, 110];
+  for (const [build, baseline] of Object.entries(BUILDS)) {
+    for (const xp of [0, ...steps.flatMap((value) => [value - 1, value]), 1000000]) {
+      const p = { ...draft, build, xp };
+      const development = playerDevelopment(p);
+      const avatar = createMatch(nextAppearance(p)).state.players.find(
+        (player) => player.id === PROSPECT_ID,
+      );
+      assert.equal(development.nextXp, steps.find((value) => value > xp) ?? null);
+      for (const key of Object.keys(ATTRIBUTES)) {
+        const gain = steps.filter((value) => value <= xp).length;
+        assert.equal(avatar[key], development.current[key]);
+        assert.equal(avatar[key], baseline[key] + gain);
+        assert.equal(development.potential[key], baseline[key] + steps.length);
+      }
+    }
+  }
 });
 
 test("draft position follows results, all scores earn a club, and every game uses a unique opponent in a five-game cycle", () => {
@@ -99,17 +122,19 @@ test("only a completed issued appearance credits the prospect's line once, even 
   assert.equal(upgraded.home.players[0].defense, fixture.home.players[0].defense + 2);
   assert.equal(upgraded.difficulty, "hard");
   assert.equal(finishAppearance(next, fixture.id, sim.state), null);
-  assert.deepEqual(next.plates, ["passer", "stopper", "closer"]);
-  assert.deepEqual(result.earnedNameplates, ["Floor General", "Locksmith", "Closer"]);
-  assert.equal(equipPlate(next, "range"), null);
-  assert.equal(equipPlate(next, "closer").equipped, "closer");
   assert.deepEqual(decodeProspect(JSON.stringify(next)), next);
   assert.equal(rankOf(next).next.name, "Starter");
 });
 
-test("an idle finish does not earn XP, and a late bloomer can earn the shooting nameplate after draft night", () => {
-  const p = issueAppearance(enterDraft(finishCombine(0)), "medium"),
+test("a v1 save with an equipped nameplate resumes normally, and meaningful finishes grow the player", () => {
+  const signed = enterDraft(finishCombine(9));
+  const old = { ...signed, plates: ["range"], equipped: "range" };
+  const p = decodeProspect(JSON.stringify(issueAppearance(old, "medium"))),
     game = nextAppearance(p);
+  assert.equal(p.gameMode, "medium");
+  assert.deepEqual(p.shots, old.shots);
+  assert.equal(p.build, old.build);
+  assert.ok(!("nameplate" in game));
   const state = createMatch(game).state;
   state.phase = "final";
   state.score = [74, 76];
@@ -117,7 +142,11 @@ test("an idle finish does not earn XP, and a late bloomer can earn the shooting 
   const player = state.players.find((player) => player.id === PROSPECT_ID);
   Object.assign(player, { points: 9, threes: 3, fga: 4, fgm: 3 });
   state.score = [83, 84];
-  assert.deepEqual(finishAppearance(p, game.id, state).next.plates, ["range"]);
+  const finish = finishAppearance(p, game.id, state);
+  assert.equal(finish.next.totals.points, 9);
+  assert.equal(finish.next.equipped, "range");
+  assert.deepEqual(decodeProspect(JSON.stringify(finish.next)), finish.next);
+  assert.ok(playerDevelopment(finish.next).current.shoot > playerDevelopment(p).current.shoot);
 });
 
 test("unavailable storage keeps a career in session; other tabs cannot replace a committed rep", () => {

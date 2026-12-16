@@ -147,7 +147,6 @@ export function downloadScorecard({
   ctx.letterSpacing = "-3px";
   displayText(ctx, "rimwake", 142, 88, 252, 56, 40, paper, "800", label);
   ctx.restore();
-  displayText(ctx, "House League", 406, 80, 320, 30, 24, accent, "700", label);
   ctx.save();
   ctx.textAlign = "right";
   displayText(ctx, date, 1136, 80, 290, 27, 24, quiet, "500", label);

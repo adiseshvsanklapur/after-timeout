@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rimwake",
+  "main": "backend/worker.js",
+  "compatibility_date": "2026-04-01",
+  "build": { "command": "node backend/assets.js" },
+  "assets": {
+    "directory": "./.wrangler/public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/v1/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  "vars": { "PAGES_ORIGIN": "https://adiseshvsanklapur.github.io" }
+}

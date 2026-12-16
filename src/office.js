@@ -429,7 +429,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   const scout = el("div", undefined, "clubScouting");
   const control = el("select");
   control.id = "club";
-  const pick = el("label", "House League clubs", "officeField");
+  const pick = el("label", "Club", "officeField");
   pick.htmlFor = "club";
   for (const team of TEAMS) {
     const option = el("option", team.name);
