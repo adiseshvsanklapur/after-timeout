@@ -83,7 +83,9 @@ Open **Timeout → Film Room** to scrub the current stretch of play or the three
 
 ## Game modes
 
-**Fourth-quarter campaign** opens the briefing on your first visit. Later visits launch your next court directly. **Game modes** opens Quick game, Franchise, Player career, Shootaround and Daily Five. **More challenges & court map** contains Daily comeback, The Run’s court map and the Signature book. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
+**Fourth-quarter campaign** opens the briefing on your first visit. Later visits launch your next court directly. **Game modes** opens Daily Comeback, Quick game, Franchise, Player Career, Daily Five and Shootaround. Campaign map and Signature book sit beneath those choices. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
+
+The daily matchup shows your personal target for the selected difficulty. After a win, try to improve your winning margin. After a loss, narrow the gap. Ranked finishes also earn Comeback XP from the team’s performance. Open each mode’s leaderboard to see the actual player ahead of you and the points needed to outscore them. A ranked player can share a snapshot of their standing. [Menu design review and release plan](DESIGN_REVIEW.md)
 
 | Mode | What carries over |
 | --- | --- |

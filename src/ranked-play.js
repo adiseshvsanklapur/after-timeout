@@ -1,7 +1,6 @@
 import { rankedFixture } from "./ranked.js";
 
 const modes = { daily: "comeback", playerGame: "career", career: "franchise" };
-export const rankedLabels = { comeback: "Comeback XP", career: "Career XP", franchise: "League points" };
 
 // Start a ticket alongside the game. A slow or unavailable service must never hold tipoff.
 export function trackRankedMatch(world, fixture, tape, today) {
@@ -30,8 +29,13 @@ export async function postRankedMatch(world, match, status) {
   try {
     const { tick, changes } = match.tape;
     const { self, gained } = await world.finishMatch(ticket.id, { tick, changes });
-    const score = match.kind === "franchise" ? "+" + gained + " league points" : "Verified";
-    status(score + " · Ranked #" + self.rank + " · " + self.xp + " " + rankedLabels[match.kind] + " total");
+    const place = "Ranked #" + self.rank;
+    if (match.kind === "career") {
+      status(place + " worldwide · " + self.xp + " verified career XP");
+    } else {
+      const unit = match.kind === "comeback" ? "Comeback XP" : gained === 1 ? "league point" : "league points";
+      status("+" + gained + " " + unit + " · " + place + " · " + self.xp + " total");
+    }
   } catch (error) {
     if (!error.status || error.status >= 500 || error.status === 429 || error.code === "TOO_EARLY")
       status("Saved for submission. Open the leaderboard when connected.");

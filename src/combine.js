@@ -116,6 +116,7 @@ export function createPlayerCareer({
       show(root);
       return;
     }
+    section = "Play";
     onGame(nextAppearance(store.read()));
   }
   function recordGame(id, state) {
@@ -132,7 +133,7 @@ export function createPlayerCareer({
     return canvas;
   }
 
-  function faceControls(initial) {
+  function faceControls(initial, onChange) {
     const face = careerFace(initial);
     const panel = el("div", undefined, "faceControls");
     const canvas = portrait(face);
@@ -155,6 +156,7 @@ export function createPlayerCareer({
       select.onchange = () => {
         face[key] = Number(select.value);
         drawPortrait(canvas, face);
+        onChange?.(face);
       };
       row.append(select);
       fields.append(row);
@@ -196,10 +198,11 @@ export function createPlayerCareer({
 
   function createForm(previous = null) {
     const intro = el("header", undefined, "playerHeading");
-    intro.append(
+    const titles = el("div", undefined, "playerTitles");
+    titles.append(
       overline("Player career"),
       el("h1", previous ? "New prospect" : "Create player"),
-      note("Earn a draft pick in nine shots. Play your club’s final 45 seconds."),
+      note("Take nine shots to get drafted. Play your club’s closing 45 seconds."),
     );
     const form = el("form", undefined, "playerForm");
     const nameRow = el("label", "Player name");
@@ -249,7 +252,7 @@ export function createPlayerCareer({
       label.append(radio, text);
       field.append(label);
     }
-    const submit = el("button", previous ? "Review restart →" : "Enter combine →", "playerAction");
+    const submit = el("button", previous ? "Review restart" : "Enter combine", "playerAction");
     submit.type = "submit";
     const mode = note("");
     mode.append(
@@ -257,9 +260,18 @@ export function createPlayerCareer({
       " difficulty for all nine attempts",
     );
     const options = el("details", undefined, "buildScout faceDisclosure");
-    const appearance = faceControls();
+    const preview = portrait();
+    const appearance = faceControls(undefined, (face) => drawPortrait(preview, face));
     options.append(el("summary", "Appearance"), appearance.panel);
-    form.append(nameRow, field, options, scouting, mode, submit);
+    const customize = button("", () => {
+      options.open = true;
+      options.querySelector("select").focus();
+    }, "editAppearance");
+    customize.setAttribute("aria-label", "Customize your prospect’s appearance");
+    customize.append(preview, el("span", "Edit face"));
+    intro.classList.add("rosterIdentity");
+    intro.append(customize, titles);
+    form.append(nameRow, field, mode, submit, options, scouting);
     form.onsubmit = (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
@@ -302,7 +314,7 @@ export function createPlayerCareer({
   function shootingCard(p) {
     const card = el("details", undefined, "combineCard");
     const summary = el("summary");
-    summary.append(el("b", "Combine card"), el("span", p.shots.length + " / 9 taken"));
+    summary.append(el("b", "Combine results"), el("span", p.shots.length + " / 9 taken"));
     card.append(summary);
     const rows = el("ol", undefined, "combineStations");
     STATIONS.forEach((station, i) => {
@@ -336,9 +348,8 @@ export function createPlayerCareer({
     );
     header.classList.add("rosterIdentity");
     header.append(editFaceButton(p), titles);
-    const panel = el("section", undefined, "playerFixture");
+    const panel = el("section", undefined, "playerFixture matchPreview");
     if (pick) {
-      panel.dataset.club = pick.club.short;
       panel.append(
         overline("Rimwake draft"),
         el("h2", "Pick " + String(pick.pick).padStart(2, "0")),
@@ -347,18 +358,17 @@ export function createPlayerCareer({
           pick.club.fullName + " select " + p.name + ". " + pick.makes + " of 9 at the combine.",
           "draftLine",
         ),
-        action("Sign with " + pick.club.name + " →", () => {
+        action("Sign with " + pick.club.name, () => {
           update(p, enterDraft(p));
           show(root);
         }),
       );
     } else {
       const drill = nextDrill(p);
-      panel.dataset.club = String(drill.ordinal).padStart(2, "0");
       panel.append(
         overline("Up next · attempt " + drill.ordinal + " of " + drill.total),
         el("h2", drill.label),
-        action("Continue combine →", () => launchDrill(store.read())),
+        action("Continue combine", () => launchDrill(store.read())),
       );
     }
     root.append(header, panel, shootingCard(p));
@@ -455,6 +465,9 @@ export function createPlayerCareer({
         }
         session.append(read);
       }
+      if (record.activity !== "film" || record.answer !== null || p.gameMode) {
+        session.append(action(p.gameMode ? "Restart appearance" : "Play appearance", () => launchGame(p)));
+      }
     }
     const rules = el("details", undefined, "careerDetail chemRules");
     rules.append(el("summary", "How chemistry works"), note(
@@ -492,10 +505,11 @@ export function createPlayerCareer({
         renderSection();
       },
     );
-    const panel = el("section", undefined, "playerFixture");
-    panel.dataset.club = fixture.away.short;
+    const panel = el("section", undefined, "playerFixture matchPreview");
     const period = el("div", undefined, "appearanceHeading");
-    period.append(el("h2", "Fourth quarter"), el("p", "0:45", "appearanceClock"));
+    const seconds = fixture.start.seconds;
+    const clock = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    period.append(el("h2", "Fourth quarter"), el("p", clock, "appearanceClock"));
     const board = el("div", undefined, "appearanceScore");
     for (const [team, score] of [
       [club, fixture.start.homeScore],
@@ -517,7 +531,7 @@ export function createPlayerCareer({
       period,
       board,
       el("p", fixture.goal + " for +3 career XP.", "draftLine"),
-      action(p.gameMode ? "Restart appearance →" : "Take the floor →", () => launchGame(p)),
+      action(p.gameMode ? "Restart appearance" : "Play appearance", () => launchGame(p)),
     );
     const prep = appearancePreparation(p);
     const buffs = [];
@@ -528,10 +542,28 @@ export function createPlayerCareer({
       const applied = el("ul", undefined, "gameDayBuffs");
       applied.setAttribute("aria-label", "Active boosts for this appearance");
       buffs.forEach((buff) => applied.append(el("li", buff)));
-      panel.append(applied);
+      const details = el("details", undefined, "careerDetail prepDetails");
+      details.append(el("summary", "Active boosts · " + buffs.length), applied);
+      panel.append(details);
     } else if (p.offCourt.activity === "film" && p.offCourt.answer === null && !p.gameMode) {
       panel.append(note("Your film question is waiting in Off court. Answer before tipoff for a bonus."));
     }
+    const promotion = el("section", undefined, "careerGoal");
+    const nextTarget = rank.next?.xp ?? (Math.floor(p.xp / 50) + 1) * 50;
+    const from = rank.next ? rank.xp : Math.max(rank.xp, nextTarget - 50);
+    const target = rank.next ? rank.next.name : nextTarget.toLocaleString() + " career XP";
+    const goalHead = el("div", undefined, "careerGoalHead");
+    goalHead.append(el("h2", rank.next ? "Next promotion" : "Next XP target"), el("span", p.xp.toLocaleString() + " XP on this guard"));
+    const toGo = nextTarget - p.xp;
+    const goalText = el("p", rank.next
+      ? toGo.toLocaleString() + " XP to " + target
+      : target + " · " + toGo.toLocaleString() + " to go");
+    const meter = el("progress");
+    meter.max = nextTarget - from;
+    meter.value = p.xp - from;
+    meter.setAttribute("aria-label", "Career progress toward " + target);
+    meter.setAttribute("aria-valuetext", goalText.textContent);
+    promotion.append(goalHead, goalText, meter);
     const path = el("section", undefined, "playerProgress");
     const { current, potential, nextXp } = playerDevelopment(p);
     const ratingHead = el("div", undefined, "ratingHead");
@@ -608,7 +640,7 @@ export function createPlayerCareer({
     function renderSection() {
       if (section === "Play") {
         appearanceDifficulty.textContent = properMode(p.gameMode ?? getDifficulty());
-        body.replaceChildren(panel);
+        body.replaceChildren(panel, promotion);
       } else if (section === "Off court") body.replaceChildren(offCourtPanel(p));
       else body.replaceChildren(path);
     }

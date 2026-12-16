@@ -1,6 +1,7 @@
 import { menuButton, node } from "./career-menu.js";
 import { drawPortrait } from "./appearance.js";
 import { sanitizeProfileName } from "./profile.js";
+import { deliverShare } from "./invite.js";
 
 const points = new Intl.NumberFormat();
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
@@ -22,42 +23,38 @@ const portraits = [
 const boards = {
   comeback: {
     title: "Daily Comeback",
-    scope: "Today’s challenge",
     metric: "XP",
-    intro: "Start down three with 45 seconds left. Every ranked finish adds to today’s XP.",
+    intro: "Down three. 45 seconds. Every ranked finish earns XP.",
     rules:
       "A win earns 18 XP plus 2 per point of winning margin, up to 14 points. A loss earns 14 minus the losing margin, with a floor of 3. Add 2 per assist and 1 per steal or block, and subtract 1 per turnover. Only the first three of each count. The minimum award is 1 XP. Medium multiplies the award by 1.25, Hard by 1.5.",
     play: "Play today’s comeback",
-    empty: "The court is open. Finish today’s comeback to take the first spot.",
+    empty: "Finish today’s comeback to take first place.",
   },
   career: {
     title: "Player Career",
-    scope: "Worldwide · All time",
     metric: "XP",
-    intro: "Earn career XP from your guard’s played appearances.",
+    intro: "Your guard’s box score earns career XP each game.",
     rules:
       "Each ranked appearance earns the same game XP as your locker room. Your guard’s assists, steals and blocks count toward tiebreaks.",
     play: "Open player career",
-    empty: "The standings open with the first ranked career appearance.",
+    empty: "Complete a ranked appearance to take first place.",
   },
   franchise: {
     title: "Franchise",
-    scope: "Worldwide · All time",
     metric: "League pts",
-    intro: "Earn league points by playing out your city’s fixtures.",
+    intro: "Play a fixture. Earn 3 points for a win or 1 for a loss.",
     rules:
       "A played win earns 3 league points. A played loss earns 1. The board counts finished ranked fixtures across your franchises.",
     play: "Open franchise",
-    empty: "Finish a ranked franchise fixture to post the first result.",
+    empty: "Play a ranked franchise fixture to take first place.",
   },
   dailyFive: {
     title: "Daily Five",
-    scope: "Worldwide · All time",
     metric: "XP",
     intro: "Finish five shots online for 10 XP plus 2 per make. Every round counts.",
     rules: "This board keeps lifetime Daily Five XP. Players with the same total share a rank.",
     play: "Play Daily Five",
-    empty: "Complete a ranked Daily Five round to post the first score.",
+    empty: "Complete a ranked round to take first place.",
   },
 };
 const tieRules =
@@ -83,6 +80,52 @@ function roundPortrait(doc, avatar) {
   canvas.setAttribute("aria-hidden", "true");
   paintPortrait(canvas, avatar);
   return canvas;
+}
+
+function scoreText(board, value) {
+  const unit = board === "franchise" ? (value === 1 ? "league point" : "league points") : "XP";
+  return points.format(value) + " " + unit;
+}
+
+// Use a strict score lead so the target also holds when equal totals are settled by box score.
+export function standingTarget(board, { self, rows, ahead }) {
+  if (self?.rank == null) {
+    if (!rows.length) return boards[board].empty;
+    return board === "dailyFive" ? "Finish a ranked round to join the board." : "Finish a ranked game to join the board.";
+  }
+  const rival = (row) => "\u2068" + row.name + "\u2069";
+  if (self.rank === 1) {
+    const other = rows.find((row) => row.id !== self.id);
+    if (!other) return "You posted the first score. Your next finish raises the target.";
+    const gap = self.xp - other.xp;
+    if (!gap) return "Level on points with " + rival(other) + (board === "dailyFive" ? " for first place." : ". You lead on tiebreaks.");
+    return "You lead " + rival(other) + " by " + scoreText(board, gap) + ".";
+  }
+  if (board === "dailyFive" && !rows.some((row) => row.id === self.id)) {
+    const cutoff = rows.at(-1);
+    return !cutoff || cutoff.xp <= self.xp
+      ? "Your next verified round can break the points tie."
+      : scoreText(board, cutoff.xp - self.xp + 1) + " to outscore the top-50 cutoff.";
+  }
+  const previous = rows.find((row) => row.rank === self.rank - 1) || ahead;
+  const target = previous || rows.filter((row) => row.rank < self.rank).at(-1);
+  if (!target) return "Your next ranked finish adds to this total.";
+  const gap = scoreText(board, target.xp - self.xp + 1);
+  return gap + " to outscore #" + points.format(target.rank) + " " + rival(target) + ".";
+}
+
+export function standingSlip(board, { self, day }, href) {
+  if (board === "dailyFive" || self?.rank == null || !self.xp) return null;
+  let url = new URL(href);
+  if (!["https:", "http:"].includes(url.protocol)) url = new URL("https://rimwake.adivsanklapur.workers.dev/");
+  url.search = url.hash = "";
+  url.searchParams.set("mode", "leaderboard");
+  if (board !== "comeback") url.searchParams.set("board", board);
+  const title = "Rimwake · " + boards[board].title;
+  const period = board === "comeback" ? day + " UTC" : "All time";
+  const action = board === "comeback" ? "Play today’s challenge." : "Take a run at my score.";
+  const text = title + " · " + period + "\n" + self.name + " reached #" + points.format(self.rank) + " with " + scoreText(board, self.xp) + ". " + action;
+  return { title, text, url: url.href };
 }
 
 function standingsTable(doc, board, rows, self) {
@@ -132,8 +175,9 @@ function standingsTable(doc, board, rows, self) {
 }
 
 function profileProgress(doc, data) {
+  const section = node(doc, "section", undefined, "worldProgress");
   const details = node(doc, "details", undefined, "worldProgressBody");
-  details.append(node(doc, "summary", "Personal milestones"));
+  details.append(node(doc, "summary", "All personal milestones"));
   const meter = node(doc, "div", undefined, "worldMeter");
   const next = data.nextMilestone;
   const bar = node(doc, "progress");
@@ -149,16 +193,16 @@ function profileProgress(doc, data) {
     points.format(data.xp) + " of " + points.format(next.xp) + " XP",
   );
   meter.append(
-    node(doc, "strong", points.format(data.xp) + " XP"),
-    node(doc, "span", next.title + " at " + points.format(next.xp) + " XP"),
+    node(doc, "strong", next.title),
+    node(doc, "span", points.format(next.xp - data.xp) + " personal XP to go"),
     bar,
   );
+  section.append(node(doc, "h2", "Next unlock", "worldSmallHeading"), meter);
   details.append(
-    meter,
     node(
       doc,
       "p",
-      "Played games across modes earn personal XP for these abilities.",
+      points.format(data.xp) + " personal XP earned across game modes.",
       "worldDescription",
     ),
   );
@@ -173,7 +217,8 @@ function profileProgress(doc, data) {
     list.append(row);
   }
   details.append(list);
-  return details;
+  section.append(details);
+  return section;
 }
 
 export function mountProfileMenu(
@@ -197,6 +242,7 @@ export function mountProfileMenu(
   const button = (label, run, cls) => menuButton(doc, label, run, cls);
   const shell = el("div", undefined, "worldMenu");
   const nav = el("nav", undefined, "worldNav");
+  nav.setAttribute("aria-label", "Player navigation");
   const back = button("← " + backLabel, onBack, "rwProfileBack");
   let current = view === "profile" ? "profile" : "rankings";
   const toggle = button(
@@ -220,83 +266,135 @@ export function mountProfileMenu(
   const meta = boards[board];
 
   function rankings() {
-    const date = el("p", meta.scope, "worldScope");
+    shell.classList.add("worldLadder");
+    const date = kicker;
+    date.className = "worldEyebrow worldScope";
+    date.textContent = "Leaderboard · All time";
     function showDay(day) {
       date.textContent =
-        "Today’s challenge · " + utcDate.format(new Date(day + "T12:00:00Z")) + " UTC";
+        "Leaderboard · " + utcDate.format(new Date(day + "T12:00:00Z")) + " UTC";
     }
     const today = () => new Date().toISOString().slice(0, 10);
     let localDay = today();
     if (board === "comeback") showDay(localDay);
     const intro = el("p", meta.intro, "worldDescription");
-    const entry = el("section", undefined, "worldEntry");
-    entry.append(date, intro);
-    if (onPlay) entry.append(button(meta.play, () => onPlay(board), "worldPlay"));
-    const standings = el("section", undefined, "worldBoard");
-    const yourRank = el("p", "", "worldRank");
-    yourRank.hidden = true;
+    const entry = el("div", undefined, "worldEntry");
+    entry.append(intro);
+    const standings = el("div", undefined, "worldBoard");
+    const scoreline = el("div", undefined, "worldScoreline");
+    const place = el("strong", "", "worldRank");
+    const total = el("b", "", "worldTotal");
+    scoreline.append(el("span", "Your rank", "worldSmallHeading"), place, total);
+    scoreline.hidden = true;
+    const target = el("p", "", "worldTarget");
+    const actions = el("div", undefined, "worldBoardActions");
+    if (onPlay) actions.append(button(meta.play, () => onPlay(board), "worldPlay"));
+    let snapshot = null;
+    const shareNotice = el("p", "", "worldNotice");
+    shareNotice.setAttribute("role", "status");
+    const manual = el("textarea", undefined, "worldShareText");
+    manual.setAttribute("aria-label", "Copy your standing and leaderboard link");
+    manual.rows = 3;
+    manual.readOnly = true;
+    manual.hidden = true;
+    const share = button("Share standing", async () => {
+      if (!snapshot) return;
+      const slip = snapshot;
+      const value = slip.text + "\n" + slip.url;
+      const delivery = await deliverShare(slip, value, doc.defaultView.navigator);
+      if (snapshot !== slip || !root.contains(share)) return;
+      if (delivery.status === "copied") shareNotice.textContent = "Standing and link copied.";
+      if (delivery.status === "manual") {
+        shareNotice.textContent = "Copy your standing and link below.";
+        manual.value = value;
+        manual.hidden = false;
+        manual.focus();
+        manual.select();
+      }
+    }, "worldShare");
+    share.hidden = true;
+    actions.append(share);
     const status = el("p", "", "worldStatus");
     status.setAttribute("role", "status");
-    const scores = el("div");
-    const retry = button("Try again", () => load(), "worldRetry");
-    retry.hidden = true;
+    const scores = el("div", undefined, "worldScores");
+    const listHeader = el("div", undefined, "worldListHeader");
+    const listTitle = el("h2", "Worldwide standings", "worldSmallHeading");
+    const refresh = button("Refresh", () => {
+      if (!standings.hasAttribute("aria-busy")) load();
+    }, "worldRefresh");
+    refresh.setAttribute("aria-label", "Refresh standings");
+    listHeader.append(listTitle, refresh);
     const rules = el("details", undefined, "worldRules");
     rules.append(el("summary", "How ranking works"), el("p", meta.rules));
     if (board !== "dailyFive") rules.append(el("p", tieRules));
-    standings.append(yourRank, status, scores, retry);
-    pane.replaceChildren(entry, standings, rules);
+    const competition = el("div", undefined, "worldCompetition");
+    competition.append(scoreline, target, status, actions, shareNotice, manual);
+    const order = el("div", undefined, "worldOrder");
+    order.append(listHeader, scores, rules);
+    standings.append(competition, order);
+    pane.replaceChildren(entry, standings);
 
-    let latest = 0;
+    let latest = 0, loaded = false;
     load = async () => {
       const sequence = ++latest;
       standings.setAttribute("aria-busy", "true");
-      status.textContent = "Loading standings…";
-      retry.disabled = true;
+      if (!loaded) status.textContent = "Loading standings…";
+      refresh.setAttribute("aria-disabled", "true");
+      refresh.textContent = "Refreshing…";
       try {
         if (doc.defaultView.navigator.onLine === false) throw Error("Offline");
         const result = await world.board(board);
         if (sequence !== latest || !root.contains(standings)) return;
+        loaded = true;
         if (board === "comeback" && result.day) showDay(result.day);
-        const self = result.self;
-        yourRank.hidden = self?.rank == null;
-        if (self?.rank != null) {
-          yourRank.textContent =
-            "You · #" +
-            points.format(self.rank) +
-            " · " +
-            points.format(self.xp) +
-            " " +
-            meta.metric;
+        const { self, rows } = result;
+        const ranked = self?.rank != null;
+        scoreline.hidden = !ranked;
+        if (ranked) {
+          place.textContent = "#" + points.format(self.rank);
+          total.textContent = scoreText(board, self.xp);
         }
+        target.textContent = rows.length ? standingTarget(board, result) : "";
+        snapshot = standingSlip(board, result, doc.location.href);
+        share.hidden = !snapshot;
+        shareNotice.textContent = "";
+        manual.hidden = true;
         scores.replaceChildren();
-        if (result.rows.length) {
-          scores.append(standingsTable(doc, board, result.rows, self));
+        listTitle.textContent = rows.length === 50 ? "Worldwide · Top 50" : "Worldwide standings";
+        if (rows.length) {
+          scores.append(standingsTable(doc, board, rows, self));
           status.textContent = "";
         } else status.textContent = meta.empty;
-        if (doc.activeElement === retry) {
-          const target = scores.querySelector("table") || status;
-          target.tabIndex = -1;
-          target.focus({ preventScroll: true });
-        }
-        retry.hidden = true;
+        refresh.textContent = "Refresh";
+        refresh.setAttribute("aria-label", "Refresh standings");
+        refresh.classList.remove("worldRetry");
       } catch (error) {
         if (sequence !== latest || !root.contains(standings)) return;
-        scores.replaceChildren();
-        yourRank.hidden = true;
+        clearStanding();
         const offline = doc.defaultView.navigator.onLine === false;
         status.textContent = offline
           ? "You’re offline. Reconnect to see the standings."
           : error?.code === "NOT_CONFIGURED"
             ? "This copy hasn’t connected to a standings server."
             : "Couldn’t load the standings. Try again.";
-        retry.hidden = false;
+        refresh.textContent = "Try again";
+        refresh.setAttribute("aria-label", "Try again");
+        refresh.classList.add("worldRetry");
       } finally {
         if (sequence === latest && root.contains(standings)) {
-          retry.disabled = false;
+          refresh.removeAttribute("aria-disabled");
           standings.removeAttribute("aria-busy");
         }
       }
     };
+    function clearStanding() {
+      loaded = false;
+      listTitle.textContent = "Worldwide standings";
+      snapshot = null;
+      scoreline.hidden = share.hidden = manual.hidden = true;
+      shareNotice.textContent = target.textContent = "";
+      scores.replaceChildren();
+    }
     let timer;
     function checkDay() {
       clearTimeout(timer);
@@ -306,8 +404,7 @@ export function mountProfileMenu(
       if (day !== localDay) {
         localDay = day;
         showDay(day);
-        yourRank.hidden = true;
-        scores.replaceChildren();
+        clearStanding();
         load();
       }
       const midnight = now.setUTCHours(24, 0, 0, 0);
@@ -328,6 +425,8 @@ export function mountProfileMenu(
   }
 
   function profile() {
+    shell.classList.remove("worldLadder");
+    kicker.className = "worldEyebrow";
     let initial = store.read();
     let editing = false,
       saving = false;
@@ -437,7 +536,7 @@ export function mountProfileMenu(
       }
       if (initial.xp !== data.xp) {
         const replacement = profileProgress(doc, data);
-        replacement.open = progress.open;
+        replacement.querySelector("details").open = progress.querySelector("details").open;
         progress.replaceWith(replacement);
         progress = replacement;
       }

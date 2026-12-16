@@ -32,6 +32,15 @@ export function dailyBest(records, day, difficulty) {
   return isFinal([final?.home, final?.away]) ? { home: final.home, away: final.away } : null;
 }
 
+// A completed fourth quarter always has a winner, including after overtime.
+export function nextMarginGoal(best) {
+  if (!best) return "Win the comeback";
+  const margin = best.home - best.away;
+  if (margin > 0) return "Win by " + (margin + 1) + " or more";
+  if (margin < -1) return "Finish within " + (-margin - 1) + " or win";
+  return "Win the comeback";
+}
+
 export function recordDailyFinish(records, day, difficulty, score) {
   if (!isFinal(score)) return records;
   const mode = normalizeDifficulty(difficulty);

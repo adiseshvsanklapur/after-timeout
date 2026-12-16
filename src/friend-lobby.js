@@ -26,8 +26,9 @@ function shareValue(field, button, isUrl) {
     }
     try {
       await navigator.clipboard.writeText(value);
-      announce(isUrl ? "Invite copied." : "Reply copied.");
+      if (field.isConnected) announce(isUrl ? "Invite copied." : "Reply copied.");
     } catch {
+      if (!field.isConnected) return;
       field.focus();
       field.select();
       announce("Copy the selected text and send it to your friend.");
@@ -164,11 +165,12 @@ export function createFriendLobby({
     dialog(
       heading("Host a game") +
         '<p id="friendMatchup"></p>' +
-        '<label for="friendOfferOut">Your invite</label><input id="friendOfferOut" class="signalField" type="text" readonly placeholder="Creating invite…">' +
-        '<button class="secondary signalShare" id="shareOffer" disabled>Share invite</button>' +
-        '<label for="friendReplyIn">Your friend’s reply code</label><textarea id="friendReplyIn" class="signalField" rows="2" spellcheck="false" autocapitalize="off"></textarea>' +
-        '<p class="lobbyHint">Keep this tab open. When your friend sends a reply, paste it here to tip off.</p>' +
-        '<div class="buttons"><button class="primary" id="connectFriend" disabled>Connect &amp; play</button></div>' +
+        '<p class="lobbyHint">Send the invite and keep this tab open. Your friend will send a reply code.</p>' +
+        '<label for="friendOfferOut">1 · Invite link</label><input id="friendOfferOut" class="signalField" type="text" readonly placeholder="Creating invite…">' +
+        '<button class="primary signalShare" id="shareOffer" disabled>Creating invite…</button>' +
+        '<div id="friendReplyStep" hidden><label for="friendReplyIn">2 · Paste your friend’s reply</label>' +
+        '<textarea id="friendReplyIn" class="signalField" rows="2" spellcheck="false" autocapitalize="off"></textarea>' +
+        '<div class="buttons"><button class="primary" id="connectFriend" hidden>Connect &amp; play</button></div></div>' +
         status(),
     );
     const { home, away, quarterSeconds } = room.fixture;
@@ -188,16 +190,28 @@ export function createFriendLobby({
       const share = el("shareOffer"),
         reply = el("friendReplyIn"),
         connect = el("connectFriend");
+      el("friendReplyStep").hidden = false;
+      share.textContent = "Share invite";
       share.disabled = false;
       shareValue(el("friendOfferOut"), share, true);
       const validate = () => {
-        connect.disabled = !reply.value.trim();
+        const hasReply = Boolean(reply.value.trim());
+        connect.hidden = !hasReply;
+        connect.disabled = !hasReply;
+        share.classList.toggle("primary", !hasReply);
+        share.classList.toggle("secondary", hasReply);
       };
-      reply.oninput = validate;
+      reply.oninput = () => {
+        announce("");
+        validate();
+      };
       validate();
+      announce("Invite ready.");
       connect.onclick = async () => {
         connect.disabled = true;
         reply.readOnly = true;
+        share.disabled = true;
+        connect.textContent = "Connecting…";
         try {
           await room.link.acceptAnswer(reply.value);
           if (current === room && !room.live) announce("Connecting the two courts…");
@@ -205,6 +219,8 @@ export function createFriendLobby({
           if (current !== room || room.live) return;
           announce(error.message);
           reply.readOnly = false;
+          share.disabled = false;
+          connect.textContent = "Connect & play";
           validate();
           reply.focus();
         }

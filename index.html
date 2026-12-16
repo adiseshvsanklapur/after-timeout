@@ -59,7 +59,7 @@
             </div>
             <nav id="hubModes" class="modeMenu" aria-label="Game modes">
               <a class="modeMain featuredMode" data-act="run" href="?mode=run">
-                <span><b id="runCardTitle">Fourth-quarter campaign</b><small id="runCardText">The Run · Court 1 of 6 · Win to advance</small></span>
+                <span><b id="runCardTitle">Fourth-quarter campaign</b><small id="runCardText">The Run · Court 1 of 6 · Gate Court</small></span>
                 <span class="modeArrow playGlyph" aria-hidden="true">▶</span>
               </a>
               <a class="modeMain otherModes" data-act="modes" href="?mode=modes" aria-haspopup="dialog">
@@ -85,16 +85,16 @@
               <div class="broadcastCaption"><small id="broadcastSub"></small><strong id="broadcastTitle"></strong></div>
               <button id="skipBroadcast" type="button">Skip</button>
             </div>
-            <div id="arenaCredit">
-              <span class="previewLabel">Today's matchup</span>
-              <b id="todayMatch"></b>
-            </div>
+            <a id="arenaCredit" href="?mode=comeback" data-act="playToday" aria-haspopup="dialog">
+              <span class="previewLabel">Daily comeback</span>
+              <b><span id="todayMatch"></span> <span aria-hidden="true">›</span></b>
+            </a>
           </div>
           <div id="liveHud" hidden>
             <div class="practiceHud" id="practiceHud" hidden>
               <div class="practiceTop">
                 <span id="practiceTitle">Shootaround</span
-                ><b id="practiceLine" aria-live="polite">0 / 0 made</b>
+                ><b id="practiceLine" aria-live="polite">No shots yet</b>
               </div>
               <select id="practiceSpot" aria-label="Shootaround mode">
                 <option value="open">Open Court</option>

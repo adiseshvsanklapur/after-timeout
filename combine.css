@@ -130,27 +130,6 @@
 .playerAction:hover {
   background: #dde1e4;
 }
-.playerFixture {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  background: linear-gradient(120deg, #44484b, #24282b);
-  border: 1px solid #595d60;
-  border-radius: 2px;
-  padding: clamp(18px, 3vw, 29px);
-}
-.playerFixture::after {
-  content: "";
-  z-index: -1;
-  position: absolute;
-  top: 50%;
-  right: -105px;
-  width: 210px;
-  height: 210px;
-  border: 1px solid #d8dcdf25;
-  border-radius: 50%;
-  transform: translateY(-50%);
-}
 .playerFixture h2 {
   font:
     italic 800 clamp(2.15rem, 5vw, 3.6rem) / 1 Broadcast,
@@ -239,7 +218,7 @@
 }
 .playerForm {
   display: grid;
-  grid-template-areas: "name" "build" "face" "scout" "mode" "submit";
+  grid-template-areas: "name" "build" "mode" "submit" "face" "scout";
   gap: 14px;
 }
 .playerForm > label {
@@ -314,24 +293,6 @@
   font: 700 1.55rem/1 var(--score);
   color: var(--career-accent);
 }
-.playerRoom .playerFixture {
-  background: linear-gradient(114deg, #2e3235, #202427 68%);
-  border-color: #494d50;
-  border-radius: 12px;
-}
-.playerFixture::before {
-  content: attr(data-club) / "";
-  position: absolute;
-  z-index: -1;
-  bottom: -0.14em;
-  right: -0.03em;
-  font:
-    italic 800 clamp(6rem, 17vw, 14rem) / 1 Broadcast,
-    var(--score);
-  -webkit-text-stroke: 1px #dce0e330;
-  color: transparent;
-  pointer-events: none;
-}
 .playerRoom .appearanceClock {
   display: inline-block;
   background: #121619;
@@ -346,32 +307,24 @@
   flex-wrap: wrap;
   gap: 0 10px;
 }
+
 .appearanceScore {
   display: grid;
-  max-width: 375px;
-  margin: 12px 0 10px;
-  gap: 3px;
+  width: min(65%, 17rem);
+  min-width: min(100%, 11.25rem);
+  margin: 13px 0 9px;
 }
 .appearanceScore > div {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  background: #1a1e21cd;
-  border-left: 3px solid var(--career-accent);
-  padding: 4px 12px;
+  gap: 8px;
+  padding: 2px 0;
+  color: var(--paper);
+  border-bottom: 1px solid #a0b9c242;
 }
-.appearanceScore > div:last-child {
-  border-left-color: #b7bbbe;
-}
-.appearanceScore span {
-  font: 700 1.24rem var(--score);
-  text-transform: uppercase;
-}
-.appearanceScore b {
-  font: 700 1.56rem var(--score);
-  font-variant-numeric: tabular-nums;
-}
+.appearanceScore span { font: 700 1.18rem/1.1 var(--score); }
+.appearanceScore b { font: 700 1.35rem/1.1 var(--score); font-variant-numeric: tabular-nums; }
 .playerRoom .officeTabs {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -485,7 +438,7 @@
 }
 @media (max-width: 620px) {
   .playerForm {
-    grid-template-areas: "name" "build" "face" "scout" "mode" "submit";
+    grid-template-areas: "name" "build" "mode" "submit" "face" "scout";
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
@@ -542,15 +495,31 @@
   }
 }
 
-.playerRoom .playerFixture {
-  border: 1px solid #6c7073;
-  border-left: 5px solid var(--accent);
-  border-radius: 3px;
-  background: linear-gradient(112deg,#323639,#262a2d);
-}
-.playerRoom .playerFixture .playerAction { border-radius: 3px; }
-.playerHeading { border-bottom: 1px solid var(--career-line); padding-bottom: 18px; }
 
+.playerRoom .careerGoal { margin-top: 17px; }
+.playerRoom .careerGoal h2 { font: 700 1.3rem/1.14 var(--score); }
+.careerGoal progress {
+  appearance: none;
+  display: block;
+  overflow: hidden;
+  background: var(--career-line);
+  border: 0;
+  border-radius: 3px;
+  height: 5px;
+  width: 100%;
+  margin-block: 10px 0;
+  accent-color: var(--career-accent);
+}
+.careerGoal progress::-webkit-progress-bar { background: var(--career-line); }
+.careerGoal progress::-webkit-progress-value { background: var(--career-accent); }
+.careerGoal progress::-moz-progress-bar { background: var(--career-accent); }
+.playerRoom .draftLine { max-width: 32ch; color: #dbe6ee; }
+.prepDetails { margin-top: 14px; }
+.prepDetails summary { padding-block: 10px; }
+.prepDetails .gameDayBuffs { margin-block: 0; }
+.offCourtSession > .playerAction { margin-top: 16px; }
+.playerRoom .playerHeading { margin-bottom: 15px; }
+.playerRoom .rosterIdentity { gap: 11px; }
 .faceControls {
   display: grid;
   grid-template-columns: minmax(70px, .72fr) minmax(0, 1.4fr);

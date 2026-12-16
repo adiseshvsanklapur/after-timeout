@@ -96,7 +96,19 @@ export function createModeBoards(db, now, makeId) {
       )
       .map((row, i) => ({ ...row, rank: i + 1 }));
     const own = p ? (rows.find((row) => row.id === p.id) ?? self(p, kind, day)) : null;
-    return { kind, day: day || null, rows, self: own };
+    const result = { kind, day: day || null, rows, self: own };
+    if (own?.rank > rows.length + 1) {
+      // Seek from the player's indexed score tuple and walk one place upward.
+      const [rival] = db.exec(
+        `SELECT p.id, p.name, s.xp FROM mode_scores s JOIN players p ON p.id=s.player_id
+         WHERE s.kind=? AND s.day=? AND (s.xp,s.wins,s.margin,s.assists,s.stops,-s.turnovers,-s.achieved,s.player_id) >
+           (SELECT xp,wins,margin,assists,stops,-turnovers,-achieved,player_id FROM mode_scores
+            WHERE kind=? AND day=? AND player_id=?) ORDER BY ${order.replaceAll(" DESC", " ASC")} LIMIT 1`,
+        kind, day, kind, day, p.id,
+      );
+      if (rival) result.ahead = { ...rival, rank: own.rank - 1 };
+    }
+    return result;
   }
   function start(p, kind, spec) {
     const game = rankedGame(kind, spec);

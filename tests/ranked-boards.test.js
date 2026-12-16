@@ -317,6 +317,8 @@ test("the signed-in player keeps a unique performance rank beyond the top 50", a
     Array.from({ length: 50 }, (_, i) => i + 1),
   );
   assert.equal(board.self.rank, 55);
+  assert.deepEqual(board.ahead, { id: "fixture-053", name: "fixture-053", xp: 100, rank: 54 });
+  assert.equal((await e.req("GET", "boards/career")).ahead, undefined);
 });
 
 test("match tickets enforce elapsed time, receipt size and expiry before replay", async (t) => {

@@ -22,7 +22,8 @@ export function careerNav(root, { backLabel = "Home", onBack, onSettings, onRest
   arrow.setAttribute("aria-hidden", "true");
   back.prepend(arrow);
   nav.append(back);
-  if (onLeaderboard) nav.append(menuButton(doc, "Leaderboard", onLeaderboard, "careerLeaderboard"));
+  const tools = node(doc, "div", undefined, "careerTools");
+  if (onLeaderboard) tools.append(menuButton(doc, "Leaderboard", onLeaderboard, "careerLeaderboard"));
   if (onSettings) {
     const settings = menuButton(
       doc,
@@ -31,8 +32,9 @@ export function careerNav(root, { backLabel = "Home", onBack, onSettings, onRest
       "careerSettings",
     );
     settings.setAttribute("aria-haspopup", "dialog");
-    nav.append(settings);
+    tools.append(settings);
   }
+  if (tools.childElementCount) nav.append(tools);
   return nav;
 }
 

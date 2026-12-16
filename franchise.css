@@ -32,8 +32,7 @@ body:has(.playerRoom:not([hidden])) {
   gap: clamp(10px, 2.5vw, 20px);
 }
 .officeKicker,
-.officeGroup,
-.fixtureHead > span {
+.officeGroup {
   margin: 0;
   font-size: 0.67rem;
   line-height: 1.3;
@@ -99,116 +98,51 @@ body:has(.playerRoom:not([hidden])) {
   display: grid;
   gap: 14px;
 }
-.officeFixture {
+
+/* The playable matchup uses the same court, scoreboard type and white play key as Home. */
+.matchPreview {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid #494d50;
-  border-radius: 12px;
-  background: linear-gradient(114deg, #2e3235, #202427 68%);
-  padding: clamp(16px, 2.8vw, 28px);
+  padding: clamp(18px, 3.2vw, 32px);
+  background: #18232b;
+  border: 1px solid #394651;
+  border-radius: 8px;
 }
-.officeFixture::before,
-.officeFixture::after {
+.matchPreview::before {
   content: "";
   position: absolute;
   z-index: -1;
-  top: 50%;
-  right: -130px;
-  width: 265px;
-  height: 195px;
-  border: 1px solid #dadee135;
-  border-radius: 50%;
-  transform: translateY(-50%);
+  inset: 0 0 0 auto;
+  width: min(70%, 30rem);
+  pointer-events: none;
+  background: linear-gradient(90deg, #18232b, #18232bc4 35%, #10141945 82%),
+    linear-gradient(0deg, #10141988, transparent 50%), url("media/locker-court.webp") center 55% / cover;
 }
-.officeFixture::after {
-  right: -55px;
-  width: 100px;
-  height: 76px;
-  border-radius: 30% 0 0 30%;
-}
-.fixtureHead,
-.fixtureActions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-}
-.fixtureHead > span,
-.fixtureActions > span {
-  color: var(--career-muted);
-}
-.fixtureHead > span {
-  letter-spacing: 0.07em;
-}
-.fixtureActions > span {
-  font-size: 0.75rem;
-}
-.fixtureTeams {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 8px;
-  align-items: center;
-  margin: clamp(25px, 4vw, 40px) 0;
-}
-.fixtureTeams > div {
-  display: grid;
-  gap: 3px;
-}
-.fixtureTeams > div:last-child {
-  text-align: right;
-}
-.fixtureTeams b {
-  font:
-    italic 800 clamp(2.65rem, 5.8vw, 5rem) / 0.8 Broadcast,
-    var(--score);
-  letter-spacing: -0.03em;
-  color: var(--career-accent);
-}
-.fixtureTeams > div:last-child b {
-  color: var(--career-light);
-}
-.fixtureTeams div span {
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.fixtureVersus {
-  font:
-    italic 800 1rem/1 Broadcast,
-    var(--score);
-  color: var(--career-muted);
-}
+.fixtureTeams h2,
 .fixtureOutcome {
-  margin: 18px 0 6px;
-  font:
-    italic 800 clamp(2.3rem, 5vw, 3.5rem) / 0.98 Broadcast,
-    var(--score);
+  width: fit-content;
+  max-width: 82%;
+  margin: 0;
+  padding-block: .35em .25em;
+  font: italic 800 clamp(2.7rem, 6vw, 4.9rem)/.96 Broadcast, var(--score);
   text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
-.officeFixture > .officePlay {
-  margin-top: 15px;
+.fixtureTeams small {
+  display: block;
+  font: 700 .82rem/1 var(--score);
+  color: #bdcfda;
+  margin-block-end: 5px;
 }
-.officePlay,
-.officeButton {
-  min-height: 44px;
+.officeFixture .officeNote {
+  position: relative;
+  max-width: 72%;
+  color: #d4dfe6;
+  margin: 0;
 }
-.officePlay {
-  color: #171b1e;
-  background: var(--career-accent);
-  border: 0;
-  border-radius: 7px;
-  padding: 0 16px;
-  font-weight: 720;
-  font-size: 0.88rem;
-}
-.officePlay::after {
-  content: "→" / "";
-  margin-left: 14px;
-}
-.officePlay:hover {
-  background: #dbdfe2;
-}
+.officeFixture > .officePlay { margin-block-start: 15px; }
+.officeButton { min-height: 44px; }
 .officeSection + .officeSection {
   margin-top: 27px;
 }
@@ -445,31 +379,26 @@ body:has(.playerRoom:not([hidden])) {
 .officeSummary dd {
   font-size: 1.5rem;
 }
+
 .seasonTrack {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   list-style: none;
   padding: 0;
-  margin: 5px 0 15px;
+  margin: 10px 0 0;
   gap: 4px;
 }
 .seasonTrack li {
-  padding-top: 5px;
-  border-top: 3px solid #6a6e71;
-  color: #c7cbce;
-  font: 700 0.74rem/1.1 var(--score);
-  letter-spacing: 0.08em;
+  padding-block-start: 5px;
+  border-top: 3px solid var(--career-line);
+  text-align: center;
+  color: var(--career-muted);
+  font: 700 .78rem/1 var(--score);
 }
-.seasonTrack li[data-state="win"] {
-  border-color: #e0e4e7;
-}
-.seasonTrack li[data-state="loss"] {
-  border-color: #94989b;
-}
-.seasonTrack li[aria-current] {
-  border-color: var(--career-accent);
-  color: var(--career-accent);
-}
+.seasonTrack li[data-result="W"] { border-color: var(--paper); color: var(--paper); }
+.seasonTrack li[data-result="L"] { border-color: #7e8a94; }
+.seasonTrack li[aria-current] { border-color: var(--career-accent); color: var(--career-accent); }
 .seasonCalendar,
 .combineCard {
   border-bottom: 1px solid var(--career-line);
@@ -646,10 +575,6 @@ body:has(.playerRoom:not([hidden])) {
   font-size: 1rem;
   padding-inline: 8px;
 }
-.clubSetup .officePlay::after,
-.careerConfirm .officePlay::after {
-  content: none;
-}
 dialog.careerConfirm {
   width: min(430px, calc(100% - 28px));
   padding: 22px;
@@ -688,17 +613,10 @@ dialog.careerConfirm {
     width: 3.1rem;
     height: 3.55rem;
   }
-  .fixtureActions .officePlay {
-    flex: 1;
-  }
 }
 @media (max-width: 375px) {
-  .officeHead {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .officeHead > .uniform {
-    display: none;
-  }
+  .officeHead { gap: 8px; }
+  .officeHead > .uniform { width: 2.55rem; height: 3rem; }
 }
 
 .careerNav {
@@ -728,21 +646,77 @@ dialog.careerConfirm {
   font-size: 1.1rem;
 }
 
-/* The fixture is printed like a game ticket. Local tones keep both teams and
-   the next action legible while the season around it stays charcoal. */
-.officeFixture {
-  --career-muted: #4a4e51;
-  --career-light: #1b1f22;
-  --career-accent: #505457;
-  border: 1px solid #d9dde0;
-  border-top: 5px solid #7f8386;
-  border-radius: 3px;
-  color: #1f2326;
-  background: linear-gradient(118deg,#e6eaed,#d3d7da);
+
+.careerNav { margin-bottom: clamp(14px, 2vw, 22px); flex-wrap: wrap; }
+.careerNav button { font: 650 .87rem/1.16 var(--display); }
+.careerTools {
+  display: flex;
+  align-items: center;
+  background: #151d24;
+  border: 1px solid #35424d;
+  border-radius: 30px;
+  overflow: hidden;
 }
-.officeFixture::before, .officeFixture::after { border-color: #8b8f924d; }
-.officeFixture .officePlay { color: #e7ebee; background: #292d30; }
-.officePlay, .playerAction { border-radius: 3px; font: 700 1.13rem/1 var(--score); }
-.officeTabs button { font: 700 1.08rem/1 var(--score); }
-.careerNav { border-bottom: 1px solid var(--career-line); }
-.careerNav button { font: 700 1.04rem/1 var(--score); }
+.careerTools button { padding: 0 12px; color: var(--paper); }
+.careerTools button + button { position: relative; }
+.careerTools button + button::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1em;
+  background: #47545e;
+}
+.careerTools button:focus-visible { outline-offset: -3px; }
+.frontOffice .officePlay,
+.playerRoom .playerAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  width: min(100%, 19rem);
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--paper);
+  font: 700 1.32rem/1.08 var(--score);
+  text-align: left;
+}
+.frontOffice .officePlay::after,
+.playerRoom .playerAction::after { content: "▸" / ""; font: 700 1.1rem/1 var(--score); color: #345362; }
+.frontOffice .officePlay:hover,
+.playerRoom .playerAction:hover { background: #d9eefb; }
+:is(.careerConfirm, .appearanceStudio) :is(.officePlay, .playerAction)::after { display: none; }
+:is(.frontOffice, .playerRoom) .careerConfirm .officePlay {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #935b62;
+  border-radius: 6px;
+  background: #302126;
+  color: #ffbdc2;
+  font: 700 1rem/1.1 var(--score);
+}
+.frontOffice .officeTabs button,
+.playerRoom .officeTabs button { font: 700 1.1rem/1 var(--score); }
+.careerGoal {
+  border-block-start: 1px solid var(--career-line);
+  padding-block: 15px 3px;
+}
+.careerGoalHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+}
+.careerGoalHead h2 { margin: 0; font: 700 1.3rem/1.14 var(--score); }
+.careerGoalHead span { color: var(--career-muted); font-size: .79rem; font-variant-numeric: tabular-nums; }
+.careerGoal > p { margin: 4px 0 0; color: #d6e2ea; font-size: .9rem; line-height: 1.4; }
+@media (max-width: 620px) {
+  .frontOffice .officePlay, .playerRoom .playerAction { width: 100%; }
+  .careerNav { gap: 5px; }
+  .careerTools button { padding-inline: 9px; }
+}

@@ -4,6 +4,7 @@ import {
   readChallengeTarget,
   readChallengeDifficulty,
   dailyBest,
+  nextMarginGoal,
   recordDailyFinish,
   compareFinish,
   inviteUrl,
@@ -14,6 +15,12 @@ const base = "https://player.example/after-timeout/?clutch=2026-12-13&beat=77-79
 const day = "2026-12-15";
 const final = [83, 81];
 const url = `https://player.example/after-timeout/?clutch=${day}&beat=83-81`;
+test("the next personal margin target can be reached with a legal final score", () => {
+  assert.equal(nextMarginGoal(null), "Win the comeback");
+  assert.equal(nextMarginGoal({home: 80, away: 81}), "Win the comeback");
+  assert.equal(nextMarginGoal({home: 80, away: 84}), "Finish within 3 or win");
+  assert.equal(nextMarginGoal({home: 87, away: 83}), "Win by 5 or more");
+});
 test("a locally opened game shares a playable public challenge", () => {
   assert.equal(
     inviteUrl(day, "file:///some/local/game/index.html?mode=comeback", final),

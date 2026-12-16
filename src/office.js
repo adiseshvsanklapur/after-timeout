@@ -121,36 +121,17 @@ export function mountOffice(
     render();
   });
   function season() {
-    const card = el("section", undefined, "officeFixture");
+    const card = el("section", undefined, "officeFixture matchPreview");
     if (fixture) {
-      const fixtureHead = el("div", undefined, "fixtureHead");
+      const fixtureHead = el("p", undefined, "officeKicker");
       fixtureHead.append(
-        el(
-          "h2",
-          hasCheckpoint ? "Game in progress" : fixture.rivalry || "Next game",
-          "officeKicker",
-        ),
-        el("span", fixture.roundLabel),
+        fixture.roundLabel + " · ",
+        difficultyText(doc, hasCheckpoint ? difficultyLabel : getDifficultyLabel(), hasCheckpoint),
       );
       const matchup = el("div", undefined, "fixtureTeams");
-      for (const club of [fixture.home, fixture.away]) {
-        if (club === fixture.away) matchup.append(el("span", "vs", "fixtureVersus"));
-        const side = el("div");
-        const abbreviation = el("b", club.short);
-        abbreviation.setAttribute("aria-hidden", "true");
-        side.append(abbreviation, el("span", club.name));
-        matchup.append(side);
-      }
-      const actions = el("div", undefined, "fixtureActions");
-      const mode = el("span");
-      mode.append(
-        difficultyText(doc, hasCheckpoint ? difficultyLabel : getDifficultyLabel(), hasCheckpoint),
-        " difficulty",
-      );
-      actions.append(
-        button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "officePlay"),
-        mode,
-      );
+      const opponent = el("h2", fixture.away.name);
+      opponent.prepend(el("small", "vs. "));
+      matchup.append(opponent);
       card.append(fixtureHead, matchup);
       if (fixture.rivalry) {
         const record = rivalryRecord(career, fixture.away.id);
@@ -165,9 +146,9 @@ export function mountOffice(
             "–" +
             record.last.awayScore
           : "First meeting";
-        card.append(el("p", line, "officeNote derbyLedger"));
+        card.append(el("p", fixture.rivalry + " · " + line, "officeNote derbyLedger"));
       }
-      card.append(actions);
+      card.append(button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "officePlay"));
     } else {
       const honor = career.honors.at(-1);
       card.append(
@@ -217,37 +198,44 @@ export function mountOffice(
     if (fixture && fixture.stage !== "regular") {
       addFixture(playoffLabel(fixture.stage), fixture.away.id, null, true);
     }
-    if (fixture && career.stage === "regular" && schedule.length === 5) {
-      const runway = el("ol", undefined, "seasonTrack");
-      runway.setAttribute("aria-label", "Regular season games");
-      for (const [i, game] of schedule.entries()) {
-        const mark = el("li", clubs.get(game.opponentId).short);
-        if (game.upNext) mark.setAttribute("aria-current", "step");
-        const result = game.score
-          ? game.score[0] > game.score[1]
-            ? "Win"
-            : "Loss"
-          : game.upNext
-            ? "Up next"
-            : "Scheduled";
-        mark.dataset.state = game.score
-          ? game.score[0] > game.score[1]
-            ? "win"
-            : "loss"
-          : game.upNext
-            ? "next"
-            : "pending";
-        mark.setAttribute(
-          "aria-label",
-          "Game " + (i + 1) + " vs " + clubs.get(game.opponentId).name + " · " + result,
-        );
-        runway.append(mark);
-      }
-      calendar.append(runway);
-    }
     calendar.append(list);
     const layout = el("div", undefined, "officeSeason");
-    layout.append(card, calendar);
+    layout.append(card);
+    if (fixture && career.stage === "regular") {
+      const cut = career.league === "cities" ? 8 : 4;
+      const goal = el("section", undefined, "careerGoal");
+      const goalHead = el("div", undefined, "careerGoalHead");
+      const left = schedule.length - career.round;
+      goalHead.append(el("h2", "Playoff race"), el("span", left + (left === 1 ? " game left" : " games left")));
+      const aim = career.round
+        ? "#" + record.rank + " of " + standings.length + " · " + (record.rank <= cut ? "Hold" : "Reach") + " a top-" + cut + " finish"
+        : "Finish in the top " + cut + " to qualify";
+      goal.append(goalHead, el("p", aim));
+      const runway = el("ol", undefined, "seasonTrack");
+      runway.setAttribute("aria-label", "Regular season results");
+      for (const [i, game] of schedule.entries()) {
+        const mark = el("li");
+        if (game.upNext) mark.setAttribute("aria-current", "step");
+        const result = game.score ? (game.score[0] > game.score[1] ? "W" : "L") : "";
+        mark.textContent = result || (game.upNext ? "▲" : "–");
+        mark.dataset.result = result;
+        const hint = "Game " + (i + 1) + " vs " + clubs.get(game.opponentId).name + " · " +
+          (game.score ? scoreText(game.score) : game.upNext ? "Up next" : "Scheduled");
+        mark.setAttribute("aria-label", hint);
+        mark.title = hint;
+        runway.append(mark);
+      }
+      goal.append(runway);
+      layout.append(goal);
+    } else if (fixture) {
+      const goal = el("section", undefined, "careerGoal");
+      const head = el("div", undefined, "careerGoalHead");
+      const winsLeft = { quarterfinal: 3, semifinal: 2, final: 1 }[career.stage];
+      head.append(el("h2", "Title run"), el("span", "Single elimination"));
+      goal.append(head, el("p", winsLeft === 1 ? "Win the final to take the title" : winsLeft + " wins to the title"));
+      layout.append(goal);
+    }
+    layout.append(calendar);
     content.append(layout);
   }
 
@@ -360,7 +348,7 @@ export function mountOffice(
   }
   function league() {
     const board = section(
-      "League standings",
+      "Season standings",
       (career.league === "cities" ? "The top eight cities qualify." : "The top four qualify.") +
         " Ties go to point differential, then points scored.",
     );
@@ -478,7 +466,8 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   const button = (label, action, cls) => menuButton(doc, label, action, cls);
   const head = el("header", undefined, "officeHead");
   const titles = el("div");
-  titles.append(el("p", "Franchise", "officeKicker"), el("h1", "Choose your club"));
+  titles.append(el("p", "Franchise", "officeKicker"), el("h1", "Choose your club"),
+    el("p", "30 cities. Finish in the top eight after ten games.", "officeNote"));
   head.append(titles);
 
   const setup = el("div", undefined, "clubSetup");
@@ -512,7 +501,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   next.setAttribute("aria-label", "Next club");
   arrows.append(back, control, next);
   const sign = button(
-    previous ? "Review restart →" : "Start franchise →",
+    previous ? "Review restart" : "Start franchise",
     () => {
       const team = CITY_TEAMS.find((team) => team.id === control.value);
       if (!previous) return onSign(team.id);
@@ -570,12 +559,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, 
   }
   render();
   control.onchange = render;
-  setup.append(
-    choice,
-    scout,
-    sign,
-    el("p", "30 cities · 10 games · 8 playoff spots", "officeNote"),
-  );
+  setup.append(choice, scout, sign);
   root.classList.add("clubSelect");
   root.replaceChildren(
     careerNav(root, {

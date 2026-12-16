@@ -236,7 +236,8 @@ a {
 }
 #stage:not(.playing) #courtWindow { position: absolute; inset: 0; height: auto; min-height: 0; border: 0; border-radius: 0; pointer-events: none; }
 #stage:not(.playing) #courtWindow::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,#101419f7 0%,#101419d1 18%,#10141975 34%,transparent 64%),linear-gradient(0deg,#101419d6,transparent 40%,transparent 84%,#10141982); }
-#arenaCredit { position: absolute; right: max(4vw,20px); bottom: max(7svh,32px); z-index: 1; display: grid; text-align: right; gap: 4px; color: var(--paper); text-shadow: 0 1px 5px var(--ink); }
+#arenaCredit { position: absolute; right: max(4vw,20px); bottom: max(7svh,32px); z-index: 1; display: grid; align-content: center; min-height: 44px; text-align: right; gap: 4px; color: var(--paper); text-shadow: 0 1px 5px var(--ink); text-decoration: none; pointer-events: auto; }
+#arenaCredit:hover, #arenaCredit:focus-visible { color: var(--accent); }
 #arenaCredit:has(#todayMatch:empty) { display: none; }
 .previewLabel { font: 650 .65rem/1.2 var(--display); letter-spacing: .11em; text-transform: uppercase; }
 #todayMatch { font: 700 1.3rem/1 var(--score); }
@@ -865,6 +866,7 @@ kbd {
   }
   #touchControls .athlete,
   #touchControls .moveKeys,
+  #touchControls kbd,
   #touchControls .dockHelp {
     display: none;
   }
@@ -1727,18 +1729,6 @@ select {
   border-radius: 7px;
   padding: 6px 9px;
 }
-dl.controls {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 8px 13px;
-  align-items: baseline;
-  margin: 15px 0;
-  font-size: 0.87rem;
-}
-dl.controls dd {
-  margin: 0;
-  color: var(--secondary);
-}
 #toast {
   position: fixed;
   bottom: max(18px, env(safe-area-inset-bottom));
@@ -2102,10 +2092,56 @@ dl.controls dd {
 .settingsResume { width: 100%; margin-top: 14px; }
 .scorebug, .practiceHud { border-radius: 4px; }
 #modeLabel { border-radius: 2px; letter-spacing: .1em; }
-dialog { border-top: 3px solid var(--accent); border-radius: 5px; }
-dialog .primary, .results .primary { border-radius: 3px; font: 700 1.15rem/1 var(--score); }
-dialog .modeChoices :is(button,a) b { font: 650 1.07rem/1.18 var(--display); letter-spacing: -.02em; }
-.resultScore { border-radius: 3px; border-left: 4px solid var(--accent); }
+dialog { border-color: #46525c; background: #161b20; border-radius: 9px; }
+dialog .primary, .results .primary {
+  min-height: 46px;
+  color: #101419;
+  background: #f3f5f7;
+  border-color: #f3f5f7;
+  border-radius: 7px;
+  font: 700 1.24rem/1.1 var(--score);
+}
+dialog .primary:hover, .results .primary:hover { background: #d5effc; }
+dialog .modeChoices :is(button,a) b { font: 700 1.28rem/1.1 var(--score); }
+.sheetUtilities { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.sheetUtilities button {
+  min-height: 44px; padding: 0; border: 0; background: transparent;
+  color: var(--on-dark-muted); font: 600 .88rem/1.25 var(--display); text-align: left;
+}
+.sheetUtilities button:hover, .sheetUtilities button:focus-visible { color: var(--accent); }
+.guideRows { display: grid; margin: 10px 0; }
+.guideRows > div { padding: 9px 0; border-bottom: 1px solid var(--rule); }
+.guideRows dt { font: 700 1.18rem/1.15 var(--score); }
+.guideRows dd { margin: 3px 0 0; color: var(--on-dark-muted); font: 500 .92rem/1.4 var(--display); }
+#controlGuide summary { padding-block: 12px; min-height: 44px; cursor: pointer; font-weight: 650; }
+.dailyBrief .sheetKicker, .dailyBrief .fixtureClock { color: var(--accent); font: 700 1rem/1.3 var(--score); }
+.dailyBrief .sheetKicker { margin: 0 0 4px; }
+.dailyBrief h2 { margin: 0 0 12px; }
+.fixtureBoard, .resultScore {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px;
+  margin: 12px 0 0; padding: 14px clamp(12px,3vw,22px);
+  border: 1px solid #40505c; border-radius: 7px; background: #1d242a;
+}
+.fixtureBoard > div, .resultScore .resultTeam { display: flex; flex-direction: column; align-items: start; justify-content: space-between; gap: 3px; border: 0; }
+.fixtureBoard > div + div, .resultScore .resultTeam + .resultTeam { text-align: right; align-items: end; }
+.fixtureBoard dt, .resultScore dt { display: block; font: 700 1.1rem/1.1 var(--score); overflow-wrap: anywhere; }
+.fixtureBoard dt small, .resultScore dt small { color: var(--accent); font: 650 .68rem var(--display); }
+.fixtureBoard dd, .resultScore dd { margin: 0; color: #f3f5f7; font: 700 clamp(2.8rem,6vw,4rem)/.98 var(--score); font-variant-numeric: tabular-nums; }
+.dailyBrief .fixtureClock { margin: 6px 0 0; color: var(--on-dark-muted); }
+.nextPossession { display: grid; gap: 3px; margin: 14px 0; }
+.nextPossession small { color: var(--on-dark-muted); font: 600 .78rem/1.3 var(--display); }
+.nextPossession strong { color: #f3f5f7; font: 700 1.5rem/1.1 var(--score); }
+.dailyBrief .playCommand { width: 100%; display: flex; align-items: center; justify-content: space-between; padding-inline: 14px; }
+.playCommand span { font: 700 .85rem var(--display); }
+.dailyBrief .rankHint { margin: 8px 0 0; font-size: .81rem; color: var(--on-dark-muted); }
+.resultNav { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #3b454e; }
+.resultExtras:empty { display: none; }
+#resultNotes p { margin: 8px 0; font-size: .86rem; }
+.sheetSettings fieldset { border: 0; padding: 0; margin: 0 0 14px; min-width: 0; }
+.sheetSettings fieldset:last-child { margin-bottom: 0; }
+.sheetSettings legend { padding: 0; color: var(--accent); font: 700 .98rem/1.2 var(--score); }
+.sheetSettings fieldset .settingRow { width: 100%; }
+.sheetSettings fieldset .restartSetting { margin-top: 0; }
 @media (max-width: 370px) {
   .courtTools { flex-direction: column-reverse; gap: 4px; }
   .playing .scoreWrap { max-width: calc(100% - 61px); }

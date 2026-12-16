@@ -1,4 +1,4 @@
-import { CIRCUIT_SIZE, runFixture, runSituation } from "./run.js";
+import { CIRCUIT_SIZE, runFixture } from "./run.js";
 import { node, menuButton } from "./career-menu.js";
 
 function circuitPennant(doc, store, circuit) {
@@ -24,65 +24,105 @@ export function mountRunMap(root, store, page, play, showCircuit, goHome, restar
   const button = (label, action, cls) => menuButton(doc, label, action, cls);
   const current = store.next(),
     active = runFixture(current);
-  const nav = el("nav");
-  nav.append(button("← Home", goHome, "resultHome"));
-  if (restart) nav.append(button("Restart The Run", restart, "restartRun"));
+  const archived = page < active.circuit;
+  const entries = Array.from({ length: CIRCUIT_SIZE }, (_, i) => {
+    const fixture = runFixture((page - 1) * CIRCUIT_SIZE + i + 1);
+    return { fixture, marks: store.marks(fixture.stage) };
+  });
+  const featured = archived
+    ? entries.find(({ marks }) => marks.some((earned) => !earned))
+    : entries[active.court - 1];
+  const cleared = entries.filter(({ marks }) => marks[0]).length;
+  const nav = el("nav", undefined, "challengeNav");
+  nav.setAttribute("aria-label", "Campaign navigation");
+  nav.append(button("← Home", goHome));
+  if (archived && featured) {
+    const latest = button("Current circuit →", () => showCircuit(active.circuit));
+    latest.id = "currentCircuit";
+    nav.append(latest);
+  }
   const hero = el("header", undefined, "runMapHero");
-  hero.append(el("p", "The Run  /  Circuit " + page, "eyebrow"), el("h1", "Court map"));
-  const subtitle = el("p", "Play the final possessions as Backspin. Beat six teams in order to win the circuit.");
-  const rules = el("details", undefined, "runRules");
-  rules.append(
-    el("summary", "How to play The Run"),
-    el("p", "You control Backspin. Start with the ball and finish the fourth quarter ahead. A tie goes to overtime. After a defensive stop, the new offense starts at the three-point line."),
-    el("p", "A win earns one mark. The listed bonus and the winning margin can earn two more. Replay any cleared court to collect the rest."),
-  );
-  hero.append(subtitle, rules);
-  if (page < active.circuit) hero.append(circuitPennant(doc, store, page));
+  hero.append(el("p", "The Run · Circuit " + page, "challengeKicker"), el("h1", "Court map"));
+  const panel = el("section", undefined, "runSpotlight");
+  if (featured) {
+    const { fixture, marks } = featured;
+    panel.append(
+      el("p", archived ? "Replay for a missing mark" : "Up next · Court " + fixture.court + " of " + CIRCUIT_SIZE, "challengeKicker"),
+      el("h2", fixture.venue),
+      el("p", "Backspin vs. " + fixture.away.name, "runSituation"),
+    );
+    const scoreboard = el("div", undefined, "runScoreLine");
+    const gap = fixture.start.awayScore - fixture.start.homeScore;
+    scoreboard.setAttribute("aria-label", "Backspin " + fixture.start.homeScore + ", " + fixture.away.name + " " + fixture.start.awayScore + ". Fourth quarter, " + fixture.start.seconds + " seconds left.");
+    scoreboard.append(el("b", fixture.start.homeScore + "–" + fixture.start.awayScore),
+      el("span", "Q4 · 0:" + String(fixture.start.seconds).padStart(2, "0")),
+      el("span", gap ? "Down " + gap : "Tied", "runGap"));
+    panel.append(scoreboard);
+    const target = archived
+      ? "Win and " + (marks[1] ? "finish ahead by " + fixture.winMargin + "+" : fixture.objective.toLowerCase()) + " to add a mark."
+      : fixture.court === CIRCUIT_SIZE ? "Win to claim the circuit and unlock Circuit " + (page + 1) + "."
+        : "Win to unlock " + runFixture(fixture.stage + 1).venue + ".";
+    panel.append(el("p", target, "runTarget"));
+    const label = (archived ? "Replay " : "Play ") + fixture.venue;
+    panel.append(button(label, () => play(fixture.stage), "challengePlay"));
+  } else {
+    panel.append(circuitPennant(doc, store, page),
+      el("p", "You’ve collected every court mark in this circuit.", "runTarget"),
+      button("Continue Circuit " + active.circuit, () => showCircuit(active.circuit), "challengePlay"));
+  }
+
+  const route = el("section", undefined, "runRoute");
+  const routeHead = el("header", undefined, "runRouteHead");
+  routeHead.append(el("h2", archived ? "Circuit " + page + " results" : "Circuit route"),
+    el("span", cleared + "/" + CIRCUIT_SIZE + " cleared"));
+  const track = el("div", undefined, "runTrack");
+  track.setAttribute("aria-hidden", "true");
+  for (const { fixture, marks } of entries) {
+    track.append(el("i", undefined, marks[0] ? "cleared" : fixture.stage === current ? "current" : undefined));
+  }
+  route.append(routeHead, track);
+  if (archived && featured) route.append(circuitPennant(doc, store, page));
   const courts = el("ol", undefined, "runCourts");
-  for (let i = 1; i <= CIRCUIT_SIZE; i++) {
-    const stage = (page - 1) * CIRCUIT_SIZE + i,
-      fixture = runFixture(stage);
-    const stamps = store.marks(stage);
-    const item = el("li", undefined, stage === current ? "runCurrent" : "");
-    const order = el("span", String(i).padStart(2, "0"), "runCourtNumber");
+  for (const entry of entries) {
+    const { fixture, marks } = entry;
+    const item = el("li", undefined, fixture.stage === current ? "runCurrent" : undefined);
+    if (fixture.stage === current) item.setAttribute("aria-current", "step");
+    const order = el("span", String(fixture.court).padStart(2, "0"), "runCourtNumber");
     order.setAttribute("aria-hidden", "true");
     const body = el("div");
-    body.append(
-      el("h2", fixture.venue),
-      el("p", fixture.away.name + " · " + runSituation(fixture)),
-    );
-    if (stage === current) {
-      body.append(el("small", fixture.difficulty.toUpperCase() + " · Bonus: " + fixture.objective));
-    }
+    body.append(el("h3", fixture.venue));
+    if (marks[0]) {
+      const needed = [];
+      if (!marks[1]) needed.push(fixture.objective);
+      if (!marks[2]) needed.push("Win by " + fixture.winMargin + "+");
+      body.append(el("small", marks.filter(Boolean).length + "/3 marks" + (needed.length ? " · " + needed.join(" · ") : " · Complete")));
+    } else if (fixture.stage === current) {
+      body.append(el("small", fixture.difficulty + " · Bonus: " + fixture.objective, "runBonus"));
+    } else body.append(el("small", fixture.away.name));
     item.append(order, body);
-    if (stage <= current) {
-      const label = stage === current ? "Play" : "Replay";
-      const action = button(label, () => play(stage), stage === current ? "primary" : "");
-      action.setAttribute("aria-label", label + " " + fixture.venue);
-      if (stage < current) {
-        const needed = [];
-        if (!stamps[1]) needed.push(fixture.objective);
-        if (!stamps[2]) needed.push("Win by " + fixture.winMargin + "+");
-        body.append(
-          el(
-            "small",
-            stamps.filter(Boolean).length +
-              "/3 marks" +
-              (needed.length ? " · Remaining: " + needed.join(" and ") : " · Complete"),
-          ),
-        );
-      }
+    if (fixture.stage < current && entry !== featured) {
+      const action = button("Replay", () => play(fixture.stage), "runReplay");
+      action.setAttribute("aria-label", "Replay " + fixture.venue);
       item.append(action);
-    } else item.append(el("small", "Locked", "runLocked"));
+    } else if (fixture.stage > current) item.append(el("small", "Locked", "runLocked"));
+    else item.append(el("small", entry === featured && archived ? "Selected" : "Up next", "runNext"));
     courts.append(item);
   }
-  const pager = el("div", undefined, "runPager");
+  route.append(courts);
+  const pager = el("nav", undefined, "runPager");
+  pager.setAttribute("aria-label", "Browse circuits");
   if (page > 1) pager.append(button("← Circuit " + (page - 1), () => showCircuit(page - 1)));
-  if (page < active.circuit)
-    pager.append(button("Circuit " + (page + 1) + " →", () => showCircuit(page + 1)));
-  root.replaceChildren(nav, hero, courts, pager);
-  if (store.sessionOnly)
-    root.append(el("p", "Storage is unavailable. Progress lasts for this session."));
+  if (page < active.circuit) pager.append(button("Circuit " + (page + 1) + " →", () => showCircuit(page + 1)));
+
+  const options = el("details", undefined, "runOptions");
+  options.append(el("summary", "Campaign rules & options"),
+    el("p", "You play the final possessions as Backspin. Win six fourth quarters in order to take the circuit. A tie goes to overtime. After a defensive stop, the new offense starts beyond the arc."),
+    el("p", "Winning banks one mark. Complete the court’s bonus and winning margin for two more. Replay cleared courts to collect all 18 marks."));
+  if (restart) options.append(button("Restart The Run", restart, "restartRun"));
+  root.replaceChildren(nav, hero, panel, route);
+  if (pager.childElementCount) root.append(pager);
+  root.append(options);
+  if (store.sessionOnly) root.append(el("p", "Progress lasts for this session.", "runTarget"));
 }
 
 export function mountRunResult(root, fixture, result, store, cleared) {
