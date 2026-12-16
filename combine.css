@@ -10,7 +10,7 @@
     max(clamp(16px, 4vw, 40px), env(safe-area-inset-left));
 }
 .playerRoom :focus-visible {
-  outline: 2px solid var(--career-blue);
+  outline: 2px solid var(--career-accent);
   outline-offset: 3px;
 }
 .playerRoom h1,
@@ -32,7 +32,7 @@
   margin: 0.13em 0;
 }
 .playerKicker {
-  color: var(--career-blue);
+  color: var(--career-accent);
   font: 720 0.7rem/1.4 var(--display);
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -73,15 +73,15 @@
   width: 100%;
   min-height: 44px;
   border-radius: 5px;
-  border: 1px solid #526d86;
+  border: 1px solid #71695a;
   padding: 11px 12px;
-  background: #112033;
+  background: #272219;
   color: var(--paper);
   font: inherit;
   font-size: 16px;
 }
 .playerForm input::placeholder {
-  color: #aec3d7;
+  color: #c7bfae;
 }
 .playerForm fieldset {
   display: grid;
@@ -102,7 +102,7 @@
   cursor: pointer;
 }
 .buildChoice input {
-  accent-color: var(--career-blue);
+  accent-color: var(--career-accent);
 }
 .buildChoice span {
   display: grid;
@@ -122,20 +122,20 @@
   padding: 10px 17px;
   border: 0;
   border-radius: 5px;
-  background: var(--career-blue);
+  background: var(--career-accent);
   color: var(--ink);
   font: 750 0.94rem/1.1 var(--display);
   justify-self: start;
 }
 .playerAction:hover {
-  background: #bde6ff;
+  background: #fddfa9;
 }
 .playerFixture {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(120deg, #264b68, #14263a);
-  border: 1px solid #42617a;
+  background: linear-gradient(120deg, #514635, #2c271d);
+  border: 1px solid #655c4c;
   border-radius: 2px;
   padding: clamp(18px, 3vw, 29px);
 }
@@ -147,7 +147,7 @@
   right: -105px;
   width: 210px;
   height: 210px;
-  border: 1px solid #afdfff25;
+  border: 1px solid #fcda9c25;
   border-radius: 50%;
   transform: translateY(-50%);
 }
@@ -194,11 +194,11 @@
   height: 20px;
   width: 20px;
   border-radius: 50%;
-  background: #233951;
+  background: #41392c;
   font: 700 0.9rem var(--score);
 }
 .combineMarks i[data-made="true"] {
-  color: var(--career-blue);
+  color: var(--career-accent);
 }
 .playerRoom .careerStats {
   display: grid;
@@ -217,7 +217,7 @@
 .playerLink {
   border: 0;
   padding: 6px 0;
-  color: var(--career-blue);
+  color: var(--career-accent);
   background: transparent;
   min-height: 44px;
   font: 700 0.82rem var(--display);
@@ -264,11 +264,11 @@
 .buildChoice {
   border: 1px solid var(--career-line);
   border-radius: 7px;
-  background: #122235;
+  background: #28231a;
 }
 .buildChoice:has(input:checked) {
-  border-color: var(--career-blue);
-  background: #1b344a;
+  border-color: var(--career-accent);
+  background: #393226;
 }
 .buildScout {
   border-block: 1px solid var(--career-line);
@@ -312,11 +312,11 @@
 .buildRatings dd {
   margin: 2px 0;
   font: 700 1.55rem/1 var(--score);
-  color: var(--career-blue);
+  color: var(--career-accent);
 }
 .playerRoom .playerFixture {
-  background: linear-gradient(114deg, #1b334a, #142539 68%);
-  border-color: #364e65;
+  background: linear-gradient(114deg, #373128, #25231e 68%);
+  border-color: #534c3e;
   border-radius: 12px;
 }
 .playerFixture::before {
@@ -328,14 +328,14 @@
   font:
     italic 800 clamp(6rem, 17vw, 14rem) / 1 Broadcast,
     var(--score);
-  -webkit-text-stroke: 1px #bce5ff30;
+  -webkit-text-stroke: 1px #fddea830;
   color: transparent;
   pointer-events: none;
 }
 .playerRoom .appearanceClock {
   display: inline-block;
-  background: #081322;
-  color: var(--career-blue);
+  background: #181510;
+  color: var(--career-accent);
   padding: 2px 7px;
   font: 700 1.05rem/1.15 var(--score);
   letter-spacing: 0.04em;
@@ -357,12 +357,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: #0d1b2ecd;
-  border-left: 3px solid var(--career-blue);
+  background: #221d16cd;
+  border-left: 3px solid var(--career-accent);
   padding: 4px 12px;
 }
 .appearanceScore > div:last-child {
-  border-left-color: #aebdce;
+  border-left-color: #c1baac;
 }
 .appearanceScore span {
   font: 700 1.24rem var(--score);
@@ -409,22 +409,22 @@
   appearance: none;
   border: 0;
   border-radius: 6px;
-  background: #293f54;
-  accent-color: var(--career-blue);
+  background: #443d31;
+  accent-color: var(--career-accent);
 }
 .ratingRow meter::-webkit-meter-bar {
   height: 6px;
   border: 0;
   border-radius: 6px;
-  background: #293f54;
+  background: #443d31;
 }
 .ratingRow meter::-webkit-meter-optimum-value {
   border-radius: 6px;
-  background: var(--career-blue);
+  background: var(--career-accent);
 }
 .ratingRow meter::-moz-meter-bar {
   border-radius: 6px;
-  background: var(--career-blue);
+  background: var(--career-accent);
 }
 .playerProgress > .playerNote {
   margin: 12px 0 16px;
@@ -451,15 +451,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-left: 2px solid #36516b;
+  border-left: 2px solid #584f40;
   border-bottom: 1px solid var(--career-line);
 }
 .rankLadder li[aria-current] {
-  background: #213c55;
+  background: #433a2c;
 }
 .rankLadder .reached {
-  border-left-color: var(--career-blue);
-  color: var(--career-blue);
+  border-left-color: var(--career-accent);
+  color: var(--career-accent);
 }
 .rankLadder span {
   font: 700 0.92rem var(--score);
@@ -541,3 +541,12 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.playerRoom .playerFixture {
+  border: 1px solid #a36142;
+  border-left: 5px solid var(--accent);
+  border-radius: 3px;
+  background: linear-gradient(112deg,#4a3023,#302720);
+}
+.playerRoom .playerFixture .playerAction { border-radius: 3px; }
+.playerHeading { border-bottom: 1px solid var(--career-line); padding-bottom: 18px; }

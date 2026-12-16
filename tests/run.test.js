@@ -1,0 +1,135 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRunStore, runFixture, runMarks, runSelection, runSituation } from "../src/run.js";
+import { createMatch } from "../src/engine.js";
+
+const db = () => {
+  const data = new Map();
+  return { getItem: (k) => data.get(k), setItem: (k, v) => data.set(k, v) };
+};
+const win = (fixture) => {
+  const s = createMatch(fixture).state;
+  s.score = [81, 80];
+  return s;
+};
+
+test("each circuit has six real fourth quarters, fixed competitive conditions and unique opponents", () => {
+  const fields = Array.from({ length: 6 }, (_, i) => runFixture(i + 1));
+  assert.equal(new Set(fields.map((f) => f.away.id)).size, 6);
+  assert.equal(new Set(fields.map((f) => f.objective)).size, 6);
+  assert.equal(new Set(fields.map((f) => f.venue)).size, 6);
+  assert.equal(fields[5].away.players.length, 5);
+  for (const f of fields) {
+    const s = createMatch(f).state;
+    assert.equal(s.players.length, 10);
+    assert.equal(new Set(s.players.map((p) => p.name)).size, 10);
+    assert.equal(s.quarter, 4);
+    assert.equal(s.seconds, f.start.seconds);
+    assert.equal(s.possession, 0);
+    assert.equal(s.score[1] - s.score[0], f.start.awayScore - f.start.homeScore);
+  }
+  assert.match(runSituation(fields[0]), /Tie game/);
+  assert.deepEqual(runFixture(6), runFixture(6));
+  assert.notEqual(runFixture(7).seed, fields[0].seed);
+  assert.notEqual(runFixture(7).objective, fields[0].objective);
+  const late = runFixture(600000);
+  assert.ok(late.start.awayScore - late.start.homeScore <= 6);
+  assert.ok(late.winMargin <= 5);
+  assert.throws(() => runFixture(0));
+});
+
+test("wins unlock sequentially, merge marks from two tabs and preserve progress on retry", () => {
+  const disk = db(),
+    a = createRunStore(disk),
+    b = createRunStore(disk);
+  const one = runFixture(1),
+    two = runFixture(2),
+    s = win(one);
+  a.finish(two, win(two), true);
+  a.finish(one, s, false);
+  assert.equal(a.next(), 1);
+  s.teamStats[0].assists = 1;
+  a.finish(one, s, true);
+  assert.equal(b.next(), 2);
+  const retry = win(one);
+  retry.score = [84, 80];
+  b.finish(one, retry, true);
+  assert.deepEqual(a.marks(1), [true, true, true]);
+  retry.score = [74, 78];
+  a.finish(one, retry, true);
+  assert.deepEqual(a.marks(1), [true, true, true]);
+  for (let n = 2; n <= 18; n++) {
+    const f = runFixture(n);
+    b.finish(f, win(f), true);
+  }
+  assert.equal(a.next(), 19);
+  assert.equal(createRunStore(disk).next(), 19);
+});
+
+test("tactical marks use home team box stats and persist in session when storage is blocked", () => {
+  const store = createRunStore(null);
+  const f = runFixture(1),
+    s = win(f);
+  s.teamStats[1].assists = 3;
+  assert.deepEqual(
+    runMarks(f, s).map((m) => m.earned),
+    [true, false, false],
+  );
+  assert.equal(store.finish(f, s, true).sessionOnly, true);
+  assert.equal(store.next(), 2);
+  for (let i = 2; i <= 6; i++) {
+    const f = runFixture(i),
+      s = win(f);
+    Object.assign(s.teamStats[0], { threes: 1, fgm: 3, steals: 1, assists: 2 });
+    s.players[0].points = s.players[1].points = 2;
+    assert.equal(runMarks(f, s)[1].earned, true);
+  }
+});
+
+test("a replay link restores an unlocked court and cannot skip the local frontier", () => {
+  const parse = (q) => runSelection(new URLSearchParams(q), "stage", 8);
+  assert.equal(parse("stage=3"), 3);
+  for (const q of [
+    "",
+    "stage=0",
+    "stage=9",
+    "stage=-2",
+    "stage=3.5",
+    "stage=1&stage=2",
+    "stage=9007199254740992",
+  ]) {
+    assert.equal(parse(q), 8);
+  }
+});
+
+test("the Run checks after a defensive stop and keeps an offensive board live with its 14 seconds", () => {
+  for (const [seed, power, aim, offense] of [[1, 0.16, 0, false], [76, 0.66, 0.65, true]]) {
+    const m = createMatch({ ...runFixture(1), seed }), s = m.state;
+    m.update(1 / 60, { pullShot: { phase: "release", power, aim } });
+    for (let i = 0; i < 180 && s.lastEvent.type !== "rebound"; i++) m.update(1 / 60);
+    const board = s.lastEvent;
+    assert.equal(board.type, "rebound");
+    assert.equal(s.teamStats[board.team].rebounds, 1);
+    if (offense) {
+      assert.equal(board.team, 0);
+      assert.equal(s.phase, "live");
+      assert.equal(s.ball.holder, board.playerId);
+      assert.equal(s.shotClock, 14);
+    } else {
+      assert.equal(board.team, 1);
+      assert.equal(s.phase, "inbound");
+      assert.equal(s.ball.holder, null);
+      for (let i = 0; i < 60 && !s.ball.holder; i++) m.update(1 / 60);
+      const check = s.players.find(player => player.id === s.ball.holder);
+      assert.equal(check.team, 1);
+      assert.equal(check.x, -5.2);
+      assert.equal(s.shotClock, 24);
+    }
+  }
+  const m = createMatch(runFixture(1)), s = m.state;
+  for (let i = 0; i < 160 && !s.teamStats[1].steals; i++) m.update(1 / 60, { shoot: true });
+  assert.equal(s.teamStats[1].steals, 1);
+  assert.equal(s.teamStats[0].turnovers, 1);
+  assert.equal(s.phase, "inbound");
+  assert.equal(s.possession, 1);
+});

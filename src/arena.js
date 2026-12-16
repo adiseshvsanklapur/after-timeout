@@ -3,6 +3,7 @@ import { BALL_RADIUS } from "./engine.js";
 import { recentScore, signatureTurn } from "./highlights.js";
 import { TEAMS } from "./franchise.js";
 import { RIMWAKE, drawWake } from "./mark.js";
+import { ARCHETYPES, scoutingReport } from "./scouting.js";
 
 const TAU = Math.PI * 2;
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -94,7 +95,11 @@ export function createCourtCamera(
   const ringDepth = (12.4 - eyeX) * cos + (eyeHeight - 3.05) * sin;
   const playerDepth = distance * cos + eyeHeight * sin;
   const side = direction * focus.z;
-  const eyeZ = side * 0.78;
+  // Stand outside the handler's shoulder on the line toward the basket.
+  // Keeping the projection axes fixed preserves screen-right steering while
+  // bringing the rim into the middle of a wing player's field of view.
+  const shootingLane = side * distance / Math.max(5, 12.4 - direction * focus.x);
+  const eyeZ = side + clamp(shootingLane, -6, 6) * 0.78;
   // Keep a baseline shooter and the rim together, even in opposite corners
   // of a narrow phone. This zoom depends on geometry, not a timed cutscene.
   const playerOffset = (side - eyeZ) / playerDepth;
@@ -108,12 +113,12 @@ export function createCourtCamera(
     Math.min(
       height * (high ? 1.1 : 1.14),
       width * (portrait ? 1.72 : 1.48),
-      (width * 0.73) / Math.max(0.01, separation),
+      (width * (portrait ? 0.62 : 0.73)) / Math.max(0.01, separation),
     );
   const left = Math.min(playerOffset, rimOffset) * focal;
   const right = Math.max(playerOffset, rimOffset) * focal;
   const cx = clamp(
-    width * 0.5 - focal * (playerOffset * 0.74 + rimOffset * 0.26),
+    width * 0.5 - focal * (playerOffset * 0.55 + rimOffset * 0.45),
     width * 0.1 - left,
     width * 0.9 - right,
   );
@@ -197,18 +202,18 @@ export function trackPossession(state, previous, seconds, steady = false, time =
 
 // The far wall is one cached, original illustration. A small number of strips
 // projects it onto the end of the live 3D court; rail lines meet the apron.
-function makeEndWall() {
+function makeEndWall(venue) {
   const wall = document.createElement("canvas");
   wall.width = 1200;
   wall.height = 420;
   const c = wall.getContext("2d");
   const grad = c.createLinearGradient(0, 0, 0, 420);
-  grad.addColorStop(0, "#0a1011");
-  grad.addColorStop(0.63, "#1c2937");
-  grad.addColorStop(1, "#121b26");
+  grad.addColorStop(0, "#171511");
+  grad.addColorStop(0.63, "#362d23");
+  grad.addColorStop(1, "#211e18");
   c.fillStyle = grad;
   c.fillRect(0, 0, 1200, 420);
-  c.strokeStyle = "#222e3b";
+  c.strokeStyle = "#463a2f";
   c.lineWidth = 3;
   for (let x = -160; x < 1350; x += 140) {
     c.beginPath();
@@ -218,70 +223,88 @@ function makeEndWall() {
     c.stroke();
   }
   const glow = c.createRadialGradient(600, 165, 0, 600, 165, 245);
-  glow.addColorStop(0, "rgba(130,212,255,.1)");
-  glow.addColorStop(1, "rgba(130,212,255,0)");
+  glow.addColorStop(0, "rgba(255,196,114,.1)");
+  glow.addColorStop(1, "rgba(255,196,114,0)");
   c.fillStyle = glow;
   c.fillRect(200, 0, 800, 370);
   for (const x of [132, 360, 689, 917]) {
-    c.fillStyle = "#435468";
+    c.fillStyle = "#755e47";
     c.fillRect(x, 72, 151, 5);
-    c.fillStyle = "#d3dde9";
+    c.fillStyle = "#f2dcb4";
     c.fillRect(x + 2, 72, 147, 2);
   }
-  // Restrained seating, painted once. Pools of light frame the backboard.
+  // Club pennants give the gallery scale even on a narrow screen.
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.font = 'italic 800 19px Broadcast, "Arial Narrow", sans-serif';
+  TEAMS.forEach((club, i) => {
+    const x = 265 + i * 132;
+    const colors = ["#9c5137", "#d6af70", "#735441"];
+    c.fillStyle = colors[i % colors.length];
+    c.beginPath();
+    c.moveTo(x - 23,82); c.lineTo(x + 23,82);
+    c.lineTo(x + 23,131); c.lineTo(x,144); c.lineTo(x - 23,131);
+    c.closePath(); c.fill();
+    c.fillStyle = i % 3 === 1 ? "#443323" : "#f2dfbd";
+    c.fillRect(x - 20,87,40,2);
+    c.fillText(club.short, x,111);
+  });
   const rand = rng(3267);
-  const coats = ["#23303e", "#2b3948", "#3a444f", "#374348", "#4f5149", "#222c37"];
+  const coats = ["#463428", "#4d3a2f", "#70513d", "#5a5242", "#80715a", "#34322a"];
   for (let row = 0; row < 7; row++) {
     const y = 167 + row * 19;
-    c.fillStyle = "#303c49";
+    c.fillStyle = "#554837";
     c.fillRect(0, y + 12, 1200, 2);
     for (let col = 0; col < 103; col++) {
       const x = col * 12 + (row % 2) * 5;
       if (Math.abs(((x + 20) % 160) - 80) < 9 || rand() < 0.12) continue;
       c.fillStyle = coats[Math.floor(rand() * coats.length)];
       c.fillRect(x - 4, y - 1, 8, 10);
-      c.fillStyle = rand() > 0.75 ? "#71675b" : "#494a40";
+      c.fillStyle = rand() > 0.75 ? "#96816a" : "#675647";
       c.beginPath();
       c.arc(x, y - 4, 2.5, 0, TAU);
       c.fill();
     }
   }
   const fascia = c.createLinearGradient(0, 302, 0, 420);
-  fascia.addColorStop(0, "#232e3b");
-  fascia.addColorStop(0.18, "#19232e");
-  fascia.addColorStop(1, "#0f151c");
+  fascia.addColorStop(0, "#403429");
+  fascia.addColorStop(0.18, "#302821");
+  fascia.addColorStop(1, "#201c17");
   c.fillStyle = fascia;
   c.fillRect(0, 302, 1200, 118);
   for (let x = 0; x < 1200; x += 120) {
-    c.fillStyle = "#121a24";
+    c.fillStyle = "#201b15";
     c.fillRect(x, 316, 2, 104);
   }
-  c.fillStyle = "#2f3d4d";
+  c.fillStyle = "#5d4733";
   c.fillRect(0, 378, 1200, 2);
-  c.fillStyle = "#0e151e";
+  c.fillStyle = "#211b16";
   c.fillRect(0, 381, 1200, 5);
-  c.fillStyle = "#3a4859";
+  c.fillStyle = "#644b32";
   c.fillRect(0, 394, 1200, 2);
-  c.fillStyle = "#41546a";
+  c.fillStyle = "#7d6146";
   c.fillRect(0, 303, 1200, 2);
-  c.fillStyle = RIMWAKE.clubBlue;
+  c.fillStyle = RIMWAKE.homeKit;
   c.fillRect(0, 303, 1200, 4);
-  // Two signs straddle the stanchion so a normal portrait possession retains
-  // a legible mark on approach from either wing.
-  c.fillStyle = "#c4cfdc";
-  c.textAlign = "center";
-  c.textBaseline = "middle";
-  c.font = 'italic 800 25px Broadcast, "Arial Narrow", sans-serif';
-  c.fillText("RIMWAKE", 467, 351);
-  c.font = '700 20px Score, "Arial Narrow", sans-serif';
-  c.fillText("BASKETBALL", 748, 351);
-  drawWake(c, 399, 349, 41, RIMWAKE.accent);
-  drawWake(c, 673, 349, 37, RIMWAKE.accent);
+  // A continuous screen-printed rinkboard, cached into the end wall. The
+  // spacing puts a full wordmark on either side of the actual stanchion.
+  c.fillStyle = "#b8613d";
+  c.fillRect(0,318,1200,56);
+  c.fillStyle = "#da8554";
+  for (let y = 319; y < 372; y += 6)
+    for (let x = (y % 2) * 3; x < 1200; x += 7) c.fillRect(x,y,1,1);
+  c.font = 'italic 800 31px Broadcast, "Arial Narrow", sans-serif';
+  c.fillStyle = "#291f18";
+  for (let sign = 0; sign < 6; sign++) {
+    const x = -53 + sign * 210;
+    drawWake(c, x, 346, 48, "#f6dfad");
+    c.fillText(venue && sign % 2 === 0 ? venue.toUpperCase() : "RIMWAKE", x + 83, 347, 150);
+  }
   return wall;
 }
 function paintScenery(ctx, P, width, height, floor, wall) {
   const d = P.direction;
-  ctx.fillStyle = "#0e151d";
+  ctx.fillStyle = "#1a1814";
   ctx.fillRect(0, 0, width, height);
   // Roof bays continue above the rear wall on tall screens. Their small,
   // directed luminaires remain in world space when the court moves.
@@ -292,21 +315,21 @@ function paintScenery(ctx, P, width, height, floor, wall) {
       ctx,
       P(d * along, 9, -d * 12),
       P(d * along, 9, d * 12),
-      "#212b36",
+      "#3a3129",
       Math.max(1, near.scale * 0.08),
     );
     segment(
       ctx,
       P(d * along, 9.18, -d * 12),
       P(d * along, 9.18, d * 12),
-      "#1a222c",
+      "#302823",
       Math.max(1, near.scale * 0.04),
     );
     for (const z of [-5.4, 0, 5.4]) {
       const a = P(d * along, 8.89, d * (z - 0.78)),
         b = P(d * along, 8.89, d * (z + 0.78));
-      segment(ctx, a, b, "rgba(151,183,213,.18)", Math.max(2, near.scale * 0.13));
-      segment(ctx, a, b, "#b9c5d2", Math.max(1, near.scale * 0.038));
+      segment(ctx, a, b, "rgba(232,191,137,.18)", Math.max(2, near.scale * 0.13));
+      segment(ctx, a, b, "#eadcc3", Math.max(1, near.scale * 0.038));
     }
   }
   // Side galleries have little contrast so jerseys remain easy to pick out.
@@ -320,17 +343,17 @@ function paintScenery(ctx, P, width, height, floor, wall) {
         [-22, 6, z],
         [-22, 0, z],
       ].map(([a, y, z]) => P(d * a, y, d * z)),
-      "#17202b",
+      "#2a241d",
     );
     for (let rib = 16; rib >= -14; rib -= 3.6) {
       const bottom = P(d * rib, 0.3, d * z);
       if (bottom.depth < 2 || bottom.x < -width * 0.4 || bottom.x > width * 1.4) continue;
-      segment(ctx, P(d * rib, 5.7, d * z), bottom, "#1d2834", Math.max(1, bottom.scale * 0.04));
+      segment(ctx, P(d * rib, 5.7, d * z), bottom, "#3f352a", Math.max(1, bottom.scale * 0.04));
     }
     for (const y of [0.45, 2.25, 4.5]) {
       const a = P(d * 18, y, d * z),
         b = P(d * -20, y, d * z);
-      segment(ctx, a, b, y === 0.45 ? "#3e4c5c" : "#28313c", 1.3);
+      segment(ctx, a, b, y === 0.45 ? "#695640" : "#4f4133", 1.3);
     }
   }
   for (let r = 0; r < 24; r++) {
@@ -352,7 +375,7 @@ function paintScenery(ctx, P, width, height, floor, wall) {
       Math.max(0.4, c.y - a.y + 0.5),
     );
   }
-  // The ash texture includes lettering. Turn both axes, using the same cached
+  // The maple texture includes lettering. Turn both axes, using the same cached
   // surface at either end, so the opposite baseline stays upright on approach.
   const count = 284;
   ctx.save();
@@ -396,8 +419,8 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
     s = arm.scale;
   ctx.lineCap = "round";
   segment(ctx, floor, column, RIMWAKE.ink, s * 0.3);
-  segment(ctx, column, arm, "#25313e", s * 0.17);
-  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#57697d", s * 0.082);
+  segment(ctx, column, arm, "#3d352e", s * 0.17);
+  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#76634f", s * 0.082);
   poly(
     ctx,
     [
@@ -406,7 +429,7 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
       [d * 14.5, 1.75, -0.25],
       [d * 15.13, 1.86, -0.25],
     ].map((p) => P(...p)),
-    "#1b2531",
+    "#2b2720",
   );
   const bx = d * 12.86;
   const panel = (y0, y1, z0, z1, ink, edge, width) =>
@@ -422,9 +445,9 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
       edge,
       width,
     );
-  panel(2.89, 4.0, -0.915, 0.915, "rgba(174,204,214,.36)", "#d4dde8", Math.max(0.8, s * 0.035));
+  panel(2.89, 4.0, -0.915, 0.915, "rgba(227,217,196,.36)", "#f4e5cc", Math.max(0.8, s * 0.035));
   panel(3.05, 3.5, -0.295, 0.295, null, "#f4eee6", Math.max(0.7, s * 0.029));
-  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#324153", s * 0.08);
+  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#514236", s * 0.08);
   // A breakaway rim tips at the front; its back hinge and backboard stay fixed.
   const rimPoint = (angle, radius) => {
     const x = Math.cos(angle);
@@ -447,6 +470,77 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
   // Backboard frame and its short connector stay visible against the crowd.
   segment(ctx, P(bx, 3.06, 0), P(d * 12.62, 3.06, 0), "#f77539", Math.max(1.2, s * 0.065));
 }
+// Small illustrated turnarounds keep facial planes and individual hairlines
+// readable without constructing those paths on every animation frame.
+const heads = new Map();
+function headSprite(key, angle) {
+  const style = key % 40;
+  const id = style * 5 + angle;
+  if (heads.has(id)) return heads.get(id);
+  const sprite = document.createElement("canvas");
+  sprite.width = 64; sprite.height = 76;
+  const c = sprite.getContext("2d");
+  const skin = skinTones[style % skinTones.length];
+  const shadow = tint(skin,-.32), light = tint(skin,.21), dark = tint(skin,-.46);
+  const hair = ["#29221f","#30231f","#33241f","#272421","#382d27"][style % 5];
+  const plane = (color, ...coords) => {
+    c.beginPath();
+    c.moveTo(coords[0],coords[1]);
+    for (let i=2; i<coords.length; i+=2) c.lineTo(coords[i],coords[i+1]);
+    c.closePath(); c.fillStyle = color; c.fill();
+  };
+  const turn = [0,.46,.96,.6,0][angle], nose = turn * 13;
+  const right = 50 + turn;
+  plane(shadow,12,24,19,16,38,12,49,19,right,36,48+turn*3,52,36+turn*5,66,24,63,15,51,10,35);
+  plane(skin,13,26,22,18,39,17,49,24,49+turn*2,44,44+turn*4,53,34+turn*5,61,21,52,16,38);
+  plane(light,17,26,26,20,39,18,46,25,42,34,26,33,19,37);
+  if (angle < 3) {
+    const mid=30+nose;
+    plane(shadow,mid+2,33,mid+9,34,47+turn,44,42+turn*4,48,mid+2,44);
+    plane(light,mid,34,mid+3,34,mid+6,44,mid,45);
+    plane(dark,mid,45,mid+6,43,mid+5,46,mid+1,47);
+    plane(shadow,mid-6,51,mid+6,50,mid+5,52,mid-5,53);
+    plane(light,mid-4,55,mid+5,54,mid+4,56,mid-2,58);
+    const brow=(x,w)=>{
+      plane(hair,x,34,x+w*.62,32,x+w,34,x+w*.86,36,x+1,36);
+      plane(dark,x+1,38,x+w*.8,36.8,x+w*.7,39,x+2,39);
+    };
+    brow(mid-13,10); if(angle<2)brow(mid+3,9-turn*3);
+    if(style % 6 === 1)
+      plane(dark,18,45,24,50,28,54,mid+4,55,46,50,44,56,35+turn*4,64,25,59,19,52);
+  } else {
+    plane(shadow,12,32,24,29,37,32,45,41,43,53,34,62,24,60,17,47);
+    plane(skin,18,46,24,53,38,55,39,59,29,63,22,59);
+  }
+  if(angle!==0) {
+    ellipse(c,16+turn*1.7,41,4.6,6.2,light,-.15);
+    plane(shadow,15,40,19,38,18,44,15.5,46);
+  }
+  if (angle===0) ellipse(c,49,40,3.2,5.2,skin);
+  // Tapers, curls, twists, a close shave and a high top differ in silhouette.
+  const cut = style % 5;
+  const hairline = angle>=3 ? 43 : 28;
+  if (cut !== 3) plane(hair,11,36,8,26,12,16,20,10,33,8,45,12,51,21,51,27,44,hairline-2,28,hairline,21,hairline+4,18,40,15,36);
+  if(cut===0) {
+    for(const [x,y,r] of [[11,22,6],[16,15,8],[24,11,7],[32,10,9],[41,12,8],[48,18,7],[49,23,5]])
+      ellipse(c,x,y,r,r*.85,hair);
+    plane("#43352d",13,19,20,12,27,10,22,14,19,16);
+  } else if(cut===1) {
+    plane(hair,10,25,11,10,16,7,43,8,48,12,50,23,36,26);
+    plane("#48382c",12,12,18,8,40,9,45,12,23,12);
+  } else if(cut===2) {
+    for (const [x,y] of [[11,20],[16,13],[23,10],[29,10],[37,11],[44,14],[48,18]])
+      plane(hair,x-3,y-2,x+3,y-3,x+5,y+2,x+3,y+12,x,y+15,x-2,y+7);
+    plane("#4e3e30",20,13,27,10,32,11,25,14);
+  } else if(cut===3) {
+    plane(tint(skin,-.16),11,30,13,21,21,14,34,12,45,16,50,23,50,30,42,hairline-3,26,hairline-4,17,34);
+  } else {
+    plane("#e6c597",11,24,26,21,43,21,51,24,51,27,42,25,25,25,11,29);
+  }
+  heads.set(id,sprite);
+  return sprite;
+}
+
 function athlete(
   ctx,
   P,
@@ -615,7 +709,17 @@ function athlete(
       y: leg.ankle.y + (leg.knee.y - leg.ankle.y) * 0.32,
     };
     limb(sock, leg.ankle, 0.125, 0.108, key % 3 === 0 ? "#262931" : "#e5ded0");
-    limb(leg.ankle, leg.toe, 0.15, 0.125, key % 4 === 0 ? trim : "#e8e3d7");
+    const shoe = key % 4 === 0 ? trim : "#e8e3d7";
+    limb(leg.ankle, leg.toe, 0.15, 0.125, shoe);
+    if (s > 24) {
+      const sole = s * .053;
+      segment(ctx, { x: leg.ankle.x - s * .04, y: leg.ankle.y + sole },
+        { x: leg.toe.x + s * .04, y: leg.toe.y + sole }, "#443b31", Math.max(.75,s * .035));
+      segment(ctx, { x: leg.ankle.x - s * .036, y: leg.ankle.y - s * .014 },
+        { x: leg.ankle.x + s * .047, y: leg.ankle.y - s * .037 }, kit.jersey, Math.max(.7, s * .028));
+      segment(ctx, { x: sock.x - s * .052, y: sock.y + s * .023 },
+        { x: sock.x + s * .049, y: sock.y + s * .023 }, trim, Math.max(.65, s * .024));
+    }
     const hem = point(0.06 + stride * leg.side * 0.14, leg.side * 0.145, 0.73);
     limb(leg.hip, hem, 0.32, 0.258, jerseys);
     segment(
@@ -795,21 +899,40 @@ function athlete(
     trim,
     s * 0.032,
   );
-  const chest = point(0.065, 0, 1.39);
-  if (front && s > 12) {
-    const wordSize = Math.max(3.4, s * 0.096);
-    ctx.font = "800 " + wordSize + "px Arial, sans-serif";
+  if (s > 20) {
+    // The brow of the shoulder and the fold above the tucked hem catch the
+    // same light as the hand. These larger planes survive phone resolution.
+    poly(ctx, [
+      {x: shoulder.x - hw * .87, y: shoulder.y + s * .04},
+      {x: shoulder.x - hw * .69, y: shoulder.y - s * .076},
+      {x: shoulder.x - hw * .25, y: shoulder.y - s * .076},
+      {x: shoulder.x - hw * .44, y: shoulder.y + s * .047}
+    ], kit.highlight);
+    poly(ctx, [
+      {x: hip.x - ww * .7, y: hip.y - s * .10},
+      {x: hip.x + ww * .55, y: hip.y - s * .022},
+      {x: hip.x - ww * .47, y: hip.y - s * .046}
+    ], kit.fold);
+    const v = {x: shoulder.x, y: shoulder.y + s * (front ? .024 : -.007)};
+    segment(ctx, {x: shoulder.x - hw * .39, y: shoulder.y - s * .07}, v, kit.piping, s * .035);
+    segment(ctx, v, {x: shoulder.x + hw * .39, y: shoulder.y - s * .07}, kit.piping, s * .035);
+  }
+  const chest = point(0.065, 0, 1.405);
+  if (s > 20 && view > .30) {
+    const wordSize = Math.max(3.5, s * .112);
+    ctx.font = "700 " + wordSize + "px Score,Arial,sans-serif";
     ctx.fillStyle = kit.number;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(kit.word, chest.x, chest.y, hw * 1.6);
+    const word = front ? kit.word : (p.name || "").split(" ").at(-1).toUpperCase();
+    ctx.fillText(word, chest.x, chest.y, hw * 1.72);
   }
   const num = point(0.07, 0, 1.24);
   if (s > 12) {
     ctx.save();
     ctx.translate(num.x, num.y);
     ctx.scale(0.7 + 0.28 * view, 1);
-    ctx.font = "900 " + Math.max(4, s * 0.207) + "px Arial,sans-serif";
+    ctx.font = "700 " + Math.max(4, s * .255) + "px Score,Arial,sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = kit.number;
@@ -821,69 +944,82 @@ function athlete(
   limb(collar, neck, 0.13, 0.129, shade);
   const head = point(0.08, sleeping ? 0.16 * shootingSide : 0, sleeping ? 1.72 : 1.77),
     hr = s * 0.137;
-  ellipse(ctx, head.x, head.y, hr * (0.9 + 0.09 * view), hr * 1.28, shade, cs * 0.06);
-  ellipse(ctx, head.x + cs * hr * 0.155, head.y - hr * 0.04, hr * 0.85, hr * 1.12, sk, cs * 0.05);
-  if (front) ellipse(ctx, head.x + cs * hr * 0.62, head.y + hr * 0.07, hr * 0.33, hr * 0.29, face);
-  if (s >= 16 && sn > -0.55) {
-    const sx = cs === 0 ? 1 : Math.sign(cs);
-    const ex = head.x + cs * hr * 0.52,
-      ey = head.y - hr * 0.22;
-    segment(
-      ctx,
-      { x: ex - hr * 0.22, y: ey },
-      { x: ex + hr * 0.14, y: ey - sx * 0.1 },
-      "#3b2923",
-      Math.max(0.58, hr * 0.092),
-    );
-    segment(
-      ctx,
-      { x: head.x + cs * hr * 0.36 - hr * 0.15, y: head.y + hr * 0.56 },
-      { x: head.x + cs * hr * 0.36 + hr * 0.17, y: head.y + hr * 0.53 },
-      shade,
-      Math.max(0.5, hr * 0.09),
-    );
-    ellipse(ctx, head.x - cs * hr * 0.76, head.y + hr * 0.1, hr * 0.2, hr * 0.27, face);
+  const faceAngle = Math.round(Math.acos(clamp(sn, -1, 1)) * 4 / Math.PI);
+  ctx.save();
+  ctx.translate(head.x,head.y);
+  if (cs < 0) ctx.scale(-1, 1);
+  ctx.drawImage(headSprite(key,faceAngle), -hr * 1.5, -hr * 1.82, hr * 3, hr * 3.56);
+  ctx.restore();
+  return { x: head.x, y: head.y - hr * 1.52, hr, p };
+}
+
+// Nearest athletes keep their natural marker positions. Teammates converging in
+// the paint can move slightly apart on screen without losing their head anchor.
+const badgeOffsets = [[0, 0], [0, -1.6], [-1.6, -0.6], [1.6, -0.6], [-2.1, -1.9], [2.1, -1.9], [0, -3.1]];
+function drawRoleBadges(ctx, anchors, paths, roles, state, P, dir, w, h) {
+  const rim = P(dir * 12.4, 3.05, 0);
+  const avoid = [{ x: rim.x, y: rim.y, radius: Math.max(12, rim.scale * .32) }];
+  if (state.ball) {
+    const ball = P(state.ball.x, state.ball.y, state.ball.z);
+    avoid.push({ x: ball.x, y: ball.y, radius: Math.max(5, ball.scale * BALL_RADIUS) });
   }
-  const hair = key % 5;
-  if (hair !== 3) {
-    const top = head.y - hr * 0.77,
-      hairColor = hair === 2 ? "#382a24" : "#211e20";
-    ctx.beginPath();
-    ctx.ellipse(
-      head.x - hr * cs * 0.12,
-      top,
-      hr * (hair === 0 ? 1.08 : 0.91),
-      hr * (hair === 0 ? 0.72 : 0.52),
-      0,
-      0,
-      TAU,
-    );
-    ctx.fillStyle = hairColor;
-    ctx.fill();
-    if (hair === 0) {
-      ellipse(ctx, head.x - hr * 0.68, top + hr * 0.12, hr * 0.43, hr * 0.4, hairColor);
-      ellipse(ctx, head.x + hr * 0.61, top + hr * 0.01, hr * 0.45, hr * 0.41, hairColor);
+  for (const head of anchors) {
+    avoid.push({ x: head.x, y: head.y + head.hr * 1.4, radius: Math.max(4, head.hr * 1.2) });
+  }
+  for (let i = anchors.length - 1; i >= 0; i--) {
+    const { x: headX, y: headY, hr, p } = anchors[i];
+    if (headX < 0 || headX > w || headY < 0 || headY > h) continue;
+    const radius = clamp(hr * .85 + 5.5, 7.5, 11);
+    const preferredY = headY - radius - 3;
+    let bestCost = Infinity;
+    let x, y;
+    for (const [dx, dy] of badgeOffsets) {
+      const cx = clamp(headX + dx * radius, radius + 1, w - radius - 1);
+      const cy = Math.max(radius + 1, preferredY + dy * radius);
+      let cost = 0;
+      for (const other of avoid) {
+        const distance = Math.hypot(other.x - cx, other.y - cy);
+        cost += Math.max(0, radius + other.radius + 1 - distance);
+      }
+      if (cost < bestCost) { x = cx; y = cy; bestCost = cost; }
+      if (!cost) break;
     }
-    if (hair === 4)
-      segment(
-        ctx,
-        { x: head.x - hr * 0.85, y: top + hr * 0.22 },
-        { x: head.x + hr * 0.78, y: top + hr * 0.23 },
-        kit.piping,
-        Math.max(0.7, s * 0.034),
-      );
+    avoid.push({ x, y, radius });
+    const color = p.team ? RIMWAKE.paper : RIMWAKE.accent;
+    const shifted = Math.abs(headX - x) + Math.abs(preferredY - y) > 4;
+    ctx.save();
+    if (shifted) segment(ctx, { x, y }, { x: headX, y: headY - 1 }, RIMWAKE.ink, 1.1);
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.fillStyle = RIMWAKE.ink;
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = p.id === state.controlled ? 1.8 : .85;
+    ctx.stroke();
+    let role = roles.get(p);
+    if (!role) { role = scoutingReport(p).role; roles.set(p, role); }
+    const size = radius * 1.45;
+    ctx.translate(x - size / 2, y - size / 2);
+    ctx.scale(size / 24, size / 24);
+    ctx.lineWidth = 2.7;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke(paths[role]);
+    ctx.restore();
   }
 }
 function teamKits(home, away) {
-  const { clubBlue, accent, paper, ink } = RIMWAKE;
+  const { homeKit, accent, paper, ink } = RIMWAKE;
   return [
     {
       word: home.short || home.name,
-      jersey: clubBlue,
+      jersey: homeKit,
       number: paper,
       piping: accent,
       stripe: accent,
-      panel: tint(clubBlue, -0.22),
+      panel: tint(homeKit, -0.32),
+      highlight: tint(homeKit, .22),
+      fold: tint(homeKit,-.19),
       sleeve: ink,
       shoulderBand: false,
     },
@@ -892,9 +1028,11 @@ function teamKits(home, away) {
       jersey: paper,
       number: ink,
       piping: ink,
-      stripe: clubBlue,
-      panel: tint(paper, -0.12),
-      sleeve: clubBlue,
+      stripe: homeKit,
+      panel: tint(paper, -0.17),
+      highlight: "#fffcf2",
+      fold: tint(paper,-.16),
+      sleeve: homeKit,
       shoulderBand: true,
     },
   ];
@@ -932,79 +1070,85 @@ function showBall(ctx, P, ball) {
   ctx.restore();
 }
 
-// Draw a sample of the same parabola the engine uses. The open ring marks
-// the predicted crossing at hoop height. It is drawn over the fixed orange rim.
-export function projectShotGuide(P, guide) {
-  const points = [];
-  // Start clear of the shooter's hands; leave space around the endpoint.
-  for (const t of [0.13, 0.22, 0.33, 0.45, 0.58, 0.71, 0.84, 1]) {
-    points.push(
-      P(
-        guide.releaseX + (guide.targetX - guide.releaseX) * t,
-        guide.releaseY + (guide.targetY - guide.releaseY) * t + 4 * guide.arcHeight * t * (1 - t),
-        guide.releaseZ + (guide.targetZ - guide.releaseZ) * t,
-      ),
-    );
-  }
-  return points;
+// The box sits just above the scoring rim. Both axes come from the same
+// release check as the engine. Compress only the travel outside the box so an
+// early or wide ball stays visible on a narrow screen.
+export function projectReleaseTarget(P, dir, width, height, cue, guide) {
+  const rim = P(dir * 12.4, 3.05, 0);
+  const halfWidth = clamp((guide?.aimTolerance ?? 0.18) * 145, 13, 24);
+  const halfHeight = clamp(6.5 + (cue.end - cue.start) * 17, 8, 18);
+  const x = clamp(rim.x, halfWidth + 7, width - halfWidth - 7);
+  const y = clamp(rim.y - Math.max(halfHeight + 5, rim.scale * 0.36), 28, height - 38);
+  const center = (cue.start + cue.end) / 2;
+  const lateral = guide ? (guide.aim - guide.idealAim) / guide.aimTolerance : 0;
+  let depth = (center - cue.progress) / ((cue.end - cue.start) / 2);
+  // Dunk precision increases all the way through full extension. Layups
+  // accept full extension too, with their precision peak at mid-target.
+  if (cue.mode === "dunk") depth = (1 - cue.progress) / (1 - cue.start);
+  else if (cue.mode === "layup" && depth < 0) depth *= 0.68;
+  const compress = (n) => Math.abs(n) <= 1 ? n : Math.sign(n) * (1 + Math.log(Math.abs(n)));
+  const ballX = clamp(x + halfWidth * compress(lateral), 5, width - 5);
+  const ballY = clamp(y + halfHeight * compress(depth), 5, height - 5);
+  return { x, y, halfWidth, halfHeight, ballX, ballY };
 }
 
-function drawShotGuide(ctx, P, guide) {
-  if (guide.power < 0.045) return;
-  const points = projectShotGuide(P, guide);
-  const end = points.pop();
-  const ink =
-    guide.aimGrade === "wide" ? "#ffd19c" : guide.aligned ? RIMWAKE.accent : RIMWAKE.paper;
+function drawReleaseTarget(ctx, P, dir, width, height, { cue, guide, instruction }) {
+  const { x, y, halfWidth, halfHeight, ballX, ballY } =
+    projectReleaseTarget(P, dir, width, height, cue, guide);
+  const ink = cue.blocked ? "#f27049" : cue.ready ? RIMWAKE.accent : RIMWAKE.paper;
   ctx.save();
-  let last = null;
-  for (const p of points) {
-    if (p.depth < 1 || (last && Math.hypot(last.x - p.x, last.y - p.y) < 7)) continue;
-    const r = clamp(p.scale * 0.052, 1.45, 2.65);
-    ellipse(ctx, p.x, p.y, r + 0.9, r + 0.9, "rgba(15,29,49,.69)");
-    ellipse(ctx, p.x, p.y, r, r, ink);
-    last = p;
-  }
-  if (end.depth > 1) {
-    // A movable crosshair marks the actual crossing. Its open center
-    // leaves the fixed orange hoop visible even on a low-DPR phone.
-    const size = clamp(end.scale * 0.36, 9, 15);
-    const x = end.x,
-      y = end.y;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    if (guide.aimGrade === "wide") {
-      const d = size * 0.64;
-      ctx.moveTo(x - d, y - d);
-      ctx.lineTo(x - d * 0.36, y - d * 0.36);
-      ctx.moveTo(x + d, y - d);
-      ctx.lineTo(x + d * 0.36, y - d * 0.36);
-      ctx.moveTo(x - d, y + d);
-      ctx.lineTo(x - d * 0.36, y + d * 0.36);
-      ctx.moveTo(x + d, y + d);
-      ctx.lineTo(x + d * 0.36, y + d * 0.36);
-    } else if (guide.aligned) {
-      ctx.moveTo(x, y - size * 0.7);
-      ctx.lineTo(x + size, y);
-      ctx.lineTo(x, y + size * 0.7);
-      ctx.lineTo(x - size, y);
-      ctx.closePath();
-    } else {
-      for (const sign of [-1, 1]) {
-        ctx.moveTo(x + sign * size * 0.55, y - size * 0.53);
-        ctx.lineTo(x + sign * size, y);
-        ctx.lineTo(x + sign * size * 0.55, y + size * 0.53);
-      }
+  ctx.fillStyle = "rgba(25, 25, 23, .68)";
+  ctx.fillRect(x - halfWidth, y - halfHeight, halfWidth * 2, halfHeight * 2);
+  ctx.beginPath();
+  for (const dx of [-1, 1]) {
+    for (const dy of [-1, 1]) {
+      const edgeX = x + dx * halfWidth, edgeY = y + dy * halfHeight;
+      ctx.moveTo(edgeX - dx * 6, edgeY);
+      ctx.lineTo(edgeX, edgeY);
+      ctx.lineTo(edgeX, edgeY - dy * 5);
     }
-    ctx.lineWidth = 3.7;
-    ctx.strokeStyle = "rgba(15,29,49,.78)";
-    ctx.stroke();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = ink;
-    ctx.stroke();
   }
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = RIMWAKE.ink;
+  ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ink;
+  ctx.stroke();
+
+  // The marker has a dark outline and seam so direction and depth remain
+  // readable on both the bright floor and the dark end wall.
+  ctx.beginPath();
+  ctx.arc(ballX, ballY, 5.3, 0, TAU);
+  ctx.fillStyle = ink;
+  ctx.fill();
+  ctx.strokeStyle = RIMWAKE.ink;
+  ctx.lineWidth = 1.7;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(ballX - 4.5, ballY + 1.5);
+  ctx.quadraticCurveTo(ballX, ballY + 2, ballX + 4.5, ballY - 1.5);
+  ctx.stroke();
+
+  const label = instruction.toUpperCase();
+  ctx.font = "700 13px Score, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const labelWidth = Math.ceil(ctx.measureText(label).width) + 12;
+  const labelX = clamp(x, labelWidth / 2 + 2, width - labelWidth / 2 - 2);
+  // On the baseline, a long pull can travel above the release area. Keep the
+  // label beside the target in that case so the ball never disappears behind it.
+  const labelY = Math.max(10, y - halfHeight - 14);
+  const nearBall = Math.abs(ballY - labelY) < 13 && Math.abs(ballX - labelX) < labelWidth / 2 + 5;
+  const side = x < width / 2 ? 1 : -1;
+  const finalX = nearBall ? clamp(x + side * (halfWidth + labelWidth / 2 + 6),
+    labelWidth / 2 + 2, width - labelWidth / 2 - 2) : labelX;
+  ctx.fillStyle = RIMWAKE.ink;
+  ctx.fillRect(finalX - labelWidth / 2, labelY - 9, labelWidth, 18);
+  ctx.fillStyle = ink;
+  ctx.fillText(label, finalX, labelY + 0.5);
   ctx.restore();
 }
+
 function playCue(ctx, P, p, stage) {
   const foot = P(p.x, 0, p.z),
     head = P(p.x, 2.28, p.z);
@@ -1119,8 +1263,12 @@ export function createArena(canvas) {
   if (!canvas || typeof canvas.getContext !== "function") throw new Error("A canvas is required");
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("Canvas 2D is unavailable.");
-  const floor = createCourtTexture(),
-    wall = makeEndWall();
+  const roles = new WeakMap();
+  const paths = Object.fromEntries(
+    Object.entries(ARCHETYPES).map(([role, glyph]) => [role, new Path2D(glyph.path)]),
+  );
+  const floor = createCourtTexture();
+  let wall = null, wallVenue = "";
   let previous = null,
     lastTime = -1,
     lastState = null,
@@ -1135,7 +1283,7 @@ export function createArena(canvas) {
       camera = "follow",
       attract = false,
       reducedMotion = false,
-      shotGuide = state.shotGuide,
+      releaseTarget = null,
     } = options;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -1165,6 +1313,11 @@ export function createArena(canvas) {
     lastTime = time;
     const dir = focus.direction,
       P = createCourtCamera(w, h, focus, dir, high, state.openCourt);
+    const venue = options.venue || "";
+    if (!wall || venue !== wallVenue) {
+      wall = makeEndWall(venue);
+      wallVenue = venue;
+    }
     paintScenery(ctx, P, w, h, floor, wall);
     const key = (home.short || home.name) + "/" + (away.short || away.name);
     if (key !== kitKey) {
@@ -1224,9 +1377,10 @@ export function createArena(canvas) {
       }
     }
     entities.sort((a, b) => b.depth - a.depth);
+    const anchors = [];
     for (const entity of entities) {
-      if (entity.p)
-        athlete(
+      if (entity.p) {
+        const head = athlete(
           ctx,
           P,
           entity.p,
@@ -1242,16 +1396,18 @@ export function createArena(canvas) {
           shot ? time - shot.time : age,
           reducedMotion,
         );
-      else if (entity.hoop) hoop(ctx, P, dir, ripple, flex);
+        if (!attract) anchors.push(head);
+      } else if (entity.hoop) hoop(ctx, P, dir, ripple, flex);
       else showBall(ctx, P, ball);
     }
+    if (anchors.length) drawRoleBadges(ctx, anchors, paths, roles, state, P, dir, w, h);
     if (
-      shotGuide &&
+      releaseTarget &&
       !attract &&
       state.phase === "live" &&
       state.ball?.holder === state.controlled
     ) {
-      drawShotGuide(ctx, P, shotGuide);
+      drawReleaseTarget(ctx, P, dir, w, h, releaseTarget);
     }
     if (!attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
     const call = state.playCall;

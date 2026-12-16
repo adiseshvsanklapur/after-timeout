@@ -1,3 +1,4 @@
+import { keyboardShotPower } from "./engine.js";
 import { measurePass, measurePull, shotTravel } from "./gesture.js";
 
 const BINDINGS = new Map([
@@ -54,6 +55,9 @@ export function createInputs({
   getPossession,
   getShooterId = () => (getPossession() === 0 ? "home" : null),
   getShotMode = () => "jump",
+  getShotCenter = () => 0,
+  getDefender = () => null,
+  now = () => performance.now(),
   canCallPass = () => false,
 }) {
   const document = touchRoot.ownerDocument;
@@ -63,10 +67,18 @@ export function createInputs({
   const keyShots = new Set();
   const pointers = new Map();
   const grip = touchRoot.querySelector('[data-input="shoot"]');
+  const keyButtons = new Map(["pass", "action", "shoot", "screen"].map(action =>
+    [action, touchRoot.querySelector('[data-input="' + action + '"]')]
+  ));
+  function showKey(action, down) {
+    const button = keyButtons.get(action);
+    if (!button) return;
+    if (down) button.dataset.keyHeld = "true";
+    else delete button.dataset.keyHeld;
+  }
   let edges = neutral();
-  let keyTap = false,
-    keyStartSprint = false,
-    keyOwner = null,
+  let queuedDefense = null;
+  let timed = null,
     cancelKeyShot = false,
     stickId = null,
     stickGeometry = null,
@@ -81,19 +93,72 @@ export function createInputs({
     target.addEventListener(type, listener, { signal: controller.signal, passive: false });
   const valid = (gesture) => Boolean(gesture && isActive() && getShooterId() === gesture.owner);
 
+  const axis = (positive, alternate, negative, other) =>
+    Number(heldKeys.has(positive) || heldKeys.has(alternate)) -
+    Number(heldKeys.has(negative) || heldKeys.has(other));
+  const clampAim = (value) => Math.max(-1, Math.min(1, value));
+  const lateralAxis = () => clampAim(axis("KeyD", "ArrowRight", "KeyA", "ArrowLeft") + stickX);
+
+  function timedSample() {
+    const time = now();
+    const lateral = lateralAxis();
+    if (Math.abs(lateral) < 0.05) timed.canSteer = true;
+    const sideways = timed.canSteer ? lateral : 0;
+    timed.aim = timed.kind === "dunk"
+      ? sideways
+      : clampAim(timed.aim + sideways * 1.3 * (time - timed.lastTime) / 1000);
+    timed.lastTime = time;
+    return {
+      kind: timed.kind,
+      power: keyboardShotPower((time - timed.start) / 1000),
+      aim: timed.aim,
+      armed: true,
+      timed: true,
+    };
+  }
+
+  function endTimed(source, release) {
+    if (!keyShots.delete(source) || keyShots.size || !timed) return;
+    if (release && valid(timed)) {
+      releasedShot = { owner: timed.owner, value: shotCommand(timedSample(), "release") };
+    } else {
+      cancelKeyShot = true;
+    }
+    timed = null;
+  }
+
+  // A reach or contest just before recovery ends is applied on the next
+  // available tick. The replay/network records that tick's actual command.
+  function defend(action) {
+    const p = getDefender();
+    queuedDefense = null;
+    if (!p?.cooldown) edges[action] = true;
+    else if (p.cooldown <= 0.15)
+      queuedDefense = { action, id: p.id, expires: now() + 230 };
+  }
+
   function press(action, source) {
     if (action === "shoot" && getPossession() === 0) {
       const owner = getShooterId();
-      if (drawing || owner == null) return;
-      if (keyOwner == null)
-        keyStartSprint = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight");
+      if (drawing || passing || owner == null) return;
+      if (!timed) {
+        const sprint = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight");
+        const kind = getShotMode() === "dunk" ? (sprint ? "dunk" : "layup") : "jump";
+        const start = now();
+        // A held movement direction before the gather should never pull an
+        // otherwise straight shot off line. Steer after planting the feet.
+        timed = {
+          owner, kind, start,
+          lastTime: start,
+          aim: getShotCenter(kind),
+          canSteer: kind === "dunk" || Math.abs(lateralAxis()) < 0.05,
+        };
+      }
       keyShots.add(source);
-      keyOwner = owner;
-      keyTap = true;
     } else if (action === "shoot") {
-      edges.contest = true;
+      defend("contest");
     } else if (action === "action") {
-      if (getPossession() === 1) edges.steal = true;
+      if (getPossession() === 1) defend("steal");
       else edges.action = true;
     } else if (action === "pass") {
       if (getPossession() === 1) edges.switch = true;
@@ -119,17 +184,23 @@ export function createInputs({
       onPause?.();
       return;
     }
+    if (timed) timedSample();
     heldKeys.add(e.code);
+    showKey(action, true);
     press(action, e.code);
   });
   listen(win, "keyup", (e) => {
+    if (timed) timedSample();
     if (heldKeys.delete(e.code)) {
+      const action = BINDINGS.get(e.code);
+      if (![...heldKeys].some(code => BINDINGS.get(code) === action)) showKey(action, false);
       if (isActive()) e.preventDefault();
-      keyShots.delete(e.code);
+      endTimed(e.code, true);
     }
   });
 
   function updateStick(e) {
+    if (timed) timedSample();
     const { centerX, centerY, radius, travel } = stickGeometry;
     if (!radius) return;
     const x = (e.clientX - centerX) / radius;
@@ -156,11 +227,7 @@ export function createInputs({
     const element = pointers.get(pointerId);
     if (!element) return;
     pointers.delete(pointerId);
-    if (keyShots.delete(pointerId) && !released && !keyShots.size) {
-      cancelKeyShot = true;
-      keyOwner = null;
-      keyTap = false;
-    }
+    endTimed(pointerId, released);
     if (![...pointers.values()].includes(element)) delete element.dataset.held;
     if (drawing?.id === pointerId) drawing = null;
     if (passing?.id === pointerId) passing = null;
@@ -185,15 +252,15 @@ export function createInputs({
     if (Math.max(downTravel, upTravel) < 15) return;
     capture(e, element);
     // Starting a drag replaces any held keyboard shot without releasing it.
-    cancelKeyShot ||= keyOwner != null;
+    cancelKeyShot ||= timed != null;
     keyShots.clear();
-    keyOwner = null;
-    keyTap = false;
+    timed = null;
     drawing = {
       id: e.pointerId,
       owner,
       downTravel,
       upTravel,
+      center: getShotCenter(atRim ? "layup" : "jump"),
       value: measurePull(
         e.clientX,
         e.clientY,
@@ -260,8 +327,12 @@ export function createInputs({
     listen(shotSurface, "lostpointercapture", (e) => drop(e.pointerId));
   }
 
-  function shotCommand(gesture, phase) {
-    const { kind, power, aim } = gesture.value;
+  function pointerSample() {
+    const value = drawing.value;
+    return value.kind === "dunk" ? value : { ...value, aim: clampAim(drawing.center + value.aim) };
+  }
+
+  function shotCommand({ kind, power, aim }, phase) {
     // Plant the feet while the thumb chooses its first direction at the rim.
     // A zero-reach gather can become a dunk and can never release by itself.
     if (kind === "finish") return { phase: "aim", power: 0, aim: 0, kind: "layup" };
@@ -313,7 +384,7 @@ export function createInputs({
     // coordinate only present on pointerup. Queue it until the next sim tick.
     if (e.pointerId === drawing?.id || e.pointerId === passing?.id) move(e);
     if (e.pointerId === drawing?.id && valid(drawing) && drawing.value.armed) {
-      releasedShot = { owner: drawing.owner, value: shotCommand(drawing, "release") };
+      releasedShot = { owner: drawing.owner, value: shotCommand(pointerSample(), "release") };
     }
     if (e.pointerId === passing?.id && valid(passing)) {
       releasedPass = { owner: passing.owner, aim: passing.value.direction };
@@ -327,18 +398,22 @@ export function createInputs({
     if (!button || button.disabled || e.detail !== 0 || !isActive()) return;
     // Switches and screen readers can activate a button without a pointer
     // or keyup. Two activations give the player control of the release.
-    if (button.dataset.input === "shoot" && keyShots.delete("activation")) return;
+    if (button.dataset.input === "shoot" && keyShots.has("activation")) {
+      endTimed("activation", true);
+      return;
+    }
     press(button.dataset.input, "activation");
   });
 
   function clear() {
+    queuedDefense = null;
+    for (const code of heldKeys) showKey(BINDINGS.get(code), false);
     heldKeys.clear();
-    cancelKeyShot ||= keyOwner != null;
+    cancelKeyShot ||= timed != null;
     keyShots.clear();
-    keyOwner = null;
+    timed = null;
     for (const id of [...pointers.keys()]) drop(id);
     edges = neutral();
-    keyTap = false;
     drawing = passing = releasedShot = releasedPass = null;
   }
 
@@ -355,34 +430,37 @@ export function createInputs({
     }
     if (drawing && !valid(drawing)) drop(drawing.id);
     if (passing && !valid(passing)) drop(passing.id);
-    if (keyOwner != null && getShooterId() !== keyOwner) {
+    if (timed && !valid(timed)) {
       cancelKeyShot = true;
       keyShots.clear();
-      keyTap = false;
-      keyOwner = null;
+      timed = null;
     }
-    const keys = (a, b) => Number(heldKeys.has(a) || heldKeys.has(b));
-    const x = keys("KeyD", "ArrowRight") - keys("KeyA", "ArrowLeft") + stickX;
-    const z = keys("KeyS", "ArrowDown") - keys("KeyW", "ArrowUp") + stickZ;
+    if (queuedDefense) {
+      const p = getDefender();
+      if (getPossession() !== 1 || edges.switch || p?.id !== queuedDefense.id || now() > queuedDefense.expires) {
+        queuedDefense = null;
+      } else if (!p.cooldown) {
+        edges[queuedDefense.action] = true;
+        queuedDefense = null;
+      }
+    }
+    const x = axis("KeyD", "ArrowRight", "KeyA", "ArrowLeft") + stickX;
+    const z = axis("KeyS", "ArrowDown", "KeyW", "ArrowUp") + stickZ;
     const scale = Math.max(1, Math.hypot(x, z));
     const result = {
       ...edges,
       x: x / scale,
       z: z / scale,
-      shoot: !cancelKeyShot && (keyTap || keyShots.size > 0),
-      sprint: keyTap
-        ? keyStartSprint
-        : heldKeys.has("ShiftLeft") ||
-          heldKeys.has("ShiftRight") ||
-          Math.hypot(stickX, stickZ) > 0.88,
+      sprint: heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight") || Math.hypot(stickX, stickZ) > 0.88,
     };
     if (cancelKeyShot) result.cancelShot = true;
     cancelKeyShot = false;
-    if (!result.shoot && keyShots.size === 0) keyOwner = null;
     if (valid(releasedShot)) {
       result.pullShot = releasedShot.value;
     } else if (drawing) {
-      result.pullShot = shotCommand(drawing, "aim");
+      result.pullShot = shotCommand(pointerSample(), "aim");
+    } else if (timed) {
+      result.pullShot = shotCommand(timedSample(), "aim");
     }
     if (valid(releasedPass)) {
       result.pass = true;
@@ -390,13 +468,12 @@ export function createInputs({
     }
     releasedPass = releasedShot = null;
     edges = neutral();
-    keyTap = false;
     return result;
   }
   return {
     poll,
     clear,
-    getPullGesture: () => (valid(drawing) ? drawing.value : null),
+    getPullGesture: () => (valid(drawing) ? pointerSample() : valid(timed) ? timedSample() : null),
     isActivationHeld: () => keyShots.has("activation"),
     getPassGesture: () => (valid(passing) ? passing.value : null),
     destroy() {

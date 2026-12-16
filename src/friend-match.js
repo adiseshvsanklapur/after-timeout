@@ -239,6 +239,7 @@ const playerNumbers = [
   "assists",
   "steals",
 ];
+const boxFields = ["fgm", "fga", "threes", "blocks", "turnovers"];
 const guideNumbers = [
   "power",
   "aim",
@@ -283,6 +284,7 @@ export function courtPacket(s, afterEvent) {
       p.anim,
       ...playerNumbers.map((k) => (gradingFields.has(k) ? p[k] : round(p[k]))),
     ]),
+    box: s.players.map((p) => boxFields.map((key) => p[key])),
     events: s.events.filter((e) => e.id > afterEvent).slice(-32),
   };
 }
@@ -364,6 +366,11 @@ export function applyCourt(s, m) {
         shortText(row[1]) &&
         row.slice(2).every(number),
     ) ||
+    (m.box !== undefined &&
+      (!Array.isArray(m.box) ||
+        m.box.length !== m.players.length ||
+        !m.box.every((row) => Array.isArray(row) && row.length === boxFields.length &&
+          row.every(integer) && row[0] <= row[1] && row[2] <= row[0]))) ||
     !Array.isArray(m.events) ||
     m.events.length > 32 ||
     !m.events.every(
@@ -406,6 +413,9 @@ export function applyCourt(s, m) {
     p.anim = row[1];
     playerNumbers.forEach((k, j) => {
       p[k] = row[j + 2];
+    });
+    boxFields.forEach((key, j) => {
+      p[key] = m.box?.[i][j] ?? null;
     });
   });
   s.events.push(...m.events.filter((e) => e.id > (s.lastEvent?.id ?? 0)));

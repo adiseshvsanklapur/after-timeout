@@ -1,5 +1,6 @@
 import { node, menuButton } from "./career-menu.js";
 import { rivalsCourse, gradeRivalsShot } from "./rivals.js";
+import { dailyTarget } from "./score-slip.js";
 
 const courseDate = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -23,20 +24,20 @@ function courseMap(doc, course, grades) {
     if (content !== undefined) element.textContent = content;
     svg.append(element);
   }
-  shape("rect", { x: -110, y: 0, width: 220, height: 165, fill: "#1a3048", stroke: "#68869d" });
-  shape("rect", { x: -36, y: 0, width: 72, height: 85, fill: "#264761", stroke: "#68869d" });
+  shape("rect", { x: -110, y: 0, width: 220, height: 165, fill: "#383124", stroke: "#877e6e" });
+  shape("rect", { x: -36, y: 0, width: 72, height: 85, fill: "#4d4332", stroke: "#877e6e" });
   shape("path", { d: "M-26.5 85a26.5 26.5 0 0 0 53 0 M-97 0v44a99.2 99.2 0 0 0 194 0V0",
-    fill: "none", stroke: "#68869d" });
+    fill: "none", stroke: "#877e6e" });
   shape("path", { d: "M-7 19.5h14 M3 23.5a3 3 0 1 0-6 0a3 3 0 1 0 6 0",
     fill: "none", stroke: "#f59b62", "stroke-width": 2 });
   for (const [i, station] of course.entries()) {
     const x = station.practiceSpot.z * 14.7;
     const y = (14 - station.practiceSpot.x) * 14.7;
     const grade = grades[i];
-    shape("circle", { cx: x, cy: y, r: 14, fill: grade?.made === false ? "#152337" : "#82d4ff", stroke: "#a9c8dd" });
+    shape("circle", { cx: x, cy: y, r: 14, fill: grade?.made === false ? "#2b261c" : "#ffbb47", stroke: "#cbc0ab" });
     const mark = grade ? (grade.made ? "✓" : "×") : String(i + 1);
     shape("text", { x, y: y + 0.6, "text-anchor": "middle", "dominant-baseline": "central",
-      fill: grade?.made === false ? "#f3f5fa" : "#101925" }, mark);
+      fill: grade?.made === false ? "#f6f0df" : "#191917" }, mark);
   }
   return svg;
 }
@@ -50,6 +51,9 @@ export function mountRivalsMenu(root, options) {
     profile,
     results,
     progress = 0,
+    week = [],
+    target,
+    onShare,
     notice,
     rankedStatus = "",
     onPlay,
@@ -140,6 +144,16 @@ export function mountRivalsMenu(root, options) {
   }
   intro.append(copy, courseMap(doc, course, grades));
   panel.append(intro);
+  const aim = el("div", undefined, "dailyTarget");
+  aim.append(el("small", "Next target"), el("b", dailyTarget(best)));
+  panel.append(aim);
+  if (target) {
+    const tied = results && results.makes === target.makes && results.precision === target.precision;
+    const ahead = results && (results.makes > target.makes ||
+      (results.makes === target.makes && results.precision > target.precision));
+    const label = tied ? "You tied the shared score" : ahead ? "You beat the shared score" : "Score to beat";
+    panel.append(el("p", label + " · " + target.makes + "/5 · " + target.precision + " precision", "rivalsBest"));
+  }
   const list = el("ol", undefined, "rivalsSequence");
   list.setAttribute("aria-label", "Five shooting spots in order");
   for (const [i, station] of course.entries()) {
@@ -170,6 +184,11 @@ export function mountRivalsMenu(root, options) {
   );
   play.id = "rivalsPlay";
   actions.append(play);
+  if (onShare && (results || best)) {
+    const share = button(results ? "Share my five ↗" : "Share my best ↗", () => onShare(results || best), "slipShare");
+    share.id = "shareFive";
+    actions.append(share);
+  }
   panel.append(actions);
   if (best && (!results || best.makes !== results.makes || best.precision !== results.precision)) {
     panel.append(
@@ -190,7 +209,7 @@ export function mountRivalsMenu(root, options) {
     list,
     el(
       "p",
-      "A new course opens at midnight UTC. Everyone shoots the same five spots on Medium. Each make earns up to 100 precision. Center your aim and release in the band for a jumper or layup. Fully extend a dunk.",
+      "A new course opens at midnight UTC. Everyone shoots the same five spots on Medium. Each make earns up to 100 precision. Lift in the center of the backboard box for a precise jumper or layup. Fully extend a dunk.",
     ),
   );
   root.replaceChildren(top, head);
@@ -203,7 +222,26 @@ export function mountRivalsMenu(root, options) {
     message.setAttribute("role", "status");
     root.append(message);
   }
-  root.append(panel, details);
+  root.append(panel);
+  if (week.length) {
+    const strip = el("section", undefined, "dailyWeek");
+    const count = week.filter(d => d.played).length;
+    strip.setAttribute("aria-label", "Daily Five participation over the last seven UTC days");
+    strip.append(el("h2", "Last seven days"), el("b", count + "/7"));
+    const days = el("ol");
+    const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
+    for (const entry of week) {
+      const cell = el("li", weekday.format(new Date(entry.day + "T12:00Z")));
+      cell.classList.toggle("played", entry.played);
+      cell.title = formatDay(entry.day) + (entry.played ? " · Played" : " · Unplayed");
+      cell.setAttribute("aria-label", cell.title);
+      cell.append(el("span", entry.played ? "●" : "○"));
+      days.append(cell);
+    }
+    strip.append(days);
+    root.append(strip);
+  }
+  root.append(details);
   if (date !== today && onToday) {
     const todayButton = button("Play today’s course", onToday, "rivalsToday");
     todayButton.id = "rivalsToday";

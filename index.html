@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#101925" />
+    <meta name="theme-color" content="#191917" />
     <meta
       name="description"
-      content="Aim a wing three, earn a draft pick and play the closing 45 seconds as your own guard. Play a friend, run a franchise or take the daily comeback."
+      content="Play The Run, a six-court basketball circuit. Take the last shot, challenge a friend, or build a career."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Rimwake Basketball" />
     <meta
       property="og:description"
-      content="Nine shots at the combine decide who drafts you. Take the floor for your club and earn signature plays, from a look-away three to a 360 Eastbay."
+      content="Win the fourth quarter. Six courts to clear. Shoot, drive and pass in a five-on-five basketball game for phone and desktop."
     />
     <meta
       property="og:image"
@@ -20,7 +20,7 @@
     />
     <meta
       property="og:image:alt"
-      content="Rimwake at the rim. In-game views of a swipe-down layup and a swipe-up dunk."
+      content="The Run in Rimwake. Backspin faces Crosscut at Gate Court."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Rimwake · Basketball</title>
@@ -33,11 +33,13 @@
     <link rel="stylesheet" href="combine.css" />
     <link rel="stylesheet" href="profile.css" />
     <link rel="stylesheet" href="rivals.css" />
+    <link rel="stylesheet" href="stat-sheet.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
     <header class="mast">
       <div class="mastInner">
+        <div class="mastBrand"><img src="icon.svg" width="35" height="35" alt="" /><span>Basketball</span></div>
         <nav aria-label="Player menu">
           <a class="homeProfile" data-act="profile" href="?mode=leaderboard">Leaderboard</a>
           <button class="homeSettings" data-act="settings" aria-haspopup="dialog">Settings</button>
@@ -49,11 +51,16 @@
         <section id="stage" aria-label="Rimwake court">
           <div class="cover" id="cover">
             <div class="menuTitle">
-              <h1><img src="icon.svg" width="54" height="54" alt="" />Rimwake</h1>
+              <h1>Rimwake</h1>
             </div>
             <nav id="hubModes" class="modeMenu" aria-label="Game modes">
+              <a class="modeMain featuredMode" data-act="run" href="?mode=run">
+                <span><b id="runCardTitle">Play The Run</b><small id="runCardText">Gate Court · Tie game · 36s left</small></span>
+                <span class="runBall" aria-hidden="true"></span>
+                <span class="modeArrow" aria-hidden="true">→</span>
+              </a>
               <a
-                class="modeMain featuredMode"
+                class="modeMain"
                 data-act="quick"
                 href="?mode=quick"
                 aria-haspopup="dialog"
@@ -93,7 +100,7 @@
             <canvas
               id="arena"
               tabindex="-1"
-              aria-label="Basketball court. Move with the stick or arrow keys. Aim at the rim and release in the blue band. At the rim, swipe down for a layup or up for a dunk."
+              aria-label="Basketball court. Move with the stick or arrow keys. Pull straight down or hold K. Release when the ball enters the box above the rim. At the rim, swipe down for a layup or up for a dunk."
             ></canvas>
             <div id="arenaCredit">
               <span class="previewLabel">Today's matchup</span>
@@ -122,6 +129,7 @@
                 <div><b id="clock">0:45</b><small id="period">Q1</small></div>
                 <div class="shotclock"><b id="shotClock">24</b><small>SHOT</small></div>
               </div>
+              <span id="runLiveGoal" hidden></span>
               <div class="chemHud" id="chemHud" role="group" aria-label="Team chemistry">
                 <span class="chemTitle">Chemistry</span>
                 <div
@@ -157,7 +165,10 @@
               </div>
             </div>
             <div class="courtTools">
-              <button class="glass mini pauseButton" data-act="pause" aria-label="Pause game">
+              <button class="glass mini courtSettings" data-act="settings" aria-label="Game settings" title="Game settings" aria-haspopup="dialog">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h7m4 0h7M3 12h13m4 0h1M3 18h2m4 0h12"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+              </button>
+              <button class="glass mini pauseButton" data-act="pause" aria-label="Pause game" title="Pause (P)" aria-keyshortcuts="P Escape">
                 <span aria-hidden="true">Ⅱ</span>
               </button>
             </div>
@@ -165,22 +176,8 @@
               <b id="callPhrase"></b><small id="callCredit"></small>
             </div>
             <div id="feedback" class="feedback" role="status"></div>
-            <div
-              id="meter"
-              role="meter"
-              aria-label="Shot release"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-valuenow="0"
-              hidden
-            >
-              <div class="meterReadout">
-                <b id="meterMode">Jumper</b><b id="meterLabel">Pull back ↓</b>
-              </div>
-              <div class="meterTrack" aria-hidden="true">
-                <i class="meterWindow"></i><i class="meterNeedle"></i>
-              </div>
-            </div>
+            <div id="releaseStatus" role="meter" aria-label="Shot release" aria-valuemin="0"
+              aria-valuemax="100" aria-valuenow="0" hidden></div>
           </div>
           <div class="friendWait" id="friendWait" hidden role="status">
             <b>Your friend called timeout.</b
@@ -213,6 +210,7 @@
           </div>
           <button class="dockHelp" data-act="controls" aria-label="How to play" title="How to play">?</button>
         </div>
+        <aside id="liveStatSheet" aria-label="Live player statistics" hidden></aside>
       </div>
       <section
         id="franchiseView"
@@ -221,6 +219,7 @@
         aria-label="Franchise office"
       ></section>
       <section id="playerView" hidden aria-label="Player career"></section>
+      <section id="runMapView" class="runMap" aria-label="Court map" hidden></section>
       <section id="rivalsView" hidden aria-label="Daily Five"></section>
       <section id="profileView" hidden aria-label="Worldwide leaderboard and progress"></section>
       <section id="resultsView" class="results" hidden aria-label="Final score"></section>

@@ -1,3 +1,4 @@
+import { scoutIdentity } from "./stat-sheet.js";
 import {
   careerNav,
   confirmReplacement,
@@ -337,7 +338,7 @@ export function createPlayerCareer({
     const { current, potential, nextXp } = playerDevelopment(p);
     const ratingHead = el("div", undefined, "ratingHead");
     ratingHead.append(el("h2", "Ratings"), el("span", "Current / potential"));
-    path.append(ratingHead);
+    path.append(ratingHead, scoutIdentity(root.ownerDocument, current));
     for (const [key, title] of Object.entries(ATTRIBUTES)) {
       const row = el("div", undefined, "ratingRow");
       const label = el("label", title);

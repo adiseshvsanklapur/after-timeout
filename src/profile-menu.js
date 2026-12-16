@@ -119,7 +119,7 @@ export function mountProfileMenu(
     meter,
     el(
       "p",
-      "Completed games earn XP toward these milestones. Online Daily Five XP also counts in the worldwide standings.",
+      "Earn personal XP in Daily Five, Quick game, Daily comeback and career matches. Online Daily Five also earns worldwide XP. The Run awards court marks.",
       "worldDescription",
     ),
     milestones,

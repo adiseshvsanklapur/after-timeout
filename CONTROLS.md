@@ -4,21 +4,24 @@
 
 On a phone, move with the round stick and push to its edge to sprint. The other thumb works the Shoot, Pass, Drive and Screen buttons. On defense, the same positions become Contest, Switch and Steal. Choose a shooting hand in Pause → Settings to mirror the controls.
 
-On a computer, the strip below the court shows each available action and its key. Hold the Shoot button or K to gather, then release inside the blue band. Hold Shift as you start a finish to dunk. To aim with the mouse, start a drag on the court.
+On a computer the court controls show their keyboard shortcuts. Hold Shoot, K or Space to gather. Release when the ball enters the box just above the rim. You can also drag directly on the court with a mouse or pen.
 
-## Skill shooting in version 0.10
+## Backboard shooting
 
-| Position | Touch grip or mouse drag on the court | Keyboard |
+| Position | Touch or mouse drag | Keyboard |
 | --- | --- | --- |
-| At the rim | Pull down for a layup. Swipe up for a dunk. The first deliberate vertical motion selects the finish. | K or Space starts a layup. Hold Shift as you start K or Space for a dunk. |
-| Outside the rim | Pull down. Steer opposite the desired direction until the crosshair is centered. Ease back if you pull too far. | Hold K or Space to raise the marker. Use left/right to steer. |
-| Release | Lift when the white marker is in the blue band and the label reads **Release**. Move back to the origin to cancel a touch attempt. | Let go of the shooting key inside the band. |
+| Jumper | Pull straight down to raise the ball toward the box. The stroke starts facing the rim from either wing. Slide sideways to steer in the same direction. Ease back for a shorter shot. | Hold K or Space to raise the ball. After planting, press left/right to steer. Release inside the box. |
+| Layup | Pull down near the rim. A short straight stroke lifts the ball into a generous box. | Hold K or Space for a layup. |
+| Dunk | Swipe up near the rim. A full straight swipe can trigger a tomahawk. A diagonal can trigger a reverse. | Hold Shift as you start K or Space. Keep holding the shot key for more extension. |
+| Cancel | Return to the starting point and lift. | Pause cancels a held shot. |
+| Button-only | Activate Shoot once to gather. Activate it again to release. | The Shoot button also accepts standard Space or Enter activations. |
 
-The first touch of the grip starts a gather. Unhurried practice is available in Shootaround. In a live game the defense can take the ball from a player holding it too long. A timed defensive jump close enough to reach the ball can block a release. Difficulty, range, the athlete’s ratings and defensive spacing affect the visible band. A centered, in-band open release scores on any match seed. Fresh-catch chemistry widens the window for open jumpers. The CPU retains its own scoring model.
+The ball on the backboard measures the actual release. Lift when its center is inside the corners and **Release** appears. Difficulty, range, ratings, and defensive pressure change the target. A live jumping defender can block a shot. An open, accurate release scores on every seed. A long hold in a match exposes the ball to a turnover.
 
-For a two-hand dunk, use a straight upward swipe into the band. Full straight extension reaches a tomahawk. A diagonal stroke can reach the reverse, and specific catch and drive sequences unlock signature variations. [Practice layups and dunks](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk).
+The Daily Five grades how close a made jumper or layup was to the center of its box. Dunk precision rewards full extension. Previously saved Franchise games replay their recorded strokes with the original rules. [Practice layups and dunks](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk).
 
-Previously saved Franchise inputs replay with the rules that were active when you recorded them. New play uses the current release rule.
+<details>
+<summary>Earlier controls and tuning, versions 0.6–0.8 and prior prototypes</summary>
 
 ## Earlier steerable shooting, version 0.8
 
@@ -123,3 +126,5 @@ Version 0.3 uses the same shot model in Shootaround, Quick game, Daily comeback 
 ## First physical-phone playtest
 
 Physical-device comfort and first-time discovery still need a playtest. Give six first-time players the phone without explaining the gesture. Watch their first three attempts. Record whether they discover the downward draw, whether the hand hits a screen edge, whether they understand short versus wide, and whether they can hit the intended passing lane while moving. Try both hands and at least one smaller iPhone and one midrange Android. If fewer than five can shoot unaided, tune the grip position and onboarding before adding another gesture. Count how many voluntarily retry the comeback or send a score to a friend.
+
+</details>

@@ -1,7 +1,7 @@
 import { drawWake, RIMWAKE } from "./mark.js";
 
-const LANE = "#2b4866";
-const INK = "#344151";
+const LANE = "#954c34";
+const INK = "#4a382b";
 const CHALK = RIMWAKE.paper;
 const LEDGE = RIMWAKE.ink;
 const LATERAL_EXTENT = 9;
@@ -23,8 +23,8 @@ export function createCourtTexture() {
   c.translate(LATERAL_EXTENT, LENGTH_EXTENT);
   c.fillStyle = LEDGE;
   c.fillRect(-9, -16, 18, 32);
-  paintAsh(c);
-  c.fillStyle = LANE;
+  paintParquet(c);
+  c.fillStyle = LEDGE;
   c.beginPath();
   c.arc(0, 0, 1.8, 0, Math.PI * 2);
   c.fill();
@@ -40,31 +40,39 @@ export function createCourtTexture() {
   return master;
 }
 
-// Restrained planks stay visible when moving without swimming or high frequency grain.
-function paintAsh(c) {
-  const tones = ["#c5c0ac", "#c8c3ae", "#c4bfaa", "#c7c2af", "#c2beab", "#cbc6b2"];
-  let seed = 81;
-  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+// Basket-weave blocks alternate the direction of five maple strips. Both the
+// timber and the painted inlays are baked once, outside the rendering loop.
+function paintParquet(c) {
+  const light = ["#dfaf76", "#e2b57e", "#e0b37b", "#dbad76", "#dfb37e"];
+  const dark = ["#daac76", "#deb17b", "#dbae77", "#d9ac76", "#dbae79"];
+  const tile = .94;
+  const strip = tile / 5;
+  let state = 81;
+  const random = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
   c.save();
   c.beginPath();
-  c.rect(-7.5, -14, 15, 28);
+  c.rect(-7.5,-14,15,28);
   c.clip();
-  c.fillStyle = tones[0];
+  // Antialiased edges between rotated strips should reveal timber.
+  c.fillStyle = "#deaf78";
   c.fillRect(-7.5, -14, 15, 28);
-  for (let col = 0; col < 55; col++) {
-    const z = -7.5 + col * 0.275;
-    for (let along = -17 + random(); along < 14; ) {
-      const length = 1.55 + random() * 2.3;
-      c.fillStyle = tones[Math.floor(random() * tones.length)];
-      c.fillRect(z, along, 0.278, length + 0.02);
-      c.fillStyle = "rgba(56,49,38,.16)";
-      c.fillRect(z, along, 0.012, length);
-      c.fillRect(z, along, 0.275, 0.012);
-      if (random() < 0.55) {
-        c.fillStyle = "rgba(117,102,73,.13)";
-        c.fillRect(z + 0.08 + random() * 0.13, along + 0.09, 0.012, length * 0.73);
+  for (let row = 0; row < Math.ceil(28 / tile); row++) {
+    for (let col = 0; col < Math.ceil(15 / tile); col++) {
+      const cross = (row + col) % 2;
+      const colors = cross ? dark : light;
+      c.save();
+      c.translate(-7.5 + (col + .5) * tile, -14 + (row + .5) * tile);
+      if (cross) c.rotate(Math.PI / 2);
+      for (let plank = 0; plank < 5; plank++) {
+        const y = -tile / 2 + plank * strip;
+        c.fillStyle = colors[Math.floor(random() * colors.length)];
+        c.fillRect(-tile / 2, y, tile + .012, strip + .012);
+        c.fillStyle = "rgba(90,58,30,.11)";
+        c.fillRect(-tile / 2,y,tile,.012);
+        const start = random() * .45;
+        c.fillRect(-tile * .48 + start * .5, y + .06 + random() * .06, tile * (.35 + random() * .35), .009);
       }
-      along += length;
+      c.restore();
     }
   }
   c.restore();
@@ -73,6 +81,17 @@ function paintAsh(c) {
 function paintEnd(c) {
   c.fillStyle = LANE;
   c.fillRect(-2.45, -14, 4.9, 5.8);
+  c.fillStyle = "#7d402e";
+  for (const side of [-1, 1]) {
+    const edge = side < 0 ? -2.43 : 2.3;
+    c.fillRect(edge, -13.94, .13, 5.7);
+  }
+  // The boundary apron carries the same double stripe as the home uniform.
+  c.fillStyle = RIMWAKE.accent;
+  c.fillRect(-7.5, -14.18, 15, .075);
+  c.fillStyle = LANE;
+  c.fillRect(-7.5, -14.32, 15, .055);
+  drawWake(c, 4.2, -14.72, 1.04, RIMWAKE.accent);
   // Each baseline wordmark faces its own approach. Visible once from the
   // ball-handler camera, with enough clearance around the hoop stanchion.
   c.save();
@@ -80,7 +99,7 @@ function paintEnd(c) {
   c.scale(1 / 96, 1 / 96);
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = '800 italic 38px Broadcast, "Arial Narrow", sans-serif';
+  c.font = '800 italic 52px Broadcast, "Arial Narrow", sans-serif';
   c.fillStyle = CHALK;
   c.fillText("RIMWAKE", 0, 0);
   c.restore();

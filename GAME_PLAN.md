@@ -1,4 +1,6 @@
-# Rimwake · Product and release plan
+# Rimwake · Earlier product and release plans
+
+The [current rebuild plan](REBUILD.md) and [product study](PRODUCT_STRATEGY.md) cover the tournament edition.
 
 ## Mobile graphics and usability audit · v0.14
 

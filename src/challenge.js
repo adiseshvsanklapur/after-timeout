@@ -130,8 +130,8 @@ export function downloadScorecard({
   canvas.height = 800;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas drawing is unavailable.");
-  const { ink, paper, accent, clubBlue } = RIMWAKE;
-  const quiet = "#adbece";
+  const { ink, paper, accent, homeKit } = RIMWAKE;
+  const quiet = "#c0b9ac";
   const date = utcDate(dateKey);
   const rule = (y) => {
     ctx.fillStyle = "#44514f";
@@ -165,8 +165,8 @@ export function downloadScorecard({
     const homeTeam = side === 0;
     const status = (homeTeam ? "HOME" : "AWAY") + (won ? "  /  WINNER" : "");
     const primary = homeTeam ? paper : ink;
-    const trim = homeTeam ? accent : clubBlue;
-    ctx.fillStyle = homeTeam ? clubBlue : paper;
+    const trim = homeTeam ? accent : homeKit;
+    ctx.fillStyle = homeTeam ? homeKit : paper;
     ctx.fillRect(62, y, 1076, 191);
     ctx.fillStyle = homeTeam ? trim : ink;
     ctx.fillRect(62, y, 8, 191);
@@ -186,7 +186,7 @@ export function downloadScorecard({
         "700",
         label,
       );
-      ctx.fillStyle = homeTeam ? "#2b5178" : "#becbd7";
+      ctx.fillStyle = homeTeam ? "#5d513d" : "#cbc5ba";
       ctx.fillRect(314, y + 155, 150, 9);
       ctx.fillStyle = trim;
       ctx.fillRect(314, y + 155, (150 * value) / 100, 9);
@@ -219,4 +219,22 @@ export function downloadScorecard({
   anchor.click();
   anchor.remove();
   return anchor.download;
+}
+
+// Walk the retained scoring plays backward from the actual final. Only credit
+// a player if that basket gave the winning team its last uninterrupted lead.
+export function decidingBasket(state) {
+  const winner = state.score[0] > state.score[1] ? 0 : 1;
+  let margin = state.score[winner] - state.score[1 - winner];
+  if (margin <= 0) return "";
+  for (let i = state.events.length - 1; i >= 0; i--) {
+    const e = state.events[i];
+    if (e.type !== "score" || ![2,3].includes(e.points)) continue;
+    margin -= e.team === winner ? e.points : -e.points;
+    if (margin > 0) continue;
+    const player = state.players.find(p => p.id === e.playerId);
+    if (!player) return "";
+    return player.name + (e.dunk ? " dunked" : e.points === 3 ? " hit a three" : " scored") + " to take the lead for good.";
+  }
+  return "";
 }

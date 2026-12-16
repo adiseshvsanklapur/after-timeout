@@ -114,8 +114,20 @@ test("a completed game's scorecard draws both kits and downloads the PNG", (t) =
   assert.deepEqual(
     printed.filter(([value]) => value === "81" || value === "79"),
     [
-      ["81", "#82d4ff"],
-      ["79", "#101925"],
+      ["81", "#ffbb47"],
+      ["79", "#191917"],
     ],
   );
+});
+
+test("the deciding basket belongs to the player who took the final lead", async () => {
+  const { decidingBasket } = await import("../src/challenge.js");
+  const state = {score:[8,5],players:[{id:"a",name:"Ames Ward"},{id:"b",name:"Pax Flores"}],events:[
+    {type:"score",team:0,playerId:"a",points:3},
+    {type:"score",team:1,playerId:"x",points:2},
+    {type:"score",team:0,playerId:"b",points:2},
+  ]};
+  assert.match(decidingBasket(state),/Ames Ward hit a three/);
+  state.score = [20,5];
+  assert.equal(decidingBasket(state),"");
 });

@@ -14,13 +14,13 @@ export const MILESTONES = [
     id: "gameWinner",
     xp: 50,
     title: "Game Winner",
-    description: "A wider release band on go-ahead shots in the final 10 seconds of a career game.",
+    description: "A larger release target on go-ahead shots in the final 10 seconds of a career game.",
   },
   {
     id: "catchAndShoot",
     xp: 150,
     title: "Catch & Shoot",
-    description: "A wider band on an open career jumper just after a teammate’s pass.",
+    description: "A larger release target on an open career jumper just after a teammate’s pass.",
   },
   {
     id: "rimEcho",

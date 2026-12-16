@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { aimShotGuide, createMatch, viewForSide } from "../src/engine.js";
-import { arenaPixelRatio, createCourtCamera, projectShotGuide, trackPossession } from "../src/arena.js";
+import { aimShotGuide, createMatch, skillReleaseCue, viewForSide } from "../src/engine.js";
+import { arenaPixelRatio, createCourtCamera, projectReleaseTarget, trackPossession } from "../src/arena.js";
 
 test("phone courts use their native pixels and larger surfaces respect the raster budget", () => {
   assert.equal(arenaPixelRatio(390, 844, 3), 3);
@@ -43,6 +43,18 @@ test("the downcourt lens keeps the dribbler and attacking rim in frame on either
             assert.ok(forward.y < player.y && right.x > player.x);
           }
         }
+      }
+    }
+  }
+});
+
+test("wing shooters keep the basket in the central part of a portrait view", () => {
+  for (const width of [320, 390]) {
+    for (const dir of [1, -1]) {
+      for (const z of [-4.3, 4.3]) {
+        const P = createCourtCamera(width, 844, { x: 5.7 * dir, z }, dir);
+        const rim = P(12.4 * dir, 3.05, 0);
+        assert.ok(rim.x > width * 0.3 && rim.x < width * 0.7);
       }
     }
   }
@@ -114,26 +126,27 @@ test("Open Court frames the shooter, rim and full arc through a backcourt heave"
   }
 });
 
-test("draw guide follows the shooting-hand parabola and ends at the indicated rim-height crossing", () => {
-  for (const dir of [1, -1]) {
-    const P = createCourtCamera(390, 844, { x: 0, z: 3 * dir }, dir);
-    const guide = {
-      releaseX: 0.2 * dir,
-      releaseY: 2.15,
-      releaseZ: 2.9 * dir,
-      targetX: 12.4 * dir,
-      targetY: 3.05,
-      targetZ: 0,
-      arcHeight: 2.8,
-    };
-    const samples = projectShotGuide(P, guide);
-    assert.deepEqual(samples.at(-1), P(guide.targetX, 3.05, guide.targetZ));
-    const alternate = projectShotGuide(P, { ...guide, targetZ: dir });
-    assert.ok(alternate.at(-1).x > samples.at(-1).x);
-    const shorter = projectShotGuide(P, { ...guide, targetX: 8 * dir });
-    assert.ok(shorter.at(-1).y > samples.at(-1).y);
-    const straight = projectShotGuide(P, { ...guide, arcHeight: 0 });
-    assert.ok(samples[3].y < straight[3].y);
+test("the single backboard box agrees with the authoritative grade on either attacking end", () => {
+  for (const team of [0, 1]) {
+    const dir = team ? -1 : 1;
+    const p = { id: "shooter", team, x: 6 * dir, z: 4 * dir, shoot: 78, finish: 78 };
+    const P = createCourtCamera(390, 844, p, dir);
+    const state = { players: [p], difficulty: "medium" };
+    for (const kind of ["jump", "layup", "dunk"]) {
+      const base = aimShotGuide(p, { aim: 0, power: 0.6 }, kind);
+      for (const dAim of [-0.52, 0, 0.52]) {
+        for (const power of [0, 0.11, 0.39, 0.64, 0.87, 1]) {
+          const guide = kind === "dunk" ? null : aimShotGuide(p, { aim: base.idealAim + dAim, power }, kind);
+          const cue = skillReleaseCue(state, p, kind, power, guide);
+          const t = projectReleaseTarget(P, dir, 390, 844, cue, guide);
+          assert.equal(t.x, P(12.4 * dir, 3.05, 0).x);
+          assert.ok(t.y < P(12.4 * dir, 3.05, 0).y);
+          assert.equal(Math.abs(t.ballX - t.x) <= t.halfWidth &&
+            Math.abs(t.ballY - t.y) <= t.halfHeight, cue.ready);
+          if (guide) assert.equal(Math.sign(t.ballX - t.x), Math.sign(dAim));
+        }
+      }
+    }
   }
 });
 
@@ -187,7 +200,7 @@ test("the camera keeps the actual scoring rim through the net drop on both local
   }
 });
 
-test("guest touch preview originates at the authoritative shooting hand on the rotated court", () => {
+test("guest and host show the same backboard target on the rotated court", () => {
   const match = createMatch({ multiplayer: true });
   const state = match.state;
   const shooter = state.players.find((p) => p.team === 1);
@@ -205,11 +218,9 @@ test("guest touch preview originates at the authoritative shooting hand on the r
     [1280, 800],
   ]) {
     const camera = createCourtCamera(w, h, mirrored);
-    const clientArc = projectShotGuide(camera, predicted);
-    const hostArc = projectShotGuide(camera, authoritative);
-    assert.equal(clientArc.length, hostArc.length);
-    clientArc.forEach((sample, i) => {
-      assert.ok(Math.hypot(sample.x - hostArc[i].x, sample.y - hostArc[i].y) < 0.001);
-    });
+    const cue = skillReleaseCue(guest, mirrored, "jump", pull.power, predicted);
+    const client = projectReleaseTarget(camera, 1, w, h, cue, predicted);
+    const host = projectReleaseTarget(camera, 1, w, h, cue, authoritative);
+    assert.deepEqual(client, host);
   }
 });

@@ -1,83 +1,9 @@
-#meter {
-  left: max(12px, env(safe-area-inset-left));
-  bottom: 16px;
-  transform: none;
-  width: clamp(132px, 32vw, 176px);
-  padding: 6px 9px 9px;
-  border-color: #687888;
-  color: var(--paper);
-  background: rgb(11 21 32 / 95%);
-  pointer-events: none;
-}
-
-@media (pointer: coarse), (hover: none) {
-  #meter {
-    bottom: calc(clamp(98px, 26vw, 122px) + 26px + env(safe-area-inset-bottom));
-  }
-  #liveHud.leftHanded #meter {
-    left: auto;
-    right: max(12px, env(safe-area-inset-right));
-  }
-}
-@media (max-height: 540px) and (orientation: landscape) and (pointer: coarse) {
-  #meter {
-    bottom: calc(105px + env(safe-area-inset-bottom));
-  }
-}
-
-.meterReadout {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px;
-  line-height: 1;
-}
-
-#meterMode {
-  color: var(--on-dark-muted);
-  font-size: 0.6rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-#meterLabel {
-  font-size: 0.72rem;
-}
-
-.meterTrack {
-  position: relative;
-  height: 7px;
-  margin-top: 7px;
-  border-radius: 2px;
-  background: linear-gradient(to right, #92adc4 var(--meter-mark), #435667 var(--meter-mark));
-}
-
-.meterWindow {
+/* The visible target is projected over the basket in the court canvas. */
+#releaseStatus {
   position: absolute;
-  height: 100%;
-  left: var(--meter-start);
-  width: var(--meter-width);
-  border-inline: 1px solid #dff5ff;
-  background: var(--accent);
-}
-
-.meterNeedle {
-  position: absolute;
-  top: -2px;
-  bottom: -2px;
-  left: var(--meter-mark);
-  width: 3px;
-  border-radius: 1px;
-  transform: translateX(-50%);
-  background: #fff;
-  box-shadow: 0 0 0 1px #101925;
-}
-
-#meter[data-phase="set"] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-#meter[data-phase="blocked"] .meterWindow {
-  background: repeating-linear-gradient(120deg, #4d6377 0 3px, #293a4b 3px 6px);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

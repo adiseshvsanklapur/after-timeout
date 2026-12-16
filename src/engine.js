@@ -17,6 +17,10 @@ const RIM_HEIGHT = 3.05;
 export const BALL_RADIUS = 0.132;
 const RETURN_DROP_TIME = 0.63;
 const SHOT_CLOCK = 24;
+// A new side checks at the arc in The Run. Offensive boards stay live.
+const CHECK_OFFENSE = [[5.2, 0], [6.9, -5.8], [7.8, 5.8], [10.25, -2.45], [10.65, 2.65]];
+const CHECK_DEFENSE = [[6.72, 0], [7.8, -4.45], [8.65, 4.45], [11.2, -1.95], [11.5, 2.1]];
+const CONTEST_REACH = 1.26;
 const CONTROL_EDGES = ["pass", "action", "switch", "screen", "contest", "steal", "cancelShot"];
 const IDEAL_RELEASE = 0.74;
 const THREE_ARC = 6.75;
@@ -127,12 +131,16 @@ function projectPull(player, pull, dunk, assisted) {
   };
 }
 
-// The neutral throw follows the player's lane. Wings need a small inward
-// correction. Rim-height metres are shared by the reticle and the scoring roll.
+// Saved shots and network receipts express aim in court coordinates. The live
+// controls start each player facing the basket, including from either wing.
 const INNER_LINE = 0.13;
 const OUTER_LINE = 0.57;
+export function shotCenter(player, mode = "jump") {
+  if (mode === "layup" || mode === "dunk") return 0;
+  return (-0.54 * direction(player.team) * player.z) / Math.max(1, distance(player, rim(player.team)));
+}
+
 export function aimShotGuide(player, pull, mode = "jump") {
-  // The current reticle shows direction. The release meter handles depth.
   const power = mode === "legacy" ? pull.power : Math.max(SWIPE_GUIDE.target, pull.power);
   const guide = projectPull(player, { power, aim: 0 }, false, true);
   const aim = clamp(pull.aim, -1, 1);
@@ -140,7 +148,7 @@ export function aimShotGuide(player, pull, mode = "jump") {
   const range = distance(player, hoop);
   const facing = direction(player.team);
   const layup = mode === "layup";
-  const idealAim = layup ? 0 : (-0.54 * facing * player.z) / Math.max(1, range);
+  const idealAim = shotCenter(player, mode);
   const lateralTravel = layup ? 0.47 : 0.93 + 0.055 * Math.min(range, 12);
   const aimError = (aim - idealAim) * lateralTravel;
   // A very shallow preview can also fall short. Once the stroke arms,
@@ -165,7 +173,7 @@ export function aimShotGuide(player, pull, mode = "jump") {
 export const keyboardShotPower = (elapsed) => clamp(elapsed / 0.92, 0, 1);
 
 // Thumb travel and keyboard charge share one scale. The authoritative shot
-// and both devices' live meters use exactly this band and these aim checks.
+// and the backboard target use the same depth and lateral limits.
 export function skillReleaseCue(state, p, mode, power, guide = null) {
   const range = distance(p, rim(p.team));
   const level = normalizeDifficulty(state.difficulty);
@@ -173,12 +181,14 @@ export function skillReleaseCue(state, p, mode, power, guide = null) {
   const rating = ((mode === "jump" ? p.shoot : p.finish) - 76) * 0.0014;
   let gap = Infinity;
   let blocker = null;
-  let blockGap = 1.26;
+  let blockGap = CONTEST_REACH;
   for (const defender of state.players) {
     if (defender.team === p.team) continue;
     const separation = distance(defender, p);
     gap = Math.min(gap, separation);
-    if (separation < blockGap && defender.anim === "block" && defender.actionTimer > 0.14) {
+    const jumping = defender.anim === "block" && defender.actionTimer > 0.14;
+    const handUp = mode === "jump" && defender.tightOn === p.id;
+    if (separation < blockGap && (jumping || handUp)) {
       blocker = defender.id;
       blockGap = separation;
     }
@@ -373,6 +383,8 @@ export function createMatch({
     !!practiceSpot && Number.isFinite(practiceSpot.x) && Number.isFinite(practiceSpot.z);
   const openCourt = practice && practiceSpot.openCourt === true;
   const byId = new Map(players.map((p) => [p.id, p]));
+  const halfCourtRun = type === "run" && !multiplayer && !practice;
+  const unassistedThrees = new Map();
   const prospect = !multiplayer && !practice && sides[0].find((p) => p.id === lockedPlayerId);
   const score = [
     Math.max(0, Math.floor(start.homeScore || 0)),
@@ -688,7 +700,7 @@ export function createMatch({
     possessionReceivers.clear();
     setPossession(team);
     const s = direction(team);
-    const offense = opening
+    const offense = halfCourtRun ? CHECK_OFFENSE : opening
       ? [
           [-1.5, 0],
           [1, -5.6],
@@ -703,7 +715,7 @@ export function createMatch({
           [-4.9, -2.0],
           [-4.0, 2.2],
         ];
-    const defense = opening
+    const defense = halfCourtRun ? CHECK_DEFENSE : opening
       ? [
           [1.7, 0],
           [3.5, -4.7],
@@ -722,6 +734,10 @@ export function createMatch({
       const pos = (p.team === team ? offense : defense)[p.slot];
       p.x = pos[0] * s;
       p.z = pos[1];
+      if (halfCourtRun) {
+        delete p.tightOn;
+        if (team === 0 && p.team === 1 && p.slot === 0 && scouted(sides[0][0])) p.x = 6.02;
+      }
       p.vx = 0;
       p.vz = 0;
       p.moving = 0;
@@ -734,6 +750,10 @@ export function createMatch({
     }
     for (const side of humanTeams) select(side, sides[side][0].id);
     catchBall(sides[team][0]);
+    if (halfCourtRun && team === 0 && scouted(sides[0][0])) {
+      setTightCoverage(sides[1][0], sides[0][0]);
+      feedback(0, "Tight coverage on " + surn(sides[0][0]) + " · Drive or pass");
+    }
     state.phase = "live";
     gameClockRunning = true;
     endPending = false;
@@ -882,6 +902,10 @@ export function createMatch({
       ? 1 - clamp(quality.error / 2.2, 0, 1)
       : 1 - clamp(releaseError / 0.57, 0, 1);
     const skillCue = humanSkill ? skillReleaseCue(state, p, mode, power, guide) : null;
+    if (halfCourtRun && skillCue?.blocked) {
+      const blocker = byId.get(skillCue.blocker);
+      if (blocker.tightOn === p.id) actionAnim(blocker, "block", 0.57);
+    }
     const cue = assisted
       ? releaseCueFor(p, mode, chargeTime)
       : (state.releaseCue ?? timedReleaseCue(p, mode, 0));
@@ -1170,6 +1194,15 @@ export function createMatch({
       stat(p, "points", f.points);
       stat(p, "fgm");
       if (f.points === 3) stat(p, "threes");
+      if (halfCourtRun && p.team === 0 && f.skillShot && f.points === 3 && !f.assister) {
+        const count = (unassistedThrees.get(p.id) ?? 0) + 1;
+        unassistedThrees.set(p.id, count);
+        if (count === 2) {
+          const call = "Tight coverage on " + surn(p) + " · Drive or pass";
+          event("coverage", call, 1, sides[1][p.slot]);
+          feedback(0, call);
+        }
+      }
       if (f.assister) {
         stat(f.assister, "assists");
         changeChemistry(p.team, 4, "Assisted basket");
@@ -1252,8 +1285,12 @@ export function createMatch({
         winner = p;
       }
     }
-    setPossession(winner.team, winner.team === f.from.team ? 14 : SHOT_CLOCK);
-    catchBall(winner);
+    if (halfCourtRun && winner.team !== f.from.team) {
+      inbound(winner.team);
+    } else {
+      setPossession(winner.team, winner.team === f.from.team ? 14 : SHOT_CLOCK);
+      catchBall(winner);
+    }
     actionAnim(winner, "rebound", 0.4);
     stat(winner, "rebounds");
     event("rebound", surn(winner) + " takes the rebound", winner.team, winner);
@@ -1263,8 +1300,11 @@ export function createMatch({
     stat(defender, "steals");
     stat(holder, "turnovers");
     changeChemistry(holder.team, -8, "Turnover");
-    setPossession(defender.team);
-    catchBall(defender);
+    if (halfCourtRun) inbound(defender.team);
+    else {
+      setPossession(defender.team);
+      catchBall(defender);
+    }
     actionAnim(defender, "steal", 0.3);
     event("steal", surn(defender) + " picks the ball loose", defender.team, defender);
   }
@@ -1419,6 +1459,27 @@ export function createMatch({
     return { x: x * s, z };
   }
 
+  function scouted(player) {
+    return (unassistedThrees.get(player.id) ?? 0) >= 2;
+  }
+
+  // A prepared defender can get a hand up without a running jump. This is a
+  // visible physical stance on a specific matchup, released by a screen or
+  // separation. The box, release and resulting block use this very same mark.
+  function setTightCoverage(defender, holder) {
+    const facingRim = holder && (defender.x - holder.x) * (RIM_X - holder.x) +
+      (defender.z - holder.z) * -holder.z > 0;
+    if (holder?.team === 0 && holder.slot === defender.slot && scouted(holder) &&
+      shotValue(holder) === 3 && facingRim && distance(defender, holder) < CONTEST_REACH &&
+      !screenSlows(defender) && defender.cooldown <= 0) {
+      defender.tightOn = holder.id;
+      if (defender.actionTimer <= 0) {
+        defender.heading = Math.atan2(holder.z - defender.z, holder.x - defender.x);
+        defender.anim = "block";
+      }
+    } else delete defender.tightOn;
+  }
+
   function defenderTarget(p, holder) {
     const marked = sides[1 - p.team][p.slot];
     const hoop = rim(1 - p.team);
@@ -1430,7 +1491,8 @@ export function createMatch({
     const closeout = pressureEnabled
       ? 0.16 + (gathered > 0.7 && heldCharge === marked.id ? 0.42 : 0)
       : 0;
-    const cushion = onBall ? 1.28 + (94 - p.defense) * 0.014 - closeout : 1.65;
+    const tight = halfCourtRun && p.team === 1 && onBall && scouted(marked) && shotValue(marked) === 3;
+    const cushion = tight ? 0.66 : onBall ? 1.28 + (94 - p.defense) * 0.014 - closeout : 1.65;
     let x = marked.x + (dx / len) * cushion,
       z = marked.z + (dz / len) * cushion;
     // A guard's burst can get a step on a defender. Help collapses from the weak side.
@@ -1817,6 +1879,11 @@ export function createMatch({
       humanDefense(byId.get(selection(defenseTeam)), defenseInput);
     }
     const holder = byId.get(state.ball.holder);
+    if (halfCourtRun && holder?.team === 0) {
+      // Evaluate a fast release against the position and screen at this tick,
+      // before roster iteration lets the shooter move the ball into flight.
+      setTightCoverage(sides[1][holder.slot], holder);
+    }
     for (const p of players) {
       if (practice && p.id !== state.practiceShooterId) continue;
       if (flight?.dunkStyle && flight.from === p) continue;
@@ -1855,8 +1922,10 @@ export function createMatch({
         const pace =
           4.4 + (p.defense - 55) * 0.034 + (pressureEnabled && holder?.slot === p.slot ? 0.22 : 0);
         moveTo(p, target.x, target.z, screened ? pace * 0.24 : pace);
+        if (halfCourtRun && p.team === 1) setTightCoverage(p, byId.get(state.ball.holder));
         if (
           !screened &&
+          !p.tightOn &&
           holder &&
           holder.id === state.ball.holder &&
           p.cooldown <= 0 &&

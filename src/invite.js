@@ -108,6 +108,11 @@ export async function shareChallenge(
       : "Down three. Forty-five seconds left. Play the same fourth quarter in Rimwake.",
     url,
   };
+  return deliverShare(payload, url, nav);
+}
+
+export async function deliverShare(payload, clipboardText, nav) {
+  const { url } = payload;
   try {
     if (typeof nav?.share === "function" && (!nav.canShare || nav.canShare(payload))) {
       await nav.share(payload);
@@ -117,7 +122,7 @@ export async function shareChallenge(
     if (error?.name === "AbortError") return { status: "cancelled", url };
   }
   try {
-    await nav.clipboard.writeText(url);
+    await nav.clipboard.writeText(clipboardText);
     return { status: "copied", url };
   } catch {
     return { status: "manual", url };

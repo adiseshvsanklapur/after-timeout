@@ -370,3 +370,23 @@ test("the guest meter and release retain subpixel positions and fractional key d
   sender.update({ ...input, shoot: false }, view, now);
   assert.equal(remote.read(state, now).keyReleaseSeconds, 0.730375);
 });
+
+test("guest scouting detail keeps extended box stats, handles older hosts and rejects corrupt snapshots atomically", () => {
+  const host = createMatch(fixture).state;
+  Object.assign(host.players[3], { fgm: 2, fga: 5, threes: 1, blocks: 2, turnovers: 1 });
+  const guest = viewForSide(createMatch(fixture).state, 1);
+  const packet = asWire(courtPacket(viewForSide(host, 1), 0));
+  const extended = (p) => [p.fgm, p.fga, p.threes, p.blocks, p.turnovers];
+  assert.equal(applyCourt(guest, packet), true);
+  assert.deepEqual(extended(guest.players[3]), extended(host.players[3]));
+  for (const bad of [[], packet.box.slice(1), [[0, 0, 0, -1, 0], ...packet.box.slice(1)],
+    [[1, 0, 0, 0, 0], ...packet.box.slice(1)]]) {
+    assert.equal(applyCourt(guest, { ...packet, score: [75, 90], box: bad }), false);
+    assert.deepEqual(guest.score, [0, 0]);
+    assert.deepEqual(extended(guest.players[3]), extended(host.players[3]));
+  }
+  const legacy = { ...packet };
+  delete legacy.box;
+  assert.equal(applyCourt(guest, legacy), true);
+  assert.deepEqual(extended(guest.players[3]), [null, null, null, null, null]);
+});

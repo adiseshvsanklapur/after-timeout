@@ -1,3 +1,4 @@
+import { scoutIdentity } from "./stat-sheet.js";
 import {
   careerNav,
   confirmReplacement,
@@ -319,9 +320,11 @@ export function mountOffice(
       toggle.id = "office-" + player.id;
       toggle.setAttribute("aria-expanded", String(expanded));
       if (expanded) toggle.setAttribute("aria-controls", "office-player-detail");
+      const identity = el("span", undefined, "officePlayerName");
+      identity.append(el("strong", player.name), scoutIdentity(doc, player));
       toggle.append(
         el("span", "#" + player.number, "officeNumber"),
-        el("strong", player.name),
+        identity,
         el("span", player.position),
         el("span", expanded ? "−" : "+", "officeChevron"),
       );
