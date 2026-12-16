@@ -78,6 +78,7 @@ const text = (node, value) => {
 const byId = (id) => TEAMS.find((team) => team.id === canonicalClubId(id));
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const practiceSpots = {
+  open: { x: 4.9, z: 0, openCourt: true },
   rim: { x: 10.25, z: 0.65 },
   elbow: { x: 8.0, z: -2.45 },
   wing: { x: 5.7, z: 4.3 },
@@ -335,12 +336,19 @@ modal.addEventListener("cancel", (event) => {
   close();
 });
 el("modalClose").addEventListener("click", close);
+function updatePracticeControls() {
+  const onCourt = screen === "game" && !!practice;
+  const openCourt = onCourt && practice.spot === "open";
+  document.body.classList.toggle("inPractice", onCourt);
+  document.body.classList.toggle("inOpenCourt", openCourt);
+  el("playKeys").hidden = onCourt && !openCourt;
+}
 function showScreen(next) {
   screen = next;
   lastCall = null;
   el("courtCall").hidden = true;
   document.body.classList.toggle("inGame", next === "game");
-  document.body.classList.toggle("inPractice", next === "game" && !!practice);
+  updatePracticeControls();
   el("arenaView").hidden = !["hub", "game"].includes(next);
   el("franchiseView").hidden = next !== "office";
   el("playerView").hidden = next !== "player";
@@ -459,7 +467,6 @@ function startGame(game) {
   text(el("practiceTitle"), game.type === "combine" ? "Draft combine" : "Shootaround");
   el("matchScore").hidden = !!practice;
   el("screenCall").hidden = !!practice;
-  el("playKeys").hidden = !!practice;
   for (const [i, t] of [config.home, config.away].entries()) {
     const tag = el(i ? "awayTag" : "homeTag");
     text(tag, t.short);
@@ -474,6 +481,8 @@ function startGame(game) {
   el("arena").focus({ preventScroll: true });
 }
 function practiceTip() {
+  if (practice.spot === "open")
+    return "Dribble anywhere. Pull back to shoot or swipe up at the rim.";
   if (practice.spot !== "dunk") return "Pull back. Steer the crosshair onto the rim, then lift.";
   return [
     "Swipe up and lift for a two-hand dunk.",
@@ -521,7 +530,7 @@ function openBook() {
       "</button>",
   );
 }
-function beginPractice(spot = "rim", mode = difficulty) {
+function beginPractice(spot = "open", mode = difficulty, position = null) {
   practice = {
     spot: Object.hasOwn(practiceSpots, spot) ? spot : "rim",
     makes: 0,
@@ -537,7 +546,10 @@ function beginPractice(spot = "rim", mode = difficulty) {
     home,
     away,
     difficulty: mode,
-    practiceSpot: practiceSpots[practice.spot],
+    practiceSpot:
+      practice.spot === "open" && position
+        ? { ...practiceSpots.open, x: position.x, z: position.z }
+        : practiceSpots[practice.spot],
     seed: randomSeed(),
   });
 }
@@ -546,6 +558,7 @@ function respot(spot) {
   practice.resetAt = null;
   practice.spot = spot;
   config = { ...config, practiceSpot: practiceSpots[spot], seed: randomSeed() };
+  updatePracticeControls();
   inputs.clear();
   match = createMatch(config);
   matchNumber++;
@@ -833,6 +846,7 @@ function openOffice() {
 function controls() {
   checkpoint();
   const touch = coarse.matches;
+  const openCourt = screen === "game" && match?.state.openCourt;
   const rows = [
     [
       "Pull ↓",
@@ -847,27 +861,45 @@ function controls() {
       "Dunk ↑",
       "At the rim, swipe up and lift for two hands. Swipe straight to full reach for a tomahawk or diagonally for a reverse.",
     ],
-    [
-      "Pressure",
-      "Lift when the shot feels ready. Holding the gather gives the defense time to strip the ball. In Shootaround you can take your time.",
-    ],
-    [
-      "Pass",
-      "Tap for a situational pass. Flick from Pass toward a teammate to aim separately from your movement.",
-    ],
-    ["Move", "Steer with the stick. Push to the edge to sprint. Drive bursts past a defender."],
-    [
-      "Chemistry",
-      "Find up to three different receivers per possession for +8 each. Assists add 4. Losing the ball on a steal or a shot-clock violation costs 8. Chemistry speeds up passes and helps open shots taken within two seconds of a catch.",
-    ],
-    ["Screen", "Call a pick-and-roll once per quarter. A neutral pass finds the rolling teammate."],
-    ["Defense", "Tap Switch, Steal or Contest as the play develops."],
   ];
+  if (openCourt) {
+    rows.push(
+      ["Move", "Steer with the stick. Push to the edge to sprint or tap Drive for a burst."],
+      [
+        "Ball return",
+        "After each shot, the ball bounces back to you. You can run to your next spot as it travels.",
+      ],
+    );
+  } else {
+    rows.push(
+      [
+        "Pressure",
+        "Lift when the shot feels ready. Holding the gather gives the defense time to strip the ball. In Shootaround you can take your time.",
+      ],
+      [
+        "Pass",
+        "Tap for a situational pass. Flick from Pass toward a teammate to aim separately from your movement.",
+      ],
+      ["Move", "Steer with the stick. Push to the edge to sprint. Drive bursts past a defender."],
+      [
+        "Chemistry",
+        "Find up to three different receivers per possession for +8 each. Assists add 4. Losing the ball on a steal or a shot-clock violation costs 8. Chemistry speeds up passes and helps open shots taken within two seconds of a catch.",
+      ],
+      [
+        "Screen",
+        "Call a pick-and-roll once per quarter. A neutral pass finds the rolling teammate.",
+      ],
+      ["Defense", "Tap Switch, Steal or Contest as the play develops."],
+    );
+  }
   if (!touch)
     rows.push(
       [
         "Keyboard",
-        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Hold K or Space, steer with left or right, then release to shoot. At the rim add Shift for a tomahawk or a side direction for a reverse.",
+        (openCourt
+          ? "WASD or arrows move. L drives and Shift sprints. "
+          : "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. ") +
+          "Hold K or Space, steer with left or right, then release to shoot. At the rim add Shift for a tomahawk or a side direction for a reverse.",
       ],
       ["Mouse", "Drag back from the court or ball grip. P or Esc pauses."],
     );
@@ -1088,7 +1120,7 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   );
   text(el("driveHint"), offBall ? "Cut" : offense ? "Drive" : "Steal");
   text(el("passControl"), passLabel);
-  el("passControl").hidden = playerLocked && !offense;
+  el("passControl").hidden = !!practice || (playerLocked && !offense);
   const passTitle = offBall
     ? "Call for the ball"
     : offense
@@ -1102,11 +1134,15 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
     pressured ? "Release" : offBall ? "Off ball" : dunk ? "Dunk ↑" : offense ? "Aim ↓" : "Contest",
   );
   const grip = el("shotGrip");
-  const gripLabel = dunk
-    ? "Swipe up and lift to dunk"
-    : offense
-      ? "Pull back, steer the target onto the hoop and lift to shoot"
-      : "Contest shot";
+  const returning =
+    s.openCourt && !s.ball.holder && ["score", "miss", "block"].includes(s.lastEvent?.type);
+  const gripLabel = returning
+    ? "Ball returning"
+    : dunk
+      ? "Swipe up and lift to dunk"
+      : offense
+        ? "Pull back, steer the target onto the hoop and lift to shoot"
+        : "Contest shot";
   if (grip.getAttribute("aria-label") !== gripLabel) grip.setAttribute("aria-label", gripLabel);
   grip.disabled = offense && !shooterKey();
   el("touchControls").dataset.defense = String(!offense);
@@ -1145,7 +1181,13 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   el("feedback").classList.toggle("underPressure", pressured);
   text(
     el("feedback"),
-    cue ? "" : pressured ? "Release now" : practice?.resetAt != null ? practice.feedback : feedback,
+    cue
+      ? ""
+      : pressured
+        ? "Release now"
+        : practice?.resetAt != null || returning
+          ? practice.feedback
+          : feedback,
   );
 }
 function scoringCall(event) {
@@ -1190,7 +1232,7 @@ function consumeEvents() {
           const result =
             event.type === "score" ? "Made" : event.type === "block" ? "Blocked" : "Missed";
           practice.feedback = practice.feedback ? result + " · " + practice.feedback : result;
-          practice.resetAt = s.elapsed + 1.05;
+          if (practice.spot !== "open") practice.resetAt = s.elapsed + 1.05;
         }
       }
       if (
@@ -1207,7 +1249,7 @@ function consumeEvents() {
           "roll",
         ].includes(event.type)
       ) {
-        feedbackText = event.text;
+        feedbackText = practice ? practice.feedback : event.text;
         feedbackUntil = s.elapsed + 1.7;
       }
     }
@@ -1577,7 +1619,11 @@ el("hubDifficulty").addEventListener("change", (event) => {
 el("practiceDifficulty").addEventListener("change", (event) => {
   if (config?.type !== "practice") return;
   setDifficulty(event.target.value);
-  beginPractice(practice.spot);
+  const position =
+    practice.spot === "open"
+      ? match.state.players.find((p) => p.id === match.state.practiceShooterId)
+      : null;
+  beginPractice(practice.spot, difficulty, position);
 });
 el("practiceSpot").addEventListener("change", () => {
   if (config?.type === "practice") {

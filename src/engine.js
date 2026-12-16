@@ -15,6 +15,7 @@ const JUMP_HEIGHTS = {
 const RIM_X = 12.4;
 const RIM_HEIGHT = 3.05;
 export const BALL_RADIUS = 0.132;
+const RETURN_DROP_TIME = 0.63;
 const SHOT_CLOCK = 24;
 const CONTROL_EDGES = ["pass", "action", "switch", "screen", "contest", "steal", "cancelShot"];
 const IDEAL_RELEASE = 0.74;
@@ -269,6 +270,7 @@ export function createMatch({
   const players = sides.flat();
   const practice =
     !!practiceSpot && Number.isFinite(practiceSpot.x) && Number.isFinite(practiceSpot.z);
+  const openCourt = practice && practiceSpot.openCourt === true;
   const byId = new Map(players.map((p) => [p.id, p]));
   const prospect = !multiplayer && !practice && sides[0].find((p) => p.id === lockedPlayerId);
   const score = [
@@ -298,6 +300,7 @@ export function createMatch({
     releaseCue: null,
     shotGuide: null,
     practiceShooterId: practice ? sides[0][0].id : null,
+    ...(openCourt ? { openCourt: true } : {}),
     shotFeedback: null,
     awayShotFeedback: null,
     elapsed: 0,
@@ -881,10 +884,8 @@ export function createMatch({
       dunkStyle ? dunkAnim[dunkStyle] : dunk ? "dunk" : layup ? "layup" : "shoot",
       dunkStyle ? 0.68 : dunk ? 0.55 : layup ? 0.5 : 0.43,
     );
-    const side = 0.15 * p.shootingSide;
     const reach = layup ? 0.37 : 0.2;
-    state.ball.x = p.x + reach * Math.cos(p.heading) - side * Math.sin(p.heading);
-    state.ball.z = p.z + reach * Math.sin(p.heading) + side * Math.cos(p.heading);
+    placeBallAtHand(p, reach, 0.15);
     state.ball.y = dunkStyle ? 1.45 : dunk ? 2.52 : layup ? 2.28 : 2.15;
     offerBall(
       p,
@@ -978,11 +979,28 @@ export function createMatch({
     );
   }
 
-  function finishPractice() {
+  function finishPractice(f) {
+    if (openCourt) {
+      // Return the ball from where the attempt actually landed. The shooter
+      // can already be moving to a new spot while it drops and bounces back.
+      const range = distance(f.from, state.ball);
+      offerBall(
+        f.from,
+        "return",
+        f.from.x,
+        f.from.z,
+        1 + BALL_RADIUS,
+        RETURN_DROP_TIME + clamp(range / 14, 0.3, 1.5),
+        0.65,
+        { to: f.from },
+      );
+      return;
+    }
     state.phase = "practiceResult";
     flight = null;
     state.ball.holder = null;
     cancelCharge();
+    if (!f.blocked) netDrop = 0.83;
   }
 
   function finishShot(f) {
@@ -1023,8 +1041,7 @@ export function createMatch({
         },
       );
       if (practice) {
-        netDrop = 0.83;
-        finishPractice();
+        finishPractice(f);
         return;
       }
       if (endPending || state.seconds <= 0) finishPeriod();
@@ -1050,8 +1067,7 @@ export function createMatch({
       );
     }
     if (practice) {
-      finishPractice();
-      if (!f.blocked) netDrop = 0.83;
+      finishPractice(f);
       return;
     }
     if (endPending || state.seconds <= 0) {
@@ -1135,6 +1151,22 @@ export function createMatch({
     const f = flight;
     f.t += TICK;
     const t = clamp(f.t / f.duration, 0, 1);
+    if (f.kind === "return") {
+      const ball = state.ball;
+      if (f.t < RETURN_DROP_TIME) {
+        const drop = f.t / RETURN_DROP_TIME;
+        ball.y = f.sy - (f.sy - BALL_RADIUS) * (0.25 * drop + 0.75 * drop * drop);
+      } else {
+        const bounce = clamp((f.t - RETURN_DROP_TIME) / (f.duration - RETURN_DROP_TIME), 0, 1);
+        placeBallAtHand(f.to, 0.22, 0.37);
+        ball.x = f.sx + (ball.x - f.sx) * bounce;
+        ball.z = f.sz + (ball.z - f.sz) * bounce;
+        ball.y =
+          BALL_RADIUS + (f.ey - BALL_RADIUS) * bounce + 4 * f.arcHeight * bounce * (1 - bounce);
+      }
+      if (t === 1) catchBall(f.to);
+      return;
+    }
     if (f.kind === "pass") {
       f.ex = f.to.x;
       f.ez = f.to.z;
@@ -1322,11 +1354,13 @@ export function createMatch({
   function humanMover(p, controls, holder) {
     const input = inputs[p.team];
     const ownsPull =
-      input.pullOwner === p.id && (!pressureEnabled || input.pullCatch === state.catchId);
+      input.pullOwner === p.id &&
+      ((!pressureEnabled && !openCourt) || input.pullCatch === state.catchId);
     const x = clamp(Number(controls.x) || 0, -1, 1),
       z = clamp(Number(controls.z) || 0, -1, 1);
     if (
-      ((holder === p && state.ball.holder === p.id) ||
+      (openCourt ||
+        (holder === p && state.ball.holder === p.id) ||
         (p === prospect && state.possession === 0)) &&
       controls.action &&
       p.cooldown <= 0
@@ -1427,7 +1461,7 @@ export function createMatch({
       const gap = distance(p, d);
       if (gap < 1.0 && (d.x - p.x) * x + (d.z - p.z) * z > 0) speed *= 0.57;
     }
-    if (practice) {
+    if (practice && !openCourt) {
       movement(p, 0, 0, 0);
     } else if (
       heldCharge === p.id &&
@@ -1445,6 +1479,12 @@ export function createMatch({
     state.bounceAt = null;
   }
 
+  function placeBallAtHand(p, forward, side, angle = p.heading) {
+    const hand = side * p.shootingSide;
+    state.ball.x = p.x + Math.cos(angle) * forward - Math.sin(angle) * hand;
+    state.ball.z = p.z + Math.sin(angle) * forward + Math.cos(angle) * hand;
+  }
+
   function updateBall() {
     if (flight) {
       flightTick();
@@ -1452,12 +1492,10 @@ export function createMatch({
     }
     const p = byId.get(state.ball.holder);
     if (!p) return;
-    const hand = p.shootingSide;
     const gathering = heldCharge === p.id;
     const a = gathering ? Math.atan2(-p.z, rim(p.team).x - p.x) : p.heading;
     const side = gathering ? 0.15 : 0.37;
-    state.ball.x = p.x + Math.cos(a) * 0.22 - Math.sin(a) * side * hand;
-    state.ball.z = p.z + Math.sin(a) * 0.22 + Math.cos(a) * side * hand;
+    placeBallAtHand(p, 0.22, side, a);
     if (gathering || !assistedShooting) {
       resetDribble();
       const oldPhase = state.elapsed * (p.moving > 1.5 ? 10.5 : 7.8);

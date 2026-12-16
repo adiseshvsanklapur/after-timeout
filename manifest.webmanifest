@@ -27,6 +27,6 @@
   "shortcuts": [
     { "name": "Player career", "url": "./?mode=player" },
     { "name": "Today's comeback", "short_name": "Daily comeback", "url": "./?clutch=today" },
-    { "name": "Shootaround", "url": "./?mode=shootaround" }
+    { "name": "Shootaround", "url": "./?mode=shootaround&spot=open" }
   ]
 }

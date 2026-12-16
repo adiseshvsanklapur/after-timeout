@@ -95,7 +95,13 @@ export function signatureBall(style, t, player, flight) {
 // A score and the final horn can arrive in the same packet. Keep the precise
 // scoring event for the dead-ball pose, until the next possession begins.
 export function recentScore(state, time) {
-  if (state.phase === "live") return null;
+  if (state.phase === "live") {
+    // Open Court plays through a make while the ball drops and returns.
+    const score = state.lastEvent;
+    if (!state.openCourt || state.ball?.holder || score?.type !== "score") return null;
+    const age = time - score.time;
+    return age >= 0 && age <= 0.91 ? score : null;
+  }
   const events = state.events || [];
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i];

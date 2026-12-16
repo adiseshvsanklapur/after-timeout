@@ -65,6 +65,43 @@ test("camera eases a pass, holds a shot, and cuts once to the new attacking end"
   assert.ok(defense.x > 4 && defense.x < 5);
 });
 
+test("Open Court frames the shooter, rim and full arc through a backcourt heave", () => {
+  for (const z of [-7, 7]) {
+    const match = createMatch({ practiceSpot: { x: -13.5, z, openCourt: true }, seed: 27 });
+    const state = match.state;
+    assert.equal(state.openCourt, true);
+    const shooter = state.players.find((p) => p.id === state.controlled);
+    const { idealAim } = aimShotGuide(shooter, { power: 0.6, aim: 0 });
+    const pull = { power: 0.6, aim: idealAim };
+    let focus = trackPossession(state, null, 0);
+    match.update(1 / 60, { pullShot: { ...pull, phase: "aim" } });
+    match.update(1 / 60, { pullShot: { ...pull, phase: "release" } });
+    assert.equal(state.lastEvent.type, "shot");
+    for (let i = 0; i < 100; i++) {
+      match.update(1 / 60);
+      focus = trackPossession(state, focus, 1 / 60);
+      for (const [w, h] of [
+        [320, 568],
+        [667, 375],
+      ]) {
+        for (const high of [false, true]) {
+          const P = createCourtCamera(w, h, focus, focus.direction, high, state.openCourt);
+          for (const entity of [
+            P(shooter.x, 0, shooter.z),
+            P(12.4, 3.05, 0),
+            P(state.ball.x, state.ball.y, state.ball.z),
+          ]) {
+            assert.ok(
+              entity.x > 0 && entity.x < w && entity.y > 0 && entity.y < h,
+              JSON.stringify({ i, w, h, z, high, entity }),
+            );
+          }
+        }
+      }
+    }
+  }
+});
+
 test("draw guide follows the shooting-hand parabola and ends at the indicated rim-height crossing", () => {
   for (const dir of [1, -1]) {
     const P = createCourtCamera(390, 844, { x: 0, z: 3 * dir }, dir);

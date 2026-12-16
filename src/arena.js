@@ -76,7 +76,14 @@ function ellipse(ctx, x, y, rx, ry, color, angle = 0) {
 }
 // The horizontal basis always points to the ball handler's right. Positional
 // tracking never changes that basis, so the thumbstick stays camera-relative.
-export function createCourtCamera(width, height, focus, direction = 1, high = false) {
+export function createCourtCamera(
+  width,
+  height,
+  focus,
+  direction = 1,
+  high = false,
+  openCourt = false,
+) {
   const portrait = width / height < 0.95;
   const distance = high ? 13.5 : portrait ? 8.1 : 7.9;
   const eyeHeight = high ? 8.8 : portrait ? 5.9 : 5.2;
@@ -93,11 +100,16 @@ export function createCourtCamera(width, height, focus, direction = 1, high = fa
   const playerOffset = (side - eyeZ) / playerDepth;
   const rimOffset = -eyeZ / Math.max(2.4, ringDepth);
   const separation = Math.abs(playerOffset - rimOffset);
-  const focal = Math.min(
-    height * (high ? 1.1 : 1.14),
-    width * (portrait ? 1.72 : 1.48),
-    (width * 0.73) / Math.max(0.01, separation),
-  );
+  // Full-court practice heaves need headroom above the far hoop. Ease out
+  // from midcourt so gathering and releasing don't change the lens.
+  const backcourt = openCourt ? clamp((-direction * focus.x) / 13.52, 0, 1) : 0;
+  const focal =
+    (1 - 0.18 * backcourt) *
+    Math.min(
+      height * (high ? 1.1 : 1.14),
+      width * (portrait ? 1.72 : 1.48),
+      (width * 0.73) / Math.max(0.01, separation),
+    );
   const left = Math.min(playerOffset, rimOffset) * focal;
   const right = Math.max(playerOffset, rimOffset) * focal;
   const cx = clamp(
@@ -138,7 +150,11 @@ export function trackPossession(state, previous, seconds, steady = false, time =
   const ball = state.ball || holder || selected || { x: 0, z: 0 };
   let x = holder?.x ?? ball.x,
     z = holder?.z ?? ball.z;
-  if (!holder && (basket || (previous && previous.direction === direction))) {
+  if (state.openCourt && selected) {
+    // The next ball comes back to this player, even on a full-court shot.
+    x = selected.x;
+    z = selected.z;
+  } else if (!holder && (basket || (previous && previous.direction === direction))) {
     // Keep the shooter and basket in the same shot as the ball flies. Passes
     // are allowed to lead the tracking point into the receiver's space.
     if (
@@ -1153,7 +1169,7 @@ export function createArena(canvas) {
     lastState = state;
     lastTime = time;
     const dir = focus.direction,
-      P = createCourtCamera(w, h, focus, dir, high);
+      P = createCourtCamera(w, h, focus, dir, high, state.openCourt);
     paintScenery(ctx, P, w, h, floors[dir === 1 ? 0 : 1], wall, low);
     const key = (home.short || home.name) + "/" + (away.short || away.name);
     if (key !== kitKey) {

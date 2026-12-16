@@ -365,6 +365,81 @@ test("a made ball travels down through the rim before the next inbound", () => {
   assert.equal(m.state.ball.holder, null);
 });
 
+test("Open Court lets one guard dribble and drive across the court without an opponent or clocks", () => {
+  const m = fixture({ practiceSpot: { x: 4.9, z: 0, openCourt: true } });
+  const s = m.state,
+    p = controlled(m);
+  const clocks = [s.seconds, s.shotClock];
+  const others = s.players.filter((player) => player !== p);
+  const benches = others.map(({ x, z }) => [x, z]);
+  assert.equal(s.practiceShooterId, p.id);
+  ticks(m, 28, { z: 1 });
+  assert.ok(p.z > 2);
+  assert.ok(s.bounceAt > 0);
+  ticks(m, 1, { x: 1, action: true, pass: true, screen: true });
+  assert.ok(p.burst > 0);
+  assert.equal(s.playCall.available, false);
+  ticks(m, 400, { x: -1, z: -1, sprint: true });
+  assert.deepEqual([p.x, p.z], [-13.52, -7.03]);
+  ticks(m, 400, { x: 1, z: 1, sprint: true });
+  assert.deepEqual([p.x, p.z], [13.52, 7.03]);
+  assert.deepEqual(
+    others.map(({ x, z }) => [x, z]),
+    benches,
+  );
+  assert.deepEqual([s.seconds, s.shotClock], clocks);
+  assert.equal(s.ball.holder, p.id);
+  assert.deepEqual(
+    s.events.map((e) => e.type),
+    ["tip"],
+  );
+});
+
+test("Open Court returns misses and makes to a moving shooter who can immediately shoot again", () => {
+  const m = fixture({
+    seed: 2,
+    difficulty: "easy",
+    practiceSpot: { x: 4.9, z: 0, openCourt: true },
+  });
+  const s = m.state,
+    p = controlled(m),
+    firstCatch = s.catchId;
+  const shoot = (kind, aim) => ticks(m, 1, { pullShot: { phase: "release", kind, power: 1, aim } });
+  shoot("jump", 1);
+  assert.equal(s.lastEvent.aimGrade, "wide");
+  assert.equal(s.lastEvent.points, 3);
+  until(m, (s) => s.lastEvent.type === "miss", 90, { x: 1 });
+  const rimX = p.x,
+    height = s.ball.y;
+  assert.ok(rimX > 8);
+  ticks(m, 1, { x: 1, action: true });
+  assert.ok(p.burst > 0);
+  ticks(m, 19, { x: 1 });
+  assert.ok(s.ball.y < height);
+  assert.equal(s.ball.holder, null);
+  until(m, (s) => s.ball.holder === p.id, 120, { x: 1 });
+  assert.ok(p.x > rimX + 2);
+  assert.equal(s.catchId, firstCatch + 1);
+  assert.ok(Math.hypot(s.ball.x - p.x, s.ball.z - p.z) < 0.5);
+  assert.equal(shotMode(p), "dunk");
+  shoot("dunk", 0);
+  assert.equal(s.lastEvent.dunkStyle, "tomahawk");
+  assert.equal(s.lastEvent.highlight, undefined);
+  until(m, (s) => s.lastEvent.type === "score", 90);
+  const landing = p.x;
+  until(m, (s) => s.ball.holder === p.id, 120, { x: -1 });
+  assert.ok(p.x < landing - 2);
+  assert.equal(s.catchId, firstCatch + 2);
+  assert.equal(shotMode(p), "jump");
+  shoot("jump", 0);
+  assert.equal(s.lastEvent.type, "shot");
+  assert.equal(p.fga, 3);
+  assert.equal(p.fgm, 1);
+  assert.equal(p.assists, 0);
+  assert.equal(p.rebounds, 0);
+  assert.deepEqual(s.score, [2, 0]);
+});
+
 test("one comfortable straight pull finds the rim from every practice spot", () => {
   for (const x of [10.05, 7.5, 4.2, -1]) {
     const m = fixture({ practiceSpot: { x, z: 0 } });

@@ -87,8 +87,8 @@
                 ></span>
                 <span class="modeArrow" aria-hidden="true">→</span>
               </a>
-              <a class="modeMain" data-act="practice" href="?mode=shootaround">
-                <span><b>Shootaround</b><small>Practice jumpers and dunks</small></span>
+              <a class="modeMain" data-act="practice" href="?mode=shootaround&amp;spot=open">
+                <span><b>Shootaround</b><small>Open Court and shooting drills</small></span>
                 <span class="modeArrow" aria-hidden="true">→</span>
               </a>
             </nav>
@@ -121,7 +121,8 @@
                 <span id="practiceTitle">Shootaround</span
                 ><b id="practiceLine" aria-live="polite">0 / 0 made</b>
               </div>
-              <select id="practiceSpot" aria-label="Shooting spot">
+              <select id="practiceSpot" aria-label="Shootaround mode">
+                <option value="open">Open Court</option>
                 <option value="rim">Close jumper</option>
                 <option value="elbow">Elbow jumper</option>
                 <option value="wing">Wing three</option>
@@ -236,7 +237,7 @@
           <div class="desktopHelp">
             <span><kbd>Mouse</kbd><b id="shootHint">Drag back &amp; release</b></span
             ><span><kbd>WASD</kbd><b>Move &amp; aim</b></span
-            ><span><kbd>J</kbd><b id="passHint">Pass</b></span
+            ><span class="passKey"><kbd>J</kbd><b id="passHint">Pass</b></span
             ><span><kbd>L</kbd><b id="driveHint">Drive</b></span>
           </div>
           <button class="textButton" data-act="controls">All controls ↗</button>

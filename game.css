@@ -970,11 +970,12 @@ kbd {
 .leftHanded .rightTools {
   flex-direction: row-reverse;
 }
-.inPractice #stick,
-.inPractice .desktopHelp > span:not(:first-child) {
+.inPractice:not(.inOpenCourt) #stick,
+.inPractice:not(.inOpenCourt) .desktopHelp > span:not(:first-child),
+.inOpenCourt .desktopHelp .passKey {
   display: none;
 }
-.inPractice #touchControls {
+.inPractice:not(.inOpenCourt) #touchControls {
   justify-content: flex-end;
 }
 #touchControls .stick,

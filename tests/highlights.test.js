@@ -140,6 +140,35 @@ test("a look-away is visible on eligible misses too; a clutch celebration waits 
   assert.deepEqual(seen, new Set(["score", "miss"]));
 });
 
+test("Open Court keeps the Eastbay landing and net response while the shooter runs back out", () => {
+  const m = build(1, {
+    multiplayer: false,
+    difficulty: "easy",
+    practiceSpot: { x: 11.1, z: 0, openCourt: true },
+  });
+  tick(m, { pullShot: { kind: "dunk", phase: "release", power: 1, aim: 1 } });
+  const score = result(m);
+  const s = m.state,
+    p = handler(m),
+    landing = p.x;
+  assert.equal(score.type, "score");
+  assert.equal(score.highlight, "eastbay");
+  assert.equal(recentScore(s, s.elapsed), score);
+  let track = trackPossession(s, null, 0);
+  for (let i = 0; i < 60 && !s.ball.holder; i++) {
+    tick(m, { x: -1, sprint: true });
+    track = trackPossession(s, track, 1 / 60);
+    assert.equal(track.direction, 1);
+    assert.ok(Math.abs(track.x - p.x) < 1);
+    if (i === 20) {
+      assert.equal(recentScore(s, s.elapsed), score);
+      assert.ok(p.x < landing - 2);
+    }
+  }
+  assert.equal(s.ball.holder, p.id);
+  assert.equal(recentScore(s, s.elapsed), null);
+});
+
 test("a final horn preserves the scoring pose for the short presentation window", () => {
   const score = { type: "score", time: 10, team: 1, playerId: "away", celebration: "nightNight" };
   const frame = { phase: "final", events: [score, { type: "final", time: 10, team: 1 }] };
