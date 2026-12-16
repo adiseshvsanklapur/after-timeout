@@ -17,6 +17,7 @@ import {
   recordResult,
   startNextSeason,
   saveFranchise,
+  replaceFranchise,
   loadFranchise,
 } from "../src/franchise.js";
 
@@ -305,4 +306,41 @@ test("a released v1 championship save retains every result, award, upgrade and l
   const first = nextFixture(createFranchise("highrail", 71));
   assert.equal(canonicalFixtureId("sacramento-71-1-regular-0-longbeach-sacramento"), first.id);
   assert.equal(first.seed, 627072874);
+});
+
+test("replacing a franchise keeps other modes intact and stale sessions cannot restore the old club", () => {
+  const slot = memoryStorage();
+  const first = createFranchise("backspin", 112);
+  const replacement = createFranchise("upshift", 113);
+  slot.setItem("rimwake.player.v1", "untouched");
+  assert.equal(replaceFranchise(slot, null, first), "saved");
+  const changed = trainPlayer(first, first.rotation[0], "shoot");
+  assert.ok(saveFranchise(slot, changed));
+  assert.equal(replaceFranchise(slot, first, replacement), "stale");
+  assert.deepEqual(loadFranchise(slot), changed);
+  assert.equal(replaceFranchise(slot, changed, replacement), "saved");
+  assert.deepEqual(loadFranchise(slot), replacement);
+  assert.equal(slot.getItem("rimwake.player.v1"), "untouched");
+  assert.equal(saveFranchise(slot, play(changed, true)), false);
+  assert.equal(replaceFranchise(slot, changed, createFranchise("upshift", 114)), "stale");
+  assert.deepEqual(loadFranchise(slot), replacement);
+  assert.equal(replaceFranchise(null, replacement, first), "unavailable");
+});
+
+test("restart replaces a migrated legacy slot and a failed write preserves the current club", () => {
+  const slot = memoryStorage();
+  const legacy = readFileSync(new URL("./fixtures/franchise-v1.json", import.meta.url), "utf8");
+  slot.setItem(LEGACY_FRANCHISE_SAVE_KEY, legacy);
+  const previous = loadFranchise(slot),
+    next = createFranchise("ripline", 722);
+  const denied = {
+    getItem: slot.getItem,
+    setItem() {
+      throw Error("quota");
+    },
+  };
+  assert.equal(replaceFranchise(denied, previous, next), "unavailable");
+  assert.deepEqual(loadFranchise(slot), previous);
+  assert.equal(replaceFranchise(slot, previous, next), "saved");
+  assert.deepEqual(loadFranchise(slot), next);
 });

@@ -29,7 +29,12 @@ export function guestControl(input, view) {
     z: input.z,
     keys: inputKeys.reduce((bits, k, i) => bits | (input[k] ? 1 << i : 0), 0),
     pull: pull
-      ? [pull.phase, pull.power, pull.aim, ...(pull.kind === "dunk" ? ["dunk"] : [])]
+      ? [
+          pull.phase,
+          pull.power,
+          pull.aim,
+          ...(pull.kind === "dunk" || pull.kind === "layup" ? [pull.kind] : []),
+        ]
       : null,
     aim: aim ? [aim.x, aim.z] : null,
   };
@@ -45,13 +50,13 @@ function validControl(m) {
     axis(m.z) &&
     integer(m.keys) &&
     m.keys < 512 &&
-    (m.heldMs === undefined || (integer(m.heldMs) && m.heldMs <= maxControlAge)) &&
+    (m.heldMs === undefined || (number(m.heldMs) && m.heldMs >= 0 && m.heldMs <= maxGatherMs)) &&
     maybe(m.aim, (v) => pair(v, axis)) &&
     maybe(
       m.pull,
       (v) =>
         Array.isArray(v) &&
-        (v.length === 3 || (v.length === 4 && v[3] === "dunk")) &&
+        (v.length === 3 || (v.length === 4 && ["dunk", "layup"].includes(v[3]))) &&
         ["aim", "release"].includes(v[0]) &&
         axis(v[1]) &&
         v[1] >= 0 &&
@@ -62,6 +67,7 @@ function validControl(m) {
 
 const guestQueueLimit = 12;
 const maxControlAge = 650;
+const maxGatherMs = 2100;
 const shotKey = 1 << inputKeys.indexOf("shoot");
 const cancelKey = 1 << inputKeys.indexOf("cancelShot");
 const edgeMask = inputKeys.reduce(
@@ -125,16 +131,10 @@ export function createGuestSender(send) {
       const previousKind = gatherKind(previous);
       const kind = gatherKind(packet);
       if (kind && kind !== previousKind) started = now;
-      if (
-        previousKind &&
-        !kind &&
-        !(packet.keys & cancelKey) &&
-        (packet.pull?.[0] === "release" || previousKind === "key")
-      ) {
-        // Six hundred and fifty milliseconds covers every ideal release.
-        // Longer holds use the host's ordinary late/pressure rules.
-        const duration = Math.max(0, Math.round(now - started));
-        if (duration <= maxControlAge) packet.heldMs = duration;
+      if (previousKind === "key" && !kind && !(packet.keys & cancelKey) && !packet.pull) {
+        // The final key duration reconstructs the strength the guest saw.
+        // A touch release already carries the exact final thumb position.
+        packet.heldMs = Math.min(maxGatherMs, Math.max(0, now - started));
       }
       const edge = isControlEdge(packet, previous);
       previous = packet;
@@ -163,13 +163,11 @@ export function createRemoteControls() {
   let queue = [],
     last = null,
     received = null,
-    appliedSince = 0,
     seen = 0;
   function clear() {
     queue = [];
     last = null;
     received = null;
-    appliedSince = 0;
   }
   return {
     push(m, now) {
@@ -185,35 +183,18 @@ export function createRemoteControls() {
         return cancel ? { cancelShot: true } : {};
       }
       while (queue.length && now - queue[0].at > maxControlAge) queue.shift();
-      const waiting = queue[0]?.packet;
       const previousKind = gatherKind(last);
-      const elapsed = (state.elapsed - appliedSince) * 1000;
-      // A reliable channel may deliver an entire gesture in one batch. The
-      // host still plays every gather tick, including its exposure to steals.
-      // Each read drives one authoritative tick. An on-time release proceeds
-      // immediately. Compact queued samples may only extend an actual gather.
-      const matchingLift =
-        previousKind === "key"
-          ? waiting && !gatherKind(waiting)
-          : waiting?.pull?.[0] === "release" && (waiting.pull[3] ?? "jump") === previousKind;
-      const delayLift =
-        waiting?.heldMs > elapsed + 9 &&
-        matchingLift &&
-        sameCatch(waiting, state) &&
-        state.phase === "live" &&
-        state.possession === 1 &&
-        state.ball.holder === state.awayControlled &&
-        state.releaseCue &&
-        (previousKind === "key" || state.releaseCue.mode === previousKind);
-      const next = delayLift ? null : queue.shift()?.packet;
-      if (next) {
-        if (
-          gatherKind(next) &&
-          (!last || !sameCatch(last, next) || gatherKind(next) !== previousKind)
-        )
-          appliedSince = state.elapsed;
-        last = next;
-      }
+      const next = queue.shift()?.packet;
+      // A congested channel may deliver both edges together. Use the guest's
+      // observed lift strength, but resolve contact and possession on the host.
+      const keyLift =
+        previousKind === "key" &&
+        next &&
+        sameCatch(last, next) &&
+        !gatherKind(next) &&
+        !next.pull &&
+        !(next.keys & cancelKey);
+      if (next) last = next;
       if (!last) return {};
       const c = { x: last.x, z: last.z };
       const samePlay =
@@ -232,8 +213,9 @@ export function createRemoteControls() {
             phase: last.pull[0],
             power: last.pull[1],
             aim: last.pull[2],
-            ...(last.pull[3] ? { kind: "dunk" } : {}),
+            ...(last.pull[3] ? { kind: last.pull[3] } : {}),
           };
+        if (keyLift && next.heldMs !== undefined) c.keyReleaseSeconds = next.heldMs / 1000;
       }
       return screenToCourt(c, state.possession);
     },
@@ -272,6 +254,8 @@ const guideNumbers = [
   "arcHeight",
 ];
 const round = (v) => Math.round(v * 1000) / 1000;
+// The guest's meter uses these values at their original precision.
+const gradingFields = new Set(["x", "z", "actionTimer"]);
 export function courtPacket(s, afterEvent) {
   return {
     t: "court",
@@ -283,8 +267,9 @@ export function courtPacket(s, afterEvent) {
     controlled: s.controlled,
     score: s.score,
     catchId: s.catchId,
-    elapsed: round(s.elapsed),
-    bounceAt: s.bounceAt == null ? null : round(s.bounceAt),
+    elapsed: s.elapsed,
+    bounceAt: s.bounceAt ?? null,
+    assistCatchAt: s.assistCatchAt ?? null,
     ball: { x: round(s.ball.x), y: round(s.ball.y), z: round(s.ball.z), holder: s.ball.holder },
     shotPower: s.shotPower,
     shotGuide: s.shotGuide,
@@ -293,7 +278,11 @@ export function courtPacket(s, afterEvent) {
     shotFeedback: s.shotFeedback,
     playCall: s.playCall,
     chemistry: s.chemistry,
-    players: s.players.map((p) => [p.id, p.anim, ...playerNumbers.map((k) => round(p[k]))]),
+    players: s.players.map((p) => [
+      p.id,
+      p.anim,
+      ...playerNumbers.map((k) => (gradingFields.has(k) ? p[k] : round(p[k]))),
+    ]),
     events: s.events.filter((e) => e.id > afterEvent).slice(-32),
   };
 }
@@ -313,6 +302,7 @@ export function applyCourt(s, m) {
     !number(m.elapsed) ||
     m.elapsed < s.elapsed - 0.001 ||
     !maybe(m.bounceAt, (time) => number(time) && time >= 0 && time <= m.elapsed) ||
+    !maybe(m.assistCatchAt, (time) => number(time) && time >= 0 && time <= m.elapsed) ||
     !m.ball ||
     !["x", "y", "z"].every((k) => number(m.ball[k]))
   )
@@ -342,8 +332,10 @@ export function applyCourt(s, m) {
       m.releaseCue,
       (c) =>
         c &&
-        ["jump", "dunk"].includes(c.mode) &&
+        ["jump", "layup", "dunk"].includes(c.mode) &&
         ["rising", "set", "late"].includes(c.phase) &&
+        ["blocked", "aligned", "ready"].every((key) => typeof c[key] === "boolean") &&
+        shortText(c.reason) &&
         [c.progress, c.start, c.end].every((v) => axis(v) && v >= 0) &&
         c.start < c.end,
     ) ||
@@ -398,6 +390,7 @@ export function applyCourt(s, m) {
     "catchId",
     "elapsed",
     "bounceAt",
+    "assistCatchAt",
     "ball",
     "shotPower",
     "shotGuide",

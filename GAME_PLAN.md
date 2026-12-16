@@ -1,5 +1,25 @@
 # Rimwake · Product and release plan
 
+## Skill shooting and career menus
+
+| Priority | Game design | Acceptance test |
+| --- | --- | --- |
+| 1. Trust the release | The line on the court shows aim. A marker on a visible band shows release strength. Touch controls use the distance of the actual stroke, so a player can hold a good position and lift. Keyboard controls move the marker while the key is held. The same function drives the preview and the outcome. | Repeat an open centered layup, jumper and dunk across different match seeds. The same court state and release must give the same result. Move the thumb outside the band, aim wide, and challenge a release with a defender. Check the explanation for each outcome. |
+| 2. Choose the finish | At the rim, down selects a layup and up selects a dunk. The first deliberate motion locks the finish. A layup gets the widest release window. Quick strokes, returning to cancel, shooting near a screen edge, and driving into the paint must work on phones. | Make both finishes from the same spot, alternate hands, change difficulty, retry after a miss, and produce a signature dunk with the same visible meter. Check mouse, keyboard, touch and guest controls. |
+| 3. Make difficulty readable | Easy, Medium and Hard change the width of the scoring window. Longer shots and a defender closing in should have consequences the player can see before release. The feedback after a miss should identify the input to change. | Compare the same aim and strength on the three settings. Check very short taps, full extension, a last-frame correction and a contested release. Verify solo practice, career and competitive play use the same rules. |
+| 4. Bring the arena into the menus | Keep the existing home layout. Use sky blue on midnight navy for the active selection, jersey trim, control ring and release band. Keep the ball and hoop orange. Club select leads into a matchup with a single play or resume action. Player Career has distinct play, progress and locker screens. | Inspect at 320 and 390 pixels wide and on desktop. Start and resume a fixture, train a starter, create a guard, finish a combine, see the draft pick and take the next appearance. |
+| 5. Let players start over | Offer separate restarts for Franchise and Player Career. Stage the replacement before asking for confirmation. Name the existing save in that confirmation. Recheck the save before the replacement is committed. | Cancel at creation and confirmation, refresh, then confirm. The chosen mode starts fresh. The other career and the Signature book retain their progress. An older tab cannot overwrite the new save. |
+| 6. Ship the same game everywhere | Migrate unfinished franchise games at their saved tick. Give the guest the same gesture and grade as the host. Update the downloadable and offline versions alongside the hosted game. | Replay a historical checkpoint, connect two browsers, complete actual touch finishes, reopen the installed game offline, and verify the public release. |
+
+The design review identified three ways this could feel unfair even with deterministic scoring. The displayed band must use the final finger sample, a defender's block must be visible, and the release strength needed for each collectible dunk must be reachable. Those cases belong in the release checks alongside ordinary makes.
+
+### Release playtests
+
+- On Medium, a centered open layup, three and dunk each went in on 100 of 100 seeds. The same short release missed on all 100 seeds for each shot. A defender jumping into range blocked all 100 matched attempts of each type.
+- An independent review checked 450 fractional pull strengths and angles near the scoring boundary. The live preview, Franchise simulation and saved replay agreed. A later defensive jump immediately named the blocker in the shooter's feedback.
+- Chrome at 320 × 568 and 390 × 844 registered both finishes from the same spot, a short dunk, a sideways layup and a wing three corrected mid-drag. Desktop checks used keyboard, mouse and two button-only activations. Two connected browsers agreed on a guest layup and tomahawk.
+- A partially completed combine survived a cancelled restart. Nine attempts reached the draft and the player's locker. A confirmed Franchise restart cleared its unfinished fixture and preserved the player save. A stale confirmation in a second tab could not replace the newer save.
+
 ## Version 0.8 · Aim, draft and signature plays
 
 ### Build order and acceptance criteria

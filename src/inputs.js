@@ -1,4 +1,3 @@
-import { pullShotGuide } from "./engine.js";
 import { measurePass, measurePull, shotTravel } from "./gesture.js";
 
 const BINDINGS = new Map([
@@ -66,6 +65,7 @@ export function createInputs({
   const grip = touchRoot.querySelector('[data-input="shoot"]');
   let edges = neutral();
   let keyTap = false,
+    keyStartSprint = false,
     keyOwner = null,
     cancelKeyShot = false,
     stickId = null,
@@ -84,6 +84,8 @@ export function createInputs({
     if (action === "shoot" && getPossession() === 0) {
       const owner = getShooterId();
       if (drawing || owner == null) return;
+      if (keyOwner == null)
+        keyStartSprint = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight");
       keyShots.add(source);
       keyOwner = owner;
       keyTap = true;
@@ -168,9 +170,10 @@ export function createInputs({
     const preferred = parseFloat(
       win.getComputedStyle(grip || element).getPropertyValue("--draw-travel"),
     );
-    const kind = getShotMode() === "dunk" ? "dunk" : "jump";
-    const travel = shotTravel(preferred, e.clientY, win.innerHeight, kind);
-    if (travel < 15) return;
+    const atRim = getShotMode() === "dunk";
+    const downTravel = shotTravel(preferred, e.clientY, win.innerHeight);
+    const upTravel = atRim ? shotTravel(preferred, e.clientY, win.innerHeight, "dunk") : 0;
+    if (Math.max(downTravel, upTravel) < 15) return;
     capture(e, element);
     // Starting a drag replaces any held keyboard shot without releasing it.
     cancelKeyShot ||= keyOwner != null;
@@ -180,7 +183,16 @@ export function createInputs({
     drawing = {
       id: e.pointerId,
       owner,
-      value: measurePull(e.clientX, e.clientY, e.clientX, e.clientY, travel, kind),
+      downTravel,
+      upTravel,
+      value: measurePull(
+        e.clientX,
+        e.clientY,
+        e.clientX,
+        e.clientY,
+        downTravel,
+        atRim ? "finish" : "jump",
+      ),
     };
   }
 
@@ -229,11 +241,12 @@ export function createInputs({
   }
 
   function shotCommand(gesture, phase) {
-    const { kind, power, aim, armed } = gesture.value;
-    // Once the grip says lift, a short straight flick has enough power for
-    // the shot. Keep the full upward range for choosing a dunk style.
-    const sample = { phase, power: armed ? Math.max(power, pullShotGuide().target) : power, aim };
-    if (kind === "dunk") sample.kind = "dunk";
+    const { kind, power, aim } = gesture.value;
+    // Plant the feet while the thumb chooses its first direction at the rim.
+    // A zero-reach gather can become a dunk and can never release by itself.
+    if (kind === "finish") return { phase: "aim", power: 0, aim: 0, kind: "layup" };
+    const sample = { phase, power, aim };
+    if (kind !== "jump") sample.kind = kind;
     return sample;
   }
 
@@ -245,8 +258,25 @@ export function createInputs({
         drop(e.pointerId);
         return;
       }
-      const { originX, originY, travel, kind } = drawing.value;
-      drawing.value = measurePull(originX, originY, e.clientX, e.clientY, travel, kind);
+      const { originX, originY, kind, travel } = drawing.value;
+      if (kind === "finish") {
+        const dunk = e.clientY < originY;
+        const reach = dunk ? drawing.upTravel : drawing.downTravel;
+        const pull = measurePull(
+          originX,
+          originY,
+          e.clientX,
+          e.clientY,
+          reach,
+          dunk ? "dunk" : "layup",
+        );
+        // Wait for a deliberate direction, then keep that choice for this stroke.
+        // Drifting through the grip cancels it instead of reversing the finish.
+        drawing.value =
+          pull.armed && reach >= 15 ? pull : { ...pull, kind: "finish", armed: false };
+      } else {
+        drawing.value = measurePull(originX, originY, e.clientX, e.clientY, travel, kind);
+      }
     } else if (e.pointerId === passing?.id) {
       if (!valid(passing)) {
         drop(e.pointerId);
@@ -275,10 +305,10 @@ export function createInputs({
   listen(touchRoot, "click", (e) => {
     const button = e.target.closest?.("[data-input]");
     if (!button || e.detail !== 0 || !isActive()) return;
-    // Assistive activation can arrive without a pointer. Keep the keyboard
-    // shot path usable; physical clicks and drags are handled above.
+    // Switches and screen readers can activate a button without a pointer
+    // or keyup. Two activations give the player control of the release.
+    if (button.dataset.input === "shoot" && keyShots.delete("activation")) return;
     press(button.dataset.input, "activation");
-    keyShots.delete("activation");
   });
 
   function clear() {
@@ -320,10 +350,11 @@ export function createInputs({
       x: x / scale,
       z: z / scale,
       shoot: !cancelKeyShot && (keyTap || keyShots.size > 0),
-      sprint:
-        heldKeys.has("ShiftLeft") ||
-        heldKeys.has("ShiftRight") ||
-        Math.hypot(stickX, stickZ) > 0.88,
+      sprint: keyTap
+        ? keyStartSprint
+        : heldKeys.has("ShiftLeft") ||
+          heldKeys.has("ShiftRight") ||
+          Math.hypot(stickX, stickZ) > 0.88,
     };
     if (cancelKeyShot) result.cancelShot = true;
     cancelKeyShot = false;
@@ -346,6 +377,7 @@ export function createInputs({
     poll,
     clear,
     getPullGesture: () => (valid(drawing) ? drawing.value : null),
+    isActivationHeld: () => keyShots.has("activation"),
     getPassGesture: () => (valid(passing) ? passing.value : null),
     destroy() {
       clear();

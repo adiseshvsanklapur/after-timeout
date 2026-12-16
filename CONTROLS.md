@@ -1,6 +1,20 @@
 # Rimwake · Shooting and portrait controls
 
-## Steerable shooting, version 0.8
+## Skill shooting in version 0.10
+
+| Position | Touch or mouse | Keyboard |
+| --- | --- | --- |
+| At the rim | Pull down for a layup. Swipe up for a dunk. The first deliberate vertical motion selects the finish. | K or Space starts a layup. Hold Shift as you start K or Space for a dunk. |
+| Outside the rim | Pull down. Steer opposite the desired direction until the crosshair is centered. Ease back if you pull too far. | Hold K or Space to raise the marker. Use left/right to steer. |
+| Release | Lift when the white marker is in the blue band and the label reads **Release**. Move back to the origin to cancel a touch attempt. | Let go of the shooting key inside the band. |
+
+The first touch of the grip starts a gather. Unhurried practice is available in Shootaround. In a live game the defense can take the ball from a player holding it too long. A timed defensive jump close enough to reach the ball can block a release. Difficulty, range, the athlete’s ratings and defensive spacing affect the visible band. A centered, in-band open release scores on any match seed. Fresh-catch chemistry widens the window for open jumpers. The CPU retains its own scoring model.
+
+For a two-hand dunk, use a straight upward swipe into the band. Full straight extension reaches a tomahawk. A diagonal stroke can reach the reverse, and specific catch and drive sequences unlock signature variations. [Practice layups and dunks](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk).
+
+Previously saved Franchise inputs replay with the rules that were active when you recorded them. New play uses the current release rule.
+
+## Earlier steerable shooting, version 0.8
 
 Pull down to gather. Slide your thumb right to send the projected shot left. Slide left to send it right. The dotted arc ends in a crosshair at hoop height. Its position changes throughout the drag. Center the mint diamond over the orange rim and lift. Slide your thumb back to its starting point to cancel. Shot depth is assisted so you can concentrate on direction. On a keyboard, hold K or Space and use left/right to steer the crosshair directly.
 

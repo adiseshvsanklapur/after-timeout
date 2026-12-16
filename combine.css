@@ -1,18 +1,15 @@
-body:has(.playerRoom:not([hidden])) {
-  background: var(--ink);
-}
 .playerRoom {
   color: var(--paper);
   color-scheme: dark;
   overflow-wrap: anywhere;
   margin: 0 auto;
-  max-width: 800px;
+  max-width: 880px;
   min-height: calc(100svh - 62px);
-  padding: clamp(24px, 5vw, 58px) max(18px, env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  padding: clamp(20px, 4vw, 40px) max(clamp(16px, 4vw, 42px), env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 42px), env(safe-area-inset-left));
 }
 .playerRoom :focus-visible {
-  outline: 2px solid var(--mint);
+  outline: 2px solid var(--career-blue);
   outline-offset: 3px;
 }
 .playerRoom h1,
@@ -34,7 +31,7 @@ body:has(.playerRoom:not([hidden])) {
   margin: 0.13em 0;
 }
 .playerKicker {
-  color: var(--mint);
+  color: var(--career-blue);
   font: 720 0.7rem/1.4 var(--display);
   letter-spacing: 0.13em;
   text-transform: uppercase;
@@ -58,7 +55,7 @@ body:has(.playerRoom:not([hidden])) {
 .playerForm {
   display: grid;
   gap: 20px;
-  max-width: 540px;
+  max-width: 100%;
 }
 .playerForm > label,
 .playerForm legend {
@@ -74,15 +71,15 @@ body:has(.playerRoom:not([hidden])) {
   box-sizing: border-box;
   width: 100%;
   border-radius: 5px;
-  border: 1px solid #64786a;
+  border: 1px solid #526d86;
   padding: 11px 12px;
-  background: #1a2a23;
+  background: #112033;
   color: var(--paper);
   font: inherit;
   font-size: 16px;
 }
 .playerForm input::placeholder {
-  color: #a3b4a8;
+  color: #aec3d7;
 }
 .playerForm fieldset {
   display: grid;
@@ -99,11 +96,11 @@ body:has(.playerRoom:not([hidden])) {
   gap: 12px;
   align-items: center;
   padding: 8px;
-  border-bottom: 1px solid #415348;
+  border-bottom: 1px solid var(--career-line);
   cursor: pointer;
 }
 .buildChoice input {
-  accent-color: var(--mint);
+  accent-color: var(--career-blue);
 }
 .buildChoice span,
 .plateRow > div {
@@ -125,21 +122,21 @@ body:has(.playerRoom:not([hidden])) {
   padding: 10px 17px;
   border: 0;
   border-radius: 5px;
-  background: var(--mint);
+  background: var(--career-blue);
   color: var(--ink);
   font: 750 0.94rem/1.1 var(--display);
   justify-self: start;
 }
 .playerAction:hover {
-  background: #d8ffe4;
+  background: #bde6ff;
 }
 .playerFixture {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(120deg, #243b30, #182a22);
-  border: 1px solid #466151;
-  border-radius: 8px;
+  background: linear-gradient(120deg, #264b68, #14263a);
+  border: 1px solid #42617a;
+  border-radius: 2px;
   padding: clamp(18px, 3vw, 29px);
 }
 .playerFixture::after {
@@ -150,7 +147,7 @@ body:has(.playerRoom:not([hidden])) {
   right: -105px;
   width: 210px;
   height: 210px;
-  border: 1px solid #adeec120;
+  border: 1px solid #afdfff25;
   border-radius: 50%;
   transform: translateY(-50%);
 }
@@ -186,7 +183,7 @@ body:has(.playerRoom:not([hidden])) {
   align-items: center;
   justify-content: space-between;
   padding: 11px 0;
-  border-bottom: 1px solid #405346;
+  border-bottom: 1px solid var(--career-line);
 }
 .combineMarks {
   display: flex;
@@ -198,16 +195,16 @@ body:has(.playerRoom:not([hidden])) {
   height: 20px;
   width: 20px;
   border-radius: 50%;
-  background: #283b2f;
+  background: #233951;
   font: 700 0.9rem var(--score);
 }
 .combineMarks i[data-made="true"] {
-  color: var(--mint);
+  color: var(--career-blue);
 }
 .wornPlate {
   display: inline-block;
   margin-left: 7px;
-  color: var(--mint);
+  color: var(--career-blue);
   font: 700 0.72rem var(--display);
 }
 .rankLine {
@@ -226,21 +223,21 @@ body:has(.playerRoom:not([hidden])) {
   height: 7px;
   border: 0;
   border-radius: 5px;
-  background: #35463b;
+  background: #293f54;
   margin: 8px 0;
-  accent-color: var(--mint);
+  accent-color: var(--career-blue);
 }
 .playerProgress progress::-webkit-progress-bar {
-  background: #35463b;
+  background: #293f54;
   border-radius: 5px;
 }
 .playerProgress progress::-webkit-progress-value {
-  background: var(--mint);
+  background: var(--career-blue);
   border-radius: 5px;
 }
 .playerRoom .careerStats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
   gap: 8px;
   margin: 15px 0 8px;
 }
@@ -253,25 +250,20 @@ body:has(.playerRoom:not([hidden])) {
   font: 700 1.55rem/1.1 var(--score);
 }
 .playerLocker {
-  border-top: 1px solid #415348;
+  border-top: 1px solid var(--career-line);
   margin-top: 17px;
 }
-.playerLocker summary {
-  padding: 15px 0;
-  cursor: pointer;
-  font: 700 0.9rem var(--display);
-}
 .plateButton {
-  border: 1px solid #526e5b;
+  border: 1px solid #43617c;
   border-radius: 5px;
   min-height: 44px;
   padding: 6px 12px;
-  background: #23362a;
-  color: var(--mint);
+  background: #1d3046;
+  color: var(--career-blue);
 }
 .playerFoot {
   margin-top: 20px;
-  border-top: 1px solid #415348;
+  border-top: 1px solid var(--career-line);
   display: flex;
   justify-content: space-between;
   gap: 10px;
@@ -279,8 +271,250 @@ body:has(.playerRoom:not([hidden])) {
 .playerLink {
   border: 0;
   padding: 6px 0;
-  color: var(--mint);
+  color: var(--career-blue);
   background: transparent;
   min-height: 44px;
   font: 700 0.82rem var(--display);
+}
+
+.playerRoom .playerHeading {
+  margin-bottom: 19px;
+}
+.playerRoom .rosterIdentity {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.rosterIdentity .playerTitles {
+  min-width: 0;
+}
+.rosterIdentity h1 {
+  font-size: clamp(2.4rem, 7vw, 4.7rem);
+}
+.playerForm {
+  display: grid;
+  grid-template-areas: "name scout" "build scout" "mode mode" "submit submit";
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 14px 20px;
+}
+.playerForm > label {
+  grid-area: name;
+}
+.playerForm fieldset {
+  grid-area: build;
+  gap: 4px;
+  align-content: start;
+}
+.playerForm .buildScout {
+  grid-area: scout;
+}
+.playerForm > .playerNote {
+  grid-area: mode;
+}
+.playerForm > .playerAction {
+  grid-area: submit;
+}
+.buildChoice {
+  border: 1px solid var(--career-line);
+  border-left: 3px solid var(--career-line);
+  background: #122235;
+}
+.buildChoice:has(input:checked) {
+  border-left-color: var(--career-blue);
+  background: #213d56;
+}
+.buildScout {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 20px;
+  padding: 16px;
+  background: linear-gradient(124deg, #1b3852, #0e1928);
+  border: 1px solid var(--career-line);
+}
+.buildScout .uniform {
+  width: 78px;
+  height: 88px;
+}
+.buildScout .uniform b {
+  font-size: 2.75rem;
+}
+.buildRatings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  text-align: center;
+}
+.buildRatings dt,
+.careerStats dt {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.buildRatings dd {
+  margin: 2px 0;
+  font: 700 1.55rem/1 var(--score);
+  color: var(--career-blue);
+}
+.playerRoom .playerFixture {
+  background: linear-gradient(120deg, #244761 0, #142a40 48%, #162a42);
+}
+.playerFixture::before {
+  content: attr(data-club) / "";
+  position: absolute;
+  z-index: -1;
+  bottom: -0.14em;
+  right: -0.03em;
+  font:
+    italic 800 clamp(6rem, 17vw, 14rem) / 1 Broadcast,
+    var(--score);
+  -webkit-text-stroke: 1px #bce5ff30;
+  color: transparent;
+  pointer-events: none;
+}
+.playerRoom .appearanceClock {
+  display: inline-block;
+  background: #081322;
+  color: var(--career-blue);
+  padding: 2px 7px;
+  font: 700 1.05rem/1.15 var(--score);
+  letter-spacing: 0.04em;
+}
+.appearanceScore {
+  display: grid;
+  max-width: 375px;
+  margin: 12px 0 10px;
+  gap: 3px;
+}
+.appearanceScore > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #0d1b2ecd;
+  border-left: 3px solid var(--career-blue);
+  padding: 4px 12px;
+}
+.appearanceScore > div:last-child {
+  border-left-color: #aebdce;
+}
+.appearanceScore span {
+  font: 700 1.24rem var(--score);
+  text-transform: uppercase;
+}
+.appearanceScore b {
+  font: 700 1.56rem var(--score);
+  font-variant-numeric: tabular-nums;
+}
+.playerMenuPane > .rankLine {
+  margin: 14px 0 0;
+  border-top: 1px solid var(--career-line);
+  padding: 10px 4px;
+}
+.playerProgress,
+.playerLocker {
+  margin: 0;
+}
+.rankLadder {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.rankLadder li {
+  padding: 9px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-left: 2px solid #36516b;
+  border-bottom: 1px solid var(--career-line);
+}
+.rankLadder li[aria-current] {
+  background: #213c55;
+}
+.rankLadder .reached {
+  border-left-color: var(--career-blue);
+  color: var(--career-blue);
+}
+.rankLadder span {
+  font: 700 0.92rem var(--score);
+}
+.rankLadder b {
+  font: 700 1.05rem var(--score);
+}
+.playerLocker {
+  border-top: 0;
+}
+.playerLocker h2,
+.playerProgress h2,
+.combineCard h2 {
+  text-transform: uppercase;
+}
+.playerFoot {
+  justify-content: flex-start;
+}
+.playerFoot .careerRestart {
+  margin-left: auto;
+}
+.playerRoom .careerStats {
+  row-gap: 15px;
+}
+.playerForm + .playerLink {
+  margin-top: 10px;
+}
+@media (max-width: 620px) {
+  .playerForm {
+    grid-template-areas: "name" "build" "scout" "mode" "submit";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .playerForm fieldset {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .buildChoice {
+    min-width: 0;
+    display: grid;
+    align-content: start;
+    gap: 5px;
+    padding: 8px;
+  }
+  .buildChoice input {
+    margin: 0;
+  }
+  .buildChoice strong {
+    font: 700 1rem/1.05 var(--score);
+  }
+  .buildChoice small {
+    font-size: 0.7rem;
+    line-height: 1.16;
+  }
+  .buildScout {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 7px 12px;
+    gap: 10px;
+  }
+  .buildScout .uniform {
+    width: 39px;
+    height: 46px;
+    padding-top: 14px;
+  }
+  .buildScout .uniform span {
+    font-size: 0.4rem;
+  }
+  .buildScout .uniform b {
+    font-size: 1.2rem;
+  }
+  .buildRatings {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .playerForm .playerAction {
+    width: 100%;
+  }
+  .playerFoot {
+    gap: 10px;
+  }
+  .playerRoom .careerStats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

@@ -1,0 +1,98 @@
+#meter {
+  left: max(12px, env(safe-area-inset-left));
+  bottom: calc(108px + env(safe-area-inset-bottom));
+  transform: none;
+  width: clamp(132px, 32vw, 176px);
+  padding: 6px 9px 9px;
+  border-color: #687888;
+  color: var(--paper);
+  background: rgb(11 21 32 / 95%);
+  pointer-events: none;
+}
+
+#liveHud.leftHanded #meter {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+}
+
+@media (max-height: 540px) and (orientation: landscape) {
+  #meter {
+    bottom: calc(79px + env(safe-area-inset-bottom));
+  }
+}
+
+.meterReadout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1;
+}
+
+#meterMode {
+  color: var(--on-dark-muted);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+#meterLabel {
+  font-size: 0.72rem;
+}
+
+.meterTrack {
+  position: relative;
+  height: 7px;
+  margin-top: 7px;
+  border-radius: 2px;
+  background: linear-gradient(to right, #92adc4 var(--meter-mark), #435667 var(--meter-mark));
+}
+
+.meterWindow {
+  position: absolute;
+  height: 100%;
+  left: var(--meter-start);
+  width: var(--meter-width);
+  border-inline: 1px solid #dff5ff;
+  background: var(--accent);
+}
+
+.meterNeedle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: var(--meter-mark);
+  width: 3px;
+  border-radius: 1px;
+  transform: translateX(-50%);
+  background: #fff;
+  box-shadow: 0 0 0 1px #101925;
+}
+
+#meter[data-phase="set"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#meter[data-phase="blocked"] .meterWindow {
+  background: repeating-linear-gradient(120deg, #4d6377 0 3px, #293a4b 3px 6px);
+}
+
+#touchControls[data-finish="finish"] #gripLabel {
+  white-space: pre-line;
+  line-height: 1.12;
+}
+
+#touchControls[data-finish="finish"] .ballGlyph {
+  display: none;
+}
+
+#touchControls[data-finish="finish"] .drawRail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: 100%;
+  height: min(64px, var(--draw-travel));
+  background: linear-gradient(to top, var(--accent), transparent);
+}

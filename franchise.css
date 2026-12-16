@@ -1,28 +1,35 @@
 /* The franchise shares the title screen's colors and the court's scoreboard type. */
-body:has(#franchiseView:not([hidden])) {
-  background: var(--ink);
-}
-.frontOffice {
-  --ink: #f4f2e9;
-  --green: #adffca;
-  --secondary: #bacac0;
-  --rule: #3d4d44;
-  --wash: #20362c;
-  --white: #1c2924;
-  max-width: 1120px;
-  padding: clamp(22px, 4.5vw, 60px) max(clamp(18px, 4.5vw, 52px), env(safe-area-inset-right))
-    max(18px, env(safe-area-inset-bottom)) max(clamp(18px, 4.5vw, 52px), env(safe-area-inset-left));
-  color: var(--ink);
+.frontOffice,
+.playerRoom {
+  --career-bg: #0b1320;
+  --career-surface: #15253a;
+  --career-line: #34485f;
+  --career-muted: var(--on-dark-muted);
+  --career-light: var(--paper);
+  --career-blue: var(--accent, #82d4ff);
+  background: radial-gradient(ellipse at 96% 0, #1c3553 0, transparent 58%), var(--career-bg);
+  border-inline: 1px solid #203149;
+  color: var(--career-light);
   color-scheme: dark;
 }
+body:has(.frontOffice:not([hidden])),
+body:has(.playerRoom:not([hidden])) {
+  background: #0a121c;
+}
+.frontOffice {
+  max-width: 880px;
+  min-height: calc(100svh - 62px);
+  padding: clamp(20px, 4vw, 40px) max(clamp(16px, 4vw, 42px), env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 42px), env(safe-area-inset-left));
+}
 .frontOffice :focus-visible {
-  outline-color: var(--green);
+  outline-color: var(--career-blue);
 }
 .officeHead {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 14px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(10px, 2.5vw, 20px);
 }
 .officeKicker,
 .officeGroup,
@@ -35,7 +42,7 @@ body:has(#franchiseView:not([hidden])) {
   text-transform: uppercase;
 }
 .officeKicker {
-  color: var(--green);
+  color: var(--career-blue);
 }
 .officeHead h1 {
   margin: 7px 0 0;
@@ -56,7 +63,7 @@ body:has(#franchiseView:not([hidden])) {
 }
 .officeSummary dt,
 .officeRatings dt {
-  color: var(--secondary);
+  color: var(--career-muted);
   font-size: 0.74rem;
   font-weight: 560;
 }
@@ -67,40 +74,40 @@ body:has(#franchiseView:not([hidden])) {
   font-variant-numeric: tabular-nums;
 }
 .officeTabs {
-  display: flex;
-  margin: clamp(17px, 3vw, 32px) 0 clamp(17px, 3vw, 32px);
-  border-bottom: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 18px 0;
+  padding: 4px;
+  background: #080f1b;
+  border: 1px solid var(--career-line);
 }
 .officeTabs button {
-  min-width: 80px;
+  min-width: 0;
   min-height: 44px;
-  padding: 0 14px;
-  margin-bottom: -1px;
   border: 0;
-  border-bottom: 3px solid transparent;
   background: transparent;
-  color: var(--secondary);
-  font-size: 0.88rem;
-  font-weight: 620;
+  color: var(--career-muted);
+  font: 700 1.12rem/1 var(--score);
+  text-transform: uppercase;
+  letter-spacing: 0.035em;
 }
 .officeTabs button[aria-selected="true"] {
-  color: var(--green);
-  border-bottom-color: var(--green);
+  color: #0b1829;
+  background: var(--career-blue);
+  box-shadow: inset 0 -3px 0 #497ca4;
 }
 .officeSeason {
   display: grid;
-  align-items: start;
-  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
-  column-gap: clamp(22px, 4vw, 52px);
-  row-gap: 22px;
+  gap: 14px;
 }
 .officeFixture {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid #486452;
-  border-radius: 8px;
-  background: linear-gradient(120deg, #223c2e, #192a22 80%);
+  border: 1px solid #3d607e;
+  border-radius: 2px;
+  background: linear-gradient(114deg, #244765, #102034 51%, #24445f);
   padding: clamp(16px, 2.8vw, 28px);
 }
 .officeFixture::before,
@@ -112,7 +119,7 @@ body:has(#franchiseView:not([hidden])) {
   right: -130px;
   width: 265px;
   height: 195px;
-  border: 1px solid #adffca20;
+  border: 1px solid #b6dcff35;
   border-radius: 50%;
   transform: translateY(-50%);
 }
@@ -132,7 +139,7 @@ body:has(#franchiseView:not([hidden])) {
 }
 .fixtureHead > span,
 .fixtureActions > span {
-  color: var(--secondary);
+  color: var(--career-muted);
 }
 .fixtureHead > span {
   letter-spacing: 0.07em;
@@ -159,10 +166,10 @@ body:has(#franchiseView:not([hidden])) {
     italic 800 clamp(2.65rem, 5.8vw, 5rem) / 0.8 Broadcast,
     var(--score);
   letter-spacing: -0.03em;
-  color: var(--green);
+  color: var(--career-blue);
 }
 .fixtureTeams > div:last-child b {
-  color: var(--ink);
+  color: var(--career-light);
 }
 .fixtureTeams div span {
   font-size: 0.8rem;
@@ -172,7 +179,7 @@ body:has(#franchiseView:not([hidden])) {
   font:
     italic 800 1rem/1 Broadcast,
     var(--score);
-  color: var(--secondary);
+  color: var(--career-muted);
 }
 .fixtureOutcome {
   margin: 18px 0 6px;
@@ -190,11 +197,11 @@ body:has(#franchiseView:not([hidden])) {
   min-height: 44px;
 }
 .officePlay {
-  color: #111a1b;
-  background: var(--green);
+  color: #0b192a;
+  background: var(--career-blue);
   border: 0;
-  border-radius: 4px;
-  padding: 0 14px;
+  border-radius: 3px;
+  padding: 0 16px;
   font-weight: 720;
   font-size: 0.88rem;
 }
@@ -203,7 +210,7 @@ body:has(#franchiseView:not([hidden])) {
   margin-left: 14px;
 }
 .officePlay:hover {
-  background: #d4ffde;
+  background: #b9e9ff;
 }
 .officeSection + .officeSection {
   margin-top: 27px;
@@ -214,7 +221,7 @@ body:has(#franchiseView:not([hidden])) {
   letter-spacing: -0.045em;
 }
 .officeNote {
-  color: var(--secondary);
+  color: var(--career-muted);
   font-size: 0.84rem;
   line-height: 1.5;
   margin-top: 4px;
@@ -223,7 +230,7 @@ body:has(#franchiseView:not([hidden])) {
   list-style: none;
   padding: 0;
   margin: 13px 0 0;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--career-line);
 }
 .officeSchedule li {
   display: grid;
@@ -233,10 +240,10 @@ body:has(#franchiseView:not([hidden])) {
   padding: 12px 2px;
   font-size: 0.88rem;
   line-height: 1.35;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--career-line);
 }
 .officeSchedule li span {
-  color: var(--secondary);
+  color: var(--career-muted);
   font-size: 0.8rem;
 }
 .officeSchedule li span:last-child {
@@ -244,11 +251,11 @@ body:has(#franchiseView:not([hidden])) {
   font-variant-numeric: tabular-nums;
 }
 .officeSchedule .currentFixture span:last-child {
-  color: var(--green);
+  color: var(--career-blue);
   font-weight: 740;
 }
 .officeGroup {
-  color: var(--secondary);
+  color: var(--career-muted);
   margin: 22px 0 5px;
 }
 .officePlayer {
@@ -261,27 +268,27 @@ body:has(#franchiseView:not([hidden])) {
   min-height: 49px;
   padding: 5px 9px;
   border: 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--career-line);
   background: transparent;
   font-size: 0.93rem;
 }
 .officePlayer[aria-expanded="true"] {
-  background: var(--wash);
+  background: #1e334a;
 }
 @media (hover: hover) {
   .officePlayer:hover {
-    background: var(--wash);
+    background: #1e334a;
   }
 }
 .officePlayer[aria-expanded="true"] {
   border-radius: 7px 7px 0 0;
 }
 .officeNumber {
-  color: var(--green);
+  color: var(--career-blue);
   font: 700 1.22rem/1 var(--score);
 }
 .officePlayer span:nth-last-child(2) {
-  color: var(--secondary);
+  color: var(--career-muted);
   font-size: 0.8rem;
 }
 .officeChevron {
@@ -290,10 +297,10 @@ body:has(#franchiseView:not([hidden])) {
 }
 .officePlayerDetail {
   padding: 14px clamp(12px, 2.5vw, 24px) 18px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--career-line);
   border-top: 0;
   border-radius: 0 0 7px 7px;
-  background: var(--white);
+  background: var(--career-surface);
 }
 .officeRatings {
   display: grid;
@@ -316,33 +323,33 @@ body:has(#franchiseView:not([hidden])) {
 .officeField {
   display: grid;
   gap: 5px;
-  color: var(--secondary);
+  color: var(--career-muted);
   font-size: 0.78rem;
   font-weight: 650;
 }
 .officeField select {
-  color: var(--ink);
+  color: var(--career-light);
   width: 100%;
   min-width: 0;
   min-height: 44px;
   margin: 0;
   padding: 6px 20px 6px 9px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--career-line);
   border-radius: 6px;
-  background-color: var(--white);
+  background-color: var(--career-surface);
   font-weight: 500;
 }
 .officeButton {
-  border: 1px solid var(--rule);
+  border: 1px solid var(--career-line);
   border-radius: 6px;
   padding: 5px 9px;
-  color: var(--green);
-  background: var(--wash);
+  color: var(--career-blue);
+  background: #1e334a;
   font-size: 0.82rem;
   font-weight: 700;
 }
 .officeButton:enabled:hover {
-  border-color: var(--green);
+  border-color: var(--career-blue);
 }
 .officeAction .officeNote {
   grid-column: 1 / -1;
@@ -364,8 +371,11 @@ body:has(#franchiseView:not([hidden])) {
 .officeTable th:last-child {
   text-align: right;
 }
+.officeTable .yourTeam td {
+  color: var(--career-blue);
+}
 .officeTable .yourTeam {
-  background: var(--wash);
+  background: #1e334a;
 }
 .officeFoot {
   display: flex;
@@ -373,7 +383,7 @@ body:has(#franchiseView:not([hidden])) {
   align-items: center;
   gap: 12px;
   margin-top: 20px;
-  color: var(--secondary);
+  color: var(--career-muted);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -381,7 +391,7 @@ body:has(#franchiseView:not([hidden])) {
   flex: none;
   border: 0;
   background: none;
-  color: var(--green);
+  color: var(--career-blue);
   font-size: 0.8rem;
   font-weight: 700;
   padding: 0 2px;
@@ -404,4 +414,312 @@ body:has(#franchiseView:not([hidden])) {
   .officeTable {
     font-size: 0.8rem;
   }
+}
+
+.uniform {
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  width: 3.7rem;
+  height: 4.15rem;
+  padding: 1.07rem 0.25rem 0.3rem;
+  align-content: center;
+  justify-items: center;
+  color: #e7f4ff;
+  background: linear-gradient(133deg, #78ccff 0 13%, #275c86 13% 49%, #19466d 49% 90%, #82d4ff 90%);
+  clip-path: polygon(
+    0 10%,
+    25% 0,
+    34% 15%,
+    50% 20%,
+    66% 15%,
+    75% 0,
+    100% 10%,
+    94% 38%,
+    100% 48%,
+    95% 100%,
+    5% 100%,
+    0 48%,
+    6% 38%
+  );
+  transform: rotate(-4deg);
+}
+.uniform span {
+  font: 700 0.58rem/1 var(--score);
+  letter-spacing: 0.07em;
+}
+.uniform b {
+  font:
+    italic 800 1.8rem/0.9 Broadcast,
+    var(--score);
+}
+.officeHead h1 {
+  font-size: clamp(2.65rem, 7vw, 5rem);
+}
+.officeSummary {
+  padding: 7px 11px;
+  gap: 16px;
+  background: #0c1724;
+  border-left: 2px solid var(--career-blue);
+}
+.officeSummary dt {
+  text-transform: uppercase;
+  font: 700 0.63rem var(--score);
+  letter-spacing: 0.09em;
+}
+.officeSummary dd {
+  font-size: 1.5rem;
+}
+.seasonTrack {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  padding: 0;
+  margin: 22px 0 0;
+  gap: 4px;
+}
+.seasonTrack li {
+  padding-top: 5px;
+  border-top: 3px solid #587289;
+  color: #c3d1dd;
+  font: 700 0.74rem/1.1 var(--score);
+  letter-spacing: 0.08em;
+}
+.seasonTrack li[data-state="win"] {
+  border-color: #c7e8ff;
+}
+.seasonTrack li[data-state="loss"] {
+  border-color: #c08c72;
+}
+.seasonTrack li[aria-current] {
+  border-color: var(--career-blue);
+  color: var(--career-blue);
+}
+.seasonCalendar {
+  border: 1px solid var(--career-line);
+  background: #102033;
+  padding: 0 15px;
+}
+.seasonCalendar summary {
+  cursor: pointer;
+  min-height: 50px;
+  padding: 14px 0;
+}
+.seasonCalendar summary b {
+  font: 700 1.15rem var(--score);
+  text-transform: uppercase;
+}
+.seasonCalendar summary span {
+  float: right;
+  color: var(--career-muted);
+  font-size: 0.77rem;
+  padding-top: 3px;
+}
+.seasonCalendar .officeSchedule {
+  margin-top: 0;
+  padding-bottom: 5px;
+}
+.officeFoot,
+.playerFoot {
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--career-line);
+  padding-top: 6px;
+}
+.officeFoot [role="status"] {
+  flex-basis: 100%;
+}
+.careerRestart {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--career-muted);
+  font: 650 0.79rem var(--display);
+  padding: 5px 2px;
+}
+.careerRestart:hover,
+.officeBack:hover,
+.playerLink:hover {
+  color: var(--career-blue);
+  text-decoration: underline;
+}
+.officeBack {
+  color: var(--career-blue);
+}
+.officePlayer,
+.officeTable,
+.officeSection {
+  color: var(--career-light);
+}
+.officeTable td,
+.officeTable th {
+  border-color: var(--career-line);
+}
+.officeTable th {
+  color: var(--career-muted);
+}
+.officeSection h2 {
+  font: 700 1.6rem/1.1 var(--score);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.officePlayer {
+  background: #101f30;
+}
+.officePlayerDetail {
+  border-radius: 0;
+}
+.officeHead > div:first-child:last-child {
+  grid-column: 1/-1;
+}
+.clubSetup {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  border: 1px solid var(--career-line);
+  margin-top: 20px;
+  background: linear-gradient(116deg, #214765, #142940 48%, #0f1d2d);
+}
+.clubScouting {
+  padding: clamp(16px, 4vw, 32px);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 15px;
+}
+.clubScouting .uniform {
+  width: clamp(64px, 9vw, 100px);
+  height: clamp(78px, 11vw, 118px);
+}
+.clubScouting .uniform b {
+  font-size: 2.9rem;
+}
+.clubScouting .uniform span {
+  font-size: 0.8rem;
+}
+.scoutAthlete {
+  display: grid;
+  gap: 3px;
+}
+.scoutAthlete b {
+  font:
+    italic 800 clamp(1.7rem, 4vw, 2.65rem) / 1 Broadcast,
+    var(--score);
+  text-transform: uppercase;
+}
+.scoutAthlete > span,
+.scoutGuards {
+  font-size: 0.83rem;
+  color: var(--career-muted);
+}
+.scoutGuards {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 3px;
+  margin: 0;
+}
+.scoutGuards small {
+  font: 750 0.63rem/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.clubSelectControls {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  background: #0e1d2bcf;
+  padding: clamp(14px, 3vw, 25px);
+}
+.clubSelector {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 5px;
+}
+.clubSelector select,
+.clubArrow {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid #47617b;
+  background: #142a40;
+  color: var(--career-light);
+}
+.clubArrow {
+  font: 700 1.6rem var(--score);
+}
+.clubSelector select {
+  font-size: 1rem;
+  padding-inline: 8px;
+}
+.clubSelectControls .officePlay {
+  justify-self: stretch;
+}
+.clubSelectControls .officePlay::after,
+.careerConfirm .officePlay::after {
+  content: none;
+}
+dialog.careerConfirm {
+  width: min(430px, calc(100% - 28px));
+  padding: 22px;
+  color: #eff6ff;
+  background: #112035;
+  border: 1px solid #54748e;
+}
+.careerConfirm h2 {
+  color: #eff6ff;
+}
+.careerConfirm p {
+  margin: 11px 0 20px;
+  color: #c4d3e1;
+  overflow-wrap: anywhere;
+}
+.confirmActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.careerConfirm .officeButton {
+  background: #12253a;
+  color: #e8f4ff;
+  border-color: #698095;
+}
+.careerConfirm .officePlay {
+  background: #a5dfff;
+  color: #101925;
+}
+@media (max-width: 600px) {
+  .clubSetup {
+    grid-template-columns: 1fr;
+  }
+  .officeHead .uniform {
+    width: 3.1rem;
+    height: 3.55rem;
+  }
+  .officeSummary {
+    gap: 8px;
+    padding: 5px 7px;
+  }
+}
+@media (max-width: 375px) {
+  .officeHead {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .officeHead > .uniform {
+    display: none;
+  }
+}
+
+.careerModeBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -12px 0 3px;
+  min-height: 44px;
+}
+.careerModeBar .careerRestart {
+  white-space: nowrap;
+}
+.careerModeBar + .officeHead h1,
+.careerModeBar + .playerHeading h1 {
+  margin-top: 0;
 }

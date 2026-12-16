@@ -130,8 +130,8 @@ export function downloadScorecard({
   canvas.height = 800;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas drawing is unavailable.");
-  const { ink, paper, mint, green } = RIMWAKE;
-  const quiet = "#afbcb5";
+  const { ink, paper, accent, clubBlue } = RIMWAKE;
+  const quiet = "#adbece";
   const date = utcDate(dateKey);
   const rule = (y) => {
     ctx.fillStyle = "#44514f";
@@ -142,12 +142,12 @@ export function downloadScorecard({
 
   ctx.fillStyle = ink;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  drawWake(ctx, 90, 73, 78, mint);
+  drawWake(ctx, 90, 73, 78, accent);
   ctx.save();
   ctx.letterSpacing = "-3px";
   displayText(ctx, "rimwake", 142, 88, 252, 56, 40, paper, "800", label);
   ctx.restore();
-  displayText(ctx, "House League", 406, 80, 320, 30, 24, mint, "700", label);
+  displayText(ctx, "House League", 406, 80, 320, 30, 24, accent, "700", label);
   ctx.save();
   ctx.textAlign = "right";
   displayText(ctx, date, 1136, 80, 290, 27, 24, quiet, "500", label);
@@ -158,7 +158,7 @@ export function downloadScorecard({
   displayText(ctx, mode.toUpperCase(), 64, 198, 820, 58, 32, paper, "italic 800", display);
   ctx.save();
   ctx.textAlign = "right";
-  displayText(ctx, "FINAL", 1135, 193, 230, 29, 24, mint, "700", label);
+  displayText(ctx, "FINAL", 1135, 193, 230, 29, 24, accent, "700", label);
   ctx.restore();
 
   function row(team, points, side, y, won) {
@@ -166,10 +166,10 @@ export function downloadScorecard({
     const homeTeam = side === 0;
     const status = (homeTeam ? "HOME" : "AWAY") + (won ? "  /  WINNER" : "");
     const primary = homeTeam ? paper : ink;
-    const accent = homeTeam ? mint : green;
-    ctx.fillStyle = homeTeam ? green : paper;
+    const accent = homeTeam ? accent : clubBlue;
+    ctx.fillStyle = homeTeam ? clubBlue : paper;
     ctx.fillRect(62, y, 1076, 191);
-    ctx.fillStyle = homeTeam ? mint : ink;
+    ctx.fillStyle = homeTeam ? accent : ink;
     ctx.fillRect(62, y, 8, 191);
     displayText(ctx, status, 99, y + 44, 650, 23, 20, primary, "700", label);
     displayText(ctx, club, 97, y + 130, 693, 79, 48, primary);
@@ -187,7 +187,7 @@ export function downloadScorecard({
         "700",
         label,
       );
-      ctx.fillStyle = homeTeam ? "#315343" : "#c0c8bd";
+      ctx.fillStyle = homeTeam ? "#2b5178" : "#becbd7";
       ctx.fillRect(314, y + 155, 150, 9);
       ctx.fillStyle = accent;
       ctx.fillRect(314, y + 155, (150 * value) / 100, 9);

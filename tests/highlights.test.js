@@ -40,7 +40,7 @@ test("signature inputs need full reach and the right opportunity", () => {
   assert.equal(madeCelebration({ points: 2, dunk: true, inTraffic: true }), "stomp");
 });
 
-test("the Eastbay carries under the raised leg without changing the seeded result", () => {
+test("the Eastbay carries under the raised leg and scores a full unopposed extension on every seed", () => {
   const outcomes = new Set();
   for (let seed = 1; seed <= 14; seed++) {
     const drill = (aim) => {
@@ -61,7 +61,7 @@ test("the Eastbay carries under the raised leg without changing the seeded resul
     assert.equal(rare.result.highlight, rare.result.type === "score" ? "eastbay" : undefined);
     outcomes.add(rare.result.type);
   }
-  assert.deepEqual(outcomes, new Set(["score", "miss"]));
+  assert.deepEqual(outcomes, new Set(["score"]));
 });
 
 test("a catch at the rim unlocks the spin; a hard contest can still block it", () => {
@@ -89,6 +89,42 @@ test("a catch at the rim unlocks the spin; a hard contest can still block it", (
     m.state.events.some((e) => e.type === "score"),
     false,
   );
+});
+
+test("a late contest interrupts a clean layup at contact and names the defender on the shooter's HUD", () => {
+  for (const team of [0, 1]) {
+    const match = build(7);
+    const s = match.state;
+    if (team === 1) {
+      s.shotClock = 0.001;
+      tick(match);
+      for (let i = 0; i < 90 && s.phase !== "live"; i++) tick(match);
+    }
+    const dir = team === 0 ? 1 : -1;
+    const shooter = s.players.find((p) => p.id === s.ball.holder);
+    const defender = s.players.find((p) => p.id === (team === 0 ? s.awayControlled : s.controlled));
+    assert.equal(shooter.team, team);
+    shooter.x = 11.3 * dir;
+    shooter.z = 0;
+    defender.x = 10 * dir;
+    defender.z = 0;
+    const step = (offense, defense) =>
+      match.update(1 / 60, team === 0 ? offense : defense, team === 0 ? defense : offense);
+    step({ pullShot: { phase: "release", kind: "layup", power: 0.8, aim: 0 } }, {});
+    assert.equal(viewForSide(s, team).shotFeedback.text, "Clean layup");
+    const contact = { ...s.ball };
+    step({}, { contest: true });
+    const expected = "Blocked by " + defender.name.split(" ").at(-1);
+    assert.equal(viewForSide(s, team).shotFeedback.text, expected);
+    assert.equal(s.lastEvent.type, "block");
+    assert.equal(s.lastEvent.playerId, defender.id);
+    assert.equal(defender.blocks, 1);
+    assert.deepEqual(s.ball, contact);
+    for (let i = 0; i < 17; i++) tick(match);
+    assert.equal(viewForSide(s, team).shotFeedback.text, expected);
+    assert.ok(s.ball.x * dir < contact.x * dir);
+    assert.equal(s.score[team], 0);
+  }
 });
 
 test("the 360 Eastbay can be chained from a live catch, Drive and a full diagonal swipe", () => {
@@ -128,8 +164,9 @@ test("a look-away is visible on eligible misses too; a clutch celebration waits 
       d.x = -12;
       d.z = -5;
     }
-    const aim = aimShotGuide(p, { power: 0.72, aim: 0 }).idealAim;
-    tick(m, { pullShot: { phase: "release", power: 0.72, aim } });
+    const power = seed % 2 ? 0.69 : 1;
+    const aim = aimShotGuide(p, { power, aim: 0 }).idealAim;
+    tick(m, { pullShot: { phase: "release", power, aim } });
     assert.equal(m.state.lastEvent.highlight, "lookAway");
     assert.equal(m.state.lastEvent.celebration, undefined);
     const scored = result(m);

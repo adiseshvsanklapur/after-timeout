@@ -1,3 +1,4 @@
+import { confirmReplacement, jersey, menuButton, menuTabs, node } from "./career-menu.js";
 import {
   TEAMS,
   TRAINING_COST,
@@ -25,6 +26,7 @@ export function mountOffice(
     onTrain,
     onRotate,
     onNextSeason,
+    onRestart,
     onHome,
     hasCheckpoint = false,
     difficultyLabel = "Medium",
@@ -42,18 +44,8 @@ export function mountOffice(
   view.tab ??= "Season";
   view.skill ??= "shoot";
 
-  function el(tag, text, cls) {
-    const node = doc.createElement(tag);
-    if (text !== undefined) node.textContent = text;
-    if (cls) node.className = cls;
-    return node;
-  }
-  function button(label, action, cls) {
-    const node = el("button", label, cls);
-    node.type = "button";
-    node.addEventListener("click", action);
-    return node;
-  }
+  const el = (tag, text, cls) => node(doc, tag, text, cls);
+  const button = (label, action, cls) => menuButton(doc, label, action, cls);
   function select(label, id, options, value) {
     const wrapper = el("label", label, "officeField");
     const control = el("select");
@@ -105,18 +97,21 @@ export function mountOffice(
     item.append(el("dt", label), el("dd", value));
     stats.append(item);
   }
-  head.append(clubHeading, stats);
-  const tabs = el("div", undefined, "officeTabs");
-  tabs.setAttribute("role", "tablist");
-  tabs.setAttribute("aria-label", "Franchise sections");
+  head.append(jersey(doc, team.short, team.players[0].number), clubHeading, stats);
   const content = el("div", undefined, "officeContent");
   content.id = "office-content";
-  content.setAttribute("role", "tabpanel");
-  content.tabIndex = 0;
+  const tabs = menuTabs(doc, "Franchise sections", sections, content, view.tab, (tab) => {
+    view.tab = tab;
+    render();
+  });
   const footer = el("footer", undefined, "officeFoot");
   const status = el("span", saveMessage || "Franchise saved in this browser");
   status.setAttribute("role", "status");
-  footer.append(status, button("Main menu", onHome, "officeBack"));
+  footer.append(button("← Main menu", onHome, "officeBack"));
+  const modeBar = el("div", undefined, "careerModeBar");
+  modeBar.append(clubHeading.firstElementChild);
+  if (onRestart) modeBar.append(button("Restart franchise", onRestart, "careerRestart"));
+  if (saveMessage && !saveMessage.startsWith("Season saved")) footer.append(status);
 
   function season() {
     const card = el("section", undefined, "officeFixture");
@@ -150,7 +145,15 @@ export function mountOffice(
         button("Start season " + (career.season + 1), onNextSeason, "officePlay"),
       );
     }
-    const calendar = section("Season schedule");
+    const calendar = el("details", undefined, "seasonCalendar");
+    calendar.open = view.scheduleOpen ?? false;
+    const round = career.stage === "regular" ? career.round : 5;
+    const summary = el("summary");
+    summary.append(el("b", "Season schedule"), el("span", round + " / 5 played"));
+    calendar.append(summary);
+    calendar.ontoggle = () => {
+      view.scheduleOpen = calendar.open;
+    };
     const list = el("ol", undefined, "officeSchedule");
     function addFixture(round, opponentId, result, upNext) {
       const row = el("li", undefined, upNext ? "currentFixture" : "");
@@ -185,6 +188,34 @@ export function mountOffice(
     }
     calendar.append(list);
     const layout = el("div", undefined, "officeSeason");
+    if (fixture && career.stage === "regular") {
+      const runway = el("ol", undefined, "seasonTrack");
+      runway.setAttribute("aria-label", "Regular season games");
+      for (const [i, game] of seasonSchedule(career).entries()) {
+        const mark = el("li", clubs.get(game.opponentId).short);
+        if (game.upNext) mark.setAttribute("aria-current", "step");
+        const result = game.score
+          ? game.score[0] > game.score[1]
+            ? "Win"
+            : "Loss"
+          : game.upNext
+            ? "Up next"
+            : "Scheduled";
+        mark.dataset.state = game.score
+          ? game.score[0] > game.score[1]
+            ? "win"
+            : "loss"
+          : game.upNext
+            ? "next"
+            : "pending";
+        mark.setAttribute(
+          "aria-label",
+          "Game " + (i + 1) + " vs " + clubs.get(game.opponentId).name + " · " + result,
+        );
+        runway.append(mark);
+      }
+      card.append(runway);
+    }
     layout.append(card, calendar);
     content.append(layout);
   }
@@ -345,42 +376,14 @@ export function mountOffice(
     }
   }
   function render() {
-    for (const node of tabs.children) {
-      const active = node.textContent === view.tab;
-      node.setAttribute("aria-selected", String(active));
-      node.tabIndex = active ? 0 : -1;
-      if (active) content.setAttribute("aria-labelledby", node.id);
-    }
     content.replaceChildren();
     if (view.tab === "Season") season();
     else if (view.tab === "Roster") roster();
     else league();
   }
-  for (const [i, tab] of sections.entries()) {
-    const control = button(tab, () => {
-      view.tab = tab;
-      render();
-    });
-    control.id = "office-tab-" + tab.toLowerCase();
-    control.setAttribute("role", "tab");
-    control.setAttribute("aria-controls", content.id);
-    control.addEventListener("keydown", (event) => {
-      const keys = {
-        ArrowRight: (i + 1) % 3,
-        ArrowLeft: (i + 2) % 3,
-        Home: 0,
-        End: sections.length - 1,
-      };
-      if (!Object.hasOwn(keys, event.key)) return;
-      event.preventDefault();
-      const target = tabs.children[keys[event.key]];
-      target.click();
-      target.focus();
-    });
-    tabs.append(control);
-  }
   render();
-  root.replaceChildren(head, tabs, content, footer);
+  root.classList.remove("clubSelect");
+  root.replaceChildren(modeBar, head, tabs, content, footer);
   if (priorFocus) {
     const target = doc.getElementById(priorFocus);
     (target && !target.disabled
@@ -389,4 +392,103 @@ export function mountOffice(
         tabs.querySelector('[aria-selected="true"]')
     )?.focus({ preventScroll: true });
   }
+}
+
+export function mountClubSelect(root, { selectedId, previous, onSign, onCancel }) {
+  const doc = root.ownerDocument;
+  const el = (tag, text, cls) => node(doc, tag, text, cls);
+  const button = (label, action, cls) => menuButton(doc, label, action, cls);
+  const head = el("header", undefined, "officeHead");
+  const titles = el("div");
+  titles.append(el("p", "Franchise · Club select", "officeKicker"), el("h1", "Choose your club"));
+  head.append(titles);
+
+  const setup = el("div", undefined, "clubSetup");
+  const scout = el("div", undefined, "clubScouting");
+  const control = el("select");
+  control.id = "club";
+  const pick = el("label", "House League clubs", "officeField");
+  pick.htmlFor = "club";
+  for (const team of TEAMS) {
+    const option = el("option", team.name);
+    option.value = team.id;
+    control.append(option);
+  }
+  control.value = TEAMS.find((t) => t.id === selectedId)?.id ?? TEAMS[0].id;
+  const step = (direction) => {
+    control.selectedIndex = (control.selectedIndex + direction + TEAMS.length) % TEAMS.length;
+    render();
+  };
+  const arrows = el("div", undefined, "clubSelector");
+  const back = button("‹", () => step(-1), "clubArrow");
+  back.setAttribute("aria-label", "Previous club");
+  const next = button("›", () => step(1), "clubArrow");
+  next.setAttribute("aria-label", "Next club");
+  arrows.append(back, control, next);
+  const sign = button(
+    "Start franchise →",
+    () => {
+      const team = TEAMS[control.selectedIndex];
+      if (!previous) return onSign(team.id);
+      confirmReplacement(
+        root,
+        "Restart franchise?",
+        "Replace " +
+          getTeam(previous).name +
+          " with " +
+          team.name +
+          " in Season 1? Your current seasons, roster changes and unfinished game will be cleared.",
+        "Restart franchise",
+        () => onSign(team.id),
+      );
+    },
+    "officePlay",
+  );
+  sign.id = "sign";
+  const choice = el("section", undefined, "clubSelectControls");
+  choice.append(pick, arrows, sign);
+  function render() {
+    const team = TEAMS[control.selectedIndex];
+    const starters = team.players.slice(0, 5);
+    let skill = "shoot",
+      star = starters[0];
+    for (const p of starters) {
+      for (const key of Object.keys(skills)) {
+        if (p[key] > star[skill]) {
+          star = p;
+          skill = key;
+        }
+      }
+    }
+    const kit = jersey(doc, team.short, star.number);
+    kit.firstElementChild.id = "clubCode";
+    kit.lastElementChild.id = "clubNumber";
+    const profile = el("div", undefined, "scoutAthlete");
+    const playerName = el("b", star.name);
+    playerName.id = "clubStandout";
+    const playerSkill = el("span", star.position + " · " + skills[skill] + " " + star[skill]);
+    playerSkill.id = "clubSkill";
+    profile.append(el("p", "Player to watch", "officeKicker"), playerName, playerSkill);
+    const guards = el("p", undefined, "scoutGuards");
+    const names = el(
+      "span",
+      starters
+        .slice(0, 2)
+        .map((p) => p.name)
+        .join(" / "),
+    );
+    names.id = "clubBackcourt";
+    guards.append(el("small", "Starting backcourt"), names);
+    scout.replaceChildren(kit, profile, guards);
+    scout.setAttribute("aria-live", "polite");
+  }
+  render();
+  control.onchange = render;
+  setup.append(scout, choice);
+  const footer = el("footer", undefined, "officeFoot");
+  footer.append(
+    button(previous ? "← Keep current franchise" : "← Main menu", onCancel, "officeBack"),
+  );
+  root.classList.add("clubSelect");
+  root.replaceChildren(head, setup, footer);
 }

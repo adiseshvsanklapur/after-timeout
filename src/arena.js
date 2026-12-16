@@ -204,11 +204,11 @@ function makeEndWall() {
   const c = wall.getContext("2d");
   const grad = c.createLinearGradient(0, 0, 0, 420);
   grad.addColorStop(0, "#0a1011");
-  grad.addColorStop(0.63, "#203333");
-  grad.addColorStop(1, "#152223");
+  grad.addColorStop(0.63, "#1c2937");
+  grad.addColorStop(1, "#121b26");
   c.fillStyle = grad;
   c.fillRect(0, 0, 1200, 420);
-  c.strokeStyle = "#263637";
+  c.strokeStyle = "#222e3b";
   c.lineWidth = 3;
   for (let x = -160; x < 1350; x += 140) {
     c.beginPath();
@@ -218,22 +218,22 @@ function makeEndWall() {
     c.stroke();
   }
   const glow = c.createRadialGradient(600, 165, 0, 600, 165, 245);
-  glow.addColorStop(0, "rgba(123,230,186,.1)");
-  glow.addColorStop(1, "rgba(123,230,186,0)");
+  glow.addColorStop(0, "rgba(130,212,255,.1)");
+  glow.addColorStop(1, "rgba(130,212,255,0)");
   c.fillStyle = glow;
   c.fillRect(200, 0, 800, 370);
   for (const x of [132, 360, 689, 917]) {
-    c.fillStyle = "#4b605b";
+    c.fillStyle = "#435468";
     c.fillRect(x, 72, 151, 5);
-    c.fillStyle = "#d6e6d9";
+    c.fillStyle = "#d3dde9";
     c.fillRect(x + 2, 72, 147, 2);
   }
   // Restrained seating, painted once. Pools of light frame the backboard.
   const rand = rng(3267);
-  const coats = ["#273a37", "#304342", "#404947", "#374348", "#4f5149", "#263331"];
+  const coats = ["#23303e", "#2b3948", "#3a444f", "#374348", "#4f5149", "#222c37"];
   for (let row = 0; row < 7; row++) {
     const y = 167 + row * 19;
-    c.fillStyle = "#354440";
+    c.fillStyle = "#303c49";
     c.fillRect(0, y + 12, 1200, 2);
     for (let col = 0; col < 103; col++) {
       const x = col * 12 + (row % 2) * 5;
@@ -247,41 +247,41 @@ function makeEndWall() {
     }
   }
   const fascia = c.createLinearGradient(0, 302, 0, 420);
-  fascia.addColorStop(0, "#273735");
-  fascia.addColorStop(0.18, "#1c2b2a");
-  fascia.addColorStop(1, "#111a1a");
+  fascia.addColorStop(0, "#232e3b");
+  fascia.addColorStop(0.18, "#19232e");
+  fascia.addColorStop(1, "#0f151c");
   c.fillStyle = fascia;
   c.fillRect(0, 302, 1200, 118);
   for (let x = 0; x < 1200; x += 120) {
-    c.fillStyle = "#142221";
+    c.fillStyle = "#121a24";
     c.fillRect(x, 316, 2, 104);
   }
-  c.fillStyle = "#354740";
+  c.fillStyle = "#2f3d4d";
   c.fillRect(0, 378, 1200, 2);
-  c.fillStyle = "#101c1b";
+  c.fillStyle = "#0e151e";
   c.fillRect(0, 381, 1200, 5);
-  c.fillStyle = "#41524c";
+  c.fillStyle = "#3a4859";
   c.fillRect(0, 394, 1200, 2);
-  c.fillStyle = "#496257";
+  c.fillStyle = "#41546a";
   c.fillRect(0, 303, 1200, 2);
-  c.fillStyle = RIMWAKE.green;
+  c.fillStyle = RIMWAKE.clubBlue;
   c.fillRect(0, 303, 1200, 4);
   // Two signs straddle the stanchion so a normal portrait possession retains
   // a legible mark on approach from either wing.
-  c.fillStyle = "#c8d8cf";
+  c.fillStyle = "#c4cfdc";
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.font = 'italic 800 25px Broadcast, "Arial Narrow", sans-serif';
   c.fillText("RIMWAKE", 467, 351);
   c.font = '700 20px Score, "Arial Narrow", sans-serif';
   c.fillText("HOUSE LEAGUE", 748, 351);
-  drawWake(c, 399, 349, 41, RIMWAKE.mint);
-  drawWake(c, 673, 349, 37, RIMWAKE.mint);
+  drawWake(c, 399, 349, 41, RIMWAKE.accent);
+  drawWake(c, 673, 349, 37, RIMWAKE.accent);
   return wall;
 }
 function paintScenery(ctx, P, width, height, floor, wall, low) {
   const d = P.direction;
-  ctx.fillStyle = "#101a1b";
+  ctx.fillStyle = "#0e151d";
   ctx.fillRect(0, 0, width, height);
   // Roof bays continue above the rear wall on tall screens. Their small,
   // directed luminaires remain in world space when the court moves.
@@ -292,21 +292,21 @@ function paintScenery(ctx, P, width, height, floor, wall, low) {
       ctx,
       P(d * along, 9, -d * 12),
       P(d * along, 9, d * 12),
-      "#253132",
+      "#212b36",
       Math.max(1, near.scale * 0.08),
     );
     segment(
       ctx,
       P(d * along, 9.18, -d * 12),
       P(d * along, 9.18, d * 12),
-      "#1d2929",
+      "#1a222c",
       Math.max(1, near.scale * 0.04),
     );
     for (const z of [-5.4, 0, 5.4]) {
       const a = P(d * along, 8.89, d * (z - 0.78)),
         b = P(d * along, 8.89, d * (z + 0.78));
-      segment(ctx, a, b, "rgba(155,192,168,.18)", Math.max(2, near.scale * 0.13));
-      segment(ctx, a, b, "#becdc1", Math.max(1, near.scale * 0.038));
+      segment(ctx, a, b, "rgba(151,183,213,.18)", Math.max(2, near.scale * 0.13));
+      segment(ctx, a, b, "#b9c5d2", Math.max(1, near.scale * 0.038));
     }
   }
   // Side galleries have little contrast so jerseys remain easy to pick out.
@@ -320,17 +320,17 @@ function paintScenery(ctx, P, width, height, floor, wall, low) {
         [-22, 6, z],
         [-22, 0, z],
       ].map(([a, y, z]) => P(d * a, y, d * z)),
-      "#1a2728",
+      "#17202b",
     );
     for (let rib = 16; rib >= -14; rib -= 3.6) {
       const bottom = P(d * rib, 0.3, d * z);
       if (bottom.depth < 2 || bottom.x < -width * 0.4 || bottom.x > width * 1.4) continue;
-      segment(ctx, P(d * rib, 5.7, d * z), bottom, "#213030", Math.max(1, bottom.scale * 0.04));
+      segment(ctx, P(d * rib, 5.7, d * z), bottom, "#1d2834", Math.max(1, bottom.scale * 0.04));
     }
     for (const y of [0.45, 2.25, 4.5]) {
       const a = P(d * 18, y, d * z),
         b = P(d * -20, y, d * z);
-      segment(ctx, a, b, y === 0.45 ? "#455550" : "#2c3838", 1.3);
+      segment(ctx, a, b, y === 0.45 ? "#3e4c5c" : "#28313c", 1.3);
     }
   }
   for (let r = 0; r < 24; r++) {
@@ -383,8 +383,8 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
     s = arm.scale;
   ctx.lineCap = "round";
   segment(ctx, floor, column, RIMWAKE.ink, s * 0.3);
-  segment(ctx, column, arm, "#293a33", s * 0.17);
-  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#61736a", s * 0.082);
+  segment(ctx, column, arm, "#25313e", s * 0.17);
+  segment(ctx, P(d * 14.92, 1.85, 0), P(d * 12.93, 3.23, 0), "#57697d", s * 0.082);
   poly(
     ctx,
     [
@@ -393,7 +393,7 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
       [d * 14.5, 1.75, -0.25],
       [d * 15.13, 1.86, -0.25],
     ].map((p) => P(...p)),
-    "#1e2e27",
+    "#1b2531",
   );
   const bx = d * 12.86;
   const panel = (y0, y1, z0, z1, ink, edge, width) =>
@@ -409,9 +409,9 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
       edge,
       width,
     );
-  panel(2.89, 4.0, -0.915, 0.915, "rgba(174,204,214,.36)", "#d7e4e5", Math.max(0.8, s * 0.035));
+  panel(2.89, 4.0, -0.915, 0.915, "rgba(174,204,214,.36)", "#d4dde8", Math.max(0.8, s * 0.035));
   panel(3.05, 3.5, -0.295, 0.295, null, "#f4eee6", Math.max(0.7, s * 0.029));
-  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#384d42", s * 0.08);
+  segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#324153", s * 0.08);
   // A breakaway rim tips at the front; its back hinge and backboard stay fixed.
   const rimPoint = (angle, radius) => {
     const x = Math.cos(angle);
@@ -426,7 +426,7 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
     const bottom = P(lowerX + Math.cos(a + 0.33) * flare, lowerY, Math.sin(a + 0.33) * flare);
     const other = P(lowerX + Math.cos(a - 0.33) * flare, lowerY, Math.sin(a - 0.33) * flare);
     segment(ctx, top, bottom, "rgba(238,243,237,.91)", Math.max(0.6, s * 0.012));
-    segment(ctx, top, other, "rgba(226,234,230,.80)", Math.max(0.5, s * 0.011));
+    segment(ctx, top, other, "rgba(226,234,242,.80)", Math.max(0.5, s * 0.011));
   }
   const rim = [];
   for (let i = 0; i < n; i++) rim.push(rimPoint((i * TAU) / n, 0.239));
@@ -862,15 +862,15 @@ function athlete(
   }
 }
 function teamKits(home, away) {
-  const { green, mint, paper, ink } = RIMWAKE;
+  const { clubBlue, accent, paper, ink } = RIMWAKE;
   return [
     {
       word: home.short || home.name,
-      jersey: green,
+      jersey: clubBlue,
       number: paper,
-      piping: mint,
-      stripe: mint,
-      panel: tint(green, -0.22),
+      piping: accent,
+      stripe: accent,
+      panel: tint(clubBlue, -0.22),
       sleeve: ink,
       shoulderBand: false,
     },
@@ -879,9 +879,9 @@ function teamKits(home, away) {
       jersey: paper,
       number: ink,
       piping: ink,
-      stripe: green,
+      stripe: clubBlue,
       panel: tint(paper, -0.12),
-      sleeve: green,
+      sleeve: clubBlue,
       shoulderBand: true,
     },
   ];
@@ -940,13 +940,14 @@ function drawShotGuide(ctx, P, guide) {
   if (guide.power < 0.045) return;
   const points = projectShotGuide(P, guide);
   const end = points.pop();
-  const ink = guide.aimGrade === "wide" ? "#ffd19c" : guide.aligned ? RIMWAKE.mint : RIMWAKE.paper;
+  const ink =
+    guide.aimGrade === "wide" ? "#ffd19c" : guide.aligned ? RIMWAKE.accent : RIMWAKE.paper;
   ctx.save();
   let last = null;
   for (const p of points) {
     if (p.depth < 1 || (last && Math.hypot(last.x - p.x, last.y - p.y) < 7)) continue;
     const r = clamp(p.scale * 0.052, 1.45, 2.65);
-    ellipse(ctx, p.x, p.y, r + 0.9, r + 0.9, "rgba(18,33,28,.69)");
+    ellipse(ctx, p.x, p.y, r + 0.9, r + 0.9, "rgba(15,29,49,.69)");
     ellipse(ctx, p.x, p.y, r, r, ink);
     last = p;
   }
@@ -983,7 +984,7 @@ function drawShotGuide(ctx, P, guide) {
       }
     }
     ctx.lineWidth = 3.7;
-    ctx.strokeStyle = "rgba(18,33,28,.78)";
+    ctx.strokeStyle = "rgba(15,29,49,.78)";
     ctx.stroke();
     ctx.lineWidth = 1.8;
     ctx.strokeStyle = ink;
@@ -1018,33 +1019,18 @@ function playCue(ctx, P, p, stage) {
   ctx.fillText(label, head.x, head.y - height / 2);
   ctx.restore();
 }
-function selection(ctx, P, p, power, attract) {
+function selection(ctx, P, p, attract) {
   const g = P(p.x, 0, p.z),
     w = Math.max(8, g.scale * 0.58),
     h = w * 0.46;
   ctx.beginPath();
   ctx.ellipse(g.x, g.y, w, h, 0, 0, TAU);
-  ctx.strokeStyle = "#20302b";
+  ctx.strokeStyle = "#1c2734";
   ctx.lineWidth = Math.max(2, w * 0.2);
   ctx.stroke();
-  ctx.strokeStyle = RIMWAKE.mint;
+  ctx.strokeStyle = RIMWAKE.accent;
   ctx.lineWidth = Math.max(1.4, w * 0.11);
   ctx.stroke();
-  if (typeof power === "number" && power > 0) {
-    ctx.beginPath();
-    ctx.ellipse(
-      g.x,
-      g.y,
-      w + 3,
-      h + 2,
-      0,
-      -Math.PI * 0.5,
-      -Math.PI * 0.5 + TAU * clamp(power, 0, 1),
-    );
-    ctx.strokeStyle = RIMWAKE.paper;
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
-  }
   if (attract) return;
   const name = String(p.name || "")
     .trim()
@@ -1093,7 +1079,7 @@ function offscreenTeammates(ctx, P, state, width, height) {
     const x = side ? width - 11 : 11,
       sign = side ? 1 : -1,
       y = clamp(target.pos.y, height * 0.18, height * 0.68);
-    ctx.fillStyle = "rgba(23,35,33,.75)";
+    ctx.fillStyle = "rgba(21,34,50,.75)";
     ctx.fillRect(x - 8, y - 8, 16, 16);
     poly(
       ctx,
@@ -1102,7 +1088,7 @@ function offscreenTeammates(ctx, P, state, width, height) {
         { x: x + sign * 11, y },
         { x: x + sign * 7, y: y + 3 },
       ],
-      RIMWAKE.mint,
+      RIMWAKE.accent,
     );
     ctx.fillStyle = RIMWAKE.paper;
     ctx.fillText(target.p.number, x, y + 0.5);
@@ -1203,7 +1189,7 @@ export function createArena(canvas) {
       ellipse(ctx, pos.x, pos.y, s * 0.25 * lightness, s * 0.073 * lightness, "rgba(35,35,27,.24)");
     }
     const selected = players.find((o) => o.p.id === state.controlled)?.p;
-    if (selected) selection(ctx, P, selected, shotGuide ? null : state.shotPower, attract);
+    if (selected) selection(ctx, P, selected, attract);
     const scored = recentScore(state, time);
     const age = scored ? time - scored.time : 1;
     const ripple = age >= 0 && age < 0.85 ? Math.sin(age * 26) * Math.exp(-age * 4.3) : 0;

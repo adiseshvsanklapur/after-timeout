@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#111a1b" />
+    <meta name="theme-color" content="#101925" />
     <meta
       name="description"
       content="Aim a wing three, earn a draft pick and play the closing 45 seconds as your own guard. Play a friend, run a franchise or take the daily comeback."
@@ -20,7 +20,7 @@
     />
     <meta
       property="og:image:alt"
-      content="Backspin vs Slipstream in the Rimwake House League. Malik Ash draws back to finish an assisted basket."
+      content="Rimwake at the rim. In-game views of a swipe-down layup and a swipe-up dunk."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Rimwake · Basketball</title>
@@ -28,6 +28,7 @@
     <link rel="apple-touch-icon" href="media/apple-touch.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="game.css" />
+    <link rel="stylesheet" href="shot-meter.css" />
     <link rel="stylesheet" href="franchise.css" />
     <link rel="stylesheet" href="combine.css" />
   </head>
@@ -95,7 +96,7 @@
             <div class="menuSettings">
               <div>
                 <label for="hubDifficulty">Difficulty</label
-                ><small id="hubOdds">About 75% on open looks</small>
+                ><small id="hubOdds">Standard release window</small>
               </div>
               <select id="hubDifficulty" aria-describedby="hubOdds">
                 <option value="easy">Easy</option>
@@ -108,7 +109,7 @@
             <canvas
               id="arena"
               tabindex="-1"
-              aria-label="Basketball court. Move with the stick or arrow keys. Drag back and steer the shot target onto the rim. Lift to shoot. Swipe up and release at the rim to dunk."
+              aria-label="Basketball court. Move with the stick or arrow keys. Aim at the rim and release in the blue band. At the rim, swipe down for a layup or up for a dunk."
             ></canvas>
             <div id="arenaCredit">
               <span class="previewLabel">Today's matchup</span>
@@ -126,7 +127,7 @@
                 <option value="rim">Close jumper</option>
                 <option value="elbow">Elbow jumper</option>
                 <option value="wing">Wing three</option>
-                <option value="dunk">Dunk drill</option>
+                <option value="dunk">Rim finishes</option>
               </select>
               <select id="practiceDifficulty" aria-label="Shootaround difficulty">
                 <option value="easy">Easy</option>
@@ -192,8 +193,21 @@
               <b id="callPhrase"></b><small id="callCredit"></small>
             </div>
             <div id="feedback" class="feedback" role="status"></div>
-            <div id="meter" hidden>
-              <b id="meterLabel">Release</b>
+            <div
+              id="meter"
+              role="meter"
+              aria-label="Shot release"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              hidden
+            >
+              <div class="meterReadout">
+                <b id="meterMode">Jumper</b><b id="meterLabel">Pull back ↓</b>
+              </div>
+              <div class="meterTrack" aria-hidden="true">
+                <i class="meterWindow"></i><i class="meterNeedle"></i>
+              </div>
             </div>
           </div>
           <div id="touchControls" hidden aria-label="Court controls">

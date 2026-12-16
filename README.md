@@ -2,25 +2,25 @@
 
 Create a guard, shoot your way into the draft, and play the last 45 seconds for your club. Rimwake also has live five-on-five against a friend, franchise seasons and a daily comeback.
 
-**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the dunk drill](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
+**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try both rim finishes](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
 
-![Backspin completes three passes and an assisted basket against Slipstream, raising team chemistry from 0 to 28](media/gameplay.webp)
+![A player swipes down for a layup, then up for a dunk from the same spot in Rimwake Shootaround](media/gameplay.webp)
 
 ## Rimwake House League
 
-Backspin, Crosscut, Ripline, Slipstream, Highrail and Upshift share one league. Your players wear deep green with mint trim. Opponents wear chalk with ink trim. The scoreboard and exported scorecard use the same kit colors.
+Backspin, Crosscut, Ripline, Slipstream, Highrail and Upshift share one league. Your players wear deep blue with sky-blue trim. Opponents wear chalk with ink trim. The scoreboard and exported scorecard use the same kit colors.
 
 Each team starts a match with **0 chemistry**. A pass to a fresh receiver adds **8** on the catch, up to three receivers per possession. A give-and-go is still a good basketball play. Its return pass to the original handler earns no extra points. An assisted basket adds **4**. Losing the ball on a steal or running out the shot clock costs **8**.
 
-At **100 chemistry**, a pass can travel **12% faster**. An open shot released within two seconds of a catch can gain **8 percentage points** of make probability. The bonus scales with the meter and applies to both teams. See the two meters under the score during play and their closing values in the box score.
+At **100 chemistry**, a pass can travel **12% faster**. An open jumper released within two seconds of a catch gets a wider scoring band, by up to **3.5 percentage points of draw travel on either side**. The bonus scales with the meter and applies to both teams. See the two chemistry meters under the score during play and their closing values in the box score.
 
 ## One possession
 
-Start with a wing three in **Shootaround**. Pull back from the ball grip and move your thumb sideways. The dotted arc and crosshair show where the ball is headed. Pull right to move the crosshair left, and left to move it right. A mint diamond over the orange rim means the shot is centered. Lift to release. The shooter supplies the distance. Return your thumb to its starting point and lift to cancel.
+Start at the rim in **Shootaround**. From the same position, **swipe down for a layup** or **swipe up for a dunk**. Lift when the white marker is in the sky-blue band and the meter says **Release**. A layup needs only a short, straight pull. A dunk needs more extension. A full straight upward stroke can throw a tomahawk, and a diagonal can finish with a reverse. Slide back to the starting point and lift to cancel.
 
-Within **2.15 metres** of the basket, the grip changes to **Dunk ↑**. A short upward swipe finishes with two hands, a long straight swipe throws a tomahawk, and a diagonal upward swipe goes for a reverse. Each has its own animation and call. A made three gets **BANG!**, a made two gets **CASH!**. If sound is on, each dribble thud uses the same floor contact as the visible ball.
+For a jumper, pull down and steer the crosshair over the orange rim. Pull right to aim left, or left to aim right. Watch the band for distance. You can ease a long pull back before lifting. An open shot with the right aim and strength goes in every time. A miss tells you what to change. A jumping defender within blocking range can stop a shot, and holding a gather too long in a match exposes the ball.
 
-Choose **Easy**, **Medium** or **Hard** from the game menu or Quick Game. The targets are about **90%, 75% and 50%** on a centered, open look. A rim-edge release lowers the odds and a clearly wide shot misses. The ball handler’s rating, defense, chemistry and range affect the result. All three modes use the same gesture. Holding the ball in a gather gives the defense about **1.6–2.1 seconds** to take it. Shootaround lets you change difficulty and starts a fresh count for the new setting.
+**Easy**, **Medium** and **Hard** change the width of the release window. The shooter’s rating, range and defensive spacing affect the meter you see. Shootaround has no gather clock. Made threes call **BANG!**, twos call **CASH!**, and each audible dribble follows the ball’s floor contact.
 
 Tap Pass to find an available teammate, or flick from Pass toward a teammate while driving in a different direction. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
 
@@ -34,11 +34,13 @@ Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a
 
 | Mode | What carries over |
 | --- | --- |
-| **Player career** | Create a named guard, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Your own points, assists, rebounds and defensive plays count toward XP, ranks, rating upgrades and nameplates. Each finished rep and appearance saves on this device. |
-| **Shootaround** | In Open Court, dribble to a spot, pull up for a jumper or drive to the rim for a dunk. The ball comes back to you after each attempt. Use the mode selector for close jumpers, elbows, wing threes or a fixed dunk drill. Each session tracks makes and attempts. [Play Open Court](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=open) |
+| **Player career** | Create a named guard, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play, Progress and Locker show your next appearance, growth and collection. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
+| **Shootaround** | In Open Court, dribble to a spot, pull up for a jumper or drive to the rim for a layup or dunk. The ball comes back to you after each attempt. Use the mode selector for close jumpers, elbows, wing threes or a rim-finishing station. Each session tracks makes and attempts. [Play Open Court](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=open) |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Challenge a friend** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the two clubs and 45-, 60-, or 90-second quarters. Tied games go to overtime. |
 | **Franchise** | In **Season**, play or resume the next fixture and see all five opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. The top four play for the title. A fixture in progress keeps its original difficulty when resumed. |
+
+**Start over** from the top bar of either career. Select a replacement club or create a new guard, then confirm the named save. Cancel or back out to keep your progress. Each mode has its own slot and the Signature book stays with the device.
 
 The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic.
 
@@ -46,7 +48,7 @@ The arcade rules include a 24-second shot clock, directional passing, drives, co
 
 1. Open **Quick game → Play a friend → Host a game** and share the invite privately. Keep the original tab open.
 2. The other player opens the invite, taps **Create reply**, and sends the reply code back.
-3. The host pastes the code and taps **Connect & play**. The host sets the difficulty for both sides. Each player sees their own club in green and controls it on offense and defense. Opening a timeout pauses the game for both players. Leaving ends the exhibition.
+3. The host pastes the code and taps **Connect & play**. The host sets the difficulty for both sides. Each player sees their own club in blue and controls it on offense and defense. Opening a timeout pauses the game for both players. Leaving ends the exhibition.
 
 The invite expires after five minutes. Both browsers connect directly using a WebRTC data channel. A STUN server helps discover routes. Some school, work or carrier networks need a relay, which this release does not provide. If a connection fails, try the same Wi-Fi or another network and create a fresh invite. The host runs the simulation and sends the other player the court, clock, events and box score.
 
@@ -56,10 +58,10 @@ Play upright on a phone or use the centered portrait court on desktop. The movem
 
 | Desktop | Action |
 | --- | --- |
-| Mouse / pen | Pull down and steer opposite your intended shot direction, or swipe up at the rim, then lift. Start on the ball grip or court. |
+| Mouse / pen | Pull down and steer opposite your intended shot direction, then lift in the band. At the rim, pull down for a layup or swipe up for a dunk. Start on the ball grip or court. |
 | WASD / arrows | Move relative to the camera and aim passes |
 | J | Pass or switch defender |
-| K / Space | Hold and steer the shot with left/right, then release. At the rim, add Shift for a tomahawk or lateral movement for a reverse. Tap to contest on defense. |
+| K / Space | Hold to raise the marker, steer with left/right, then release in the band. At the rim K / Space starts a layup. Hold Shift as you start the shot for a dunk. Tap to contest on defense. |
 | L / Shift | Drive or steal with L. Hold Shift to sprint. |
 | Q | Call a high pick-and-roll |
 | P / Esc | Pause |

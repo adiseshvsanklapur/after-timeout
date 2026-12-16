@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createMatch, pullShotGuide } from "../src/engine.js";
+import { createMatch } from "../src/engine.js";
 import { TEAMS } from "../src/franchise.js";
 import { measurePull, measurePass, shotTravel } from "../src/gesture.js";
 import { createInputs, screenToCourt } from "../src/inputs.js";
@@ -233,7 +233,11 @@ test("the grip locks its gesture at takeoff and sends one dunk release from the 
   h.down(h.stick, 1, 60, 20);
   h.down(h.shoot, 2, 220, 700);
   h.context.shotMode = "jump";
-  assert.deepEqual(h.inputs.poll().pullShot, { phase: "aim", power: 0, aim: 0, kind: "dunk" });
+  assert.deepEqual(
+    h.inputs.poll().pullShot,
+    { phase: "aim", kind: "layup", power: 0, aim: 0 },
+    "idle touch plants a provisional gather",
+  );
   h.move(h.shoot, 2, 220, 660);
   assert.equal(h.inputs.getPullGesture().kind, "dunk");
   assert.equal(h.inputs.getPullGesture().travel, 64);
@@ -353,19 +357,20 @@ test("keyboard dunk charge cancels across interruptions and cannot transfer to a
   h.inputs.destroy();
 });
 
-test("the first armed jumper and dunk already carry the full open-stroke accuracy", () => {
+test("the release meter receives the exact physical stroke for a jumper or finish", () => {
   const h = controls();
-  for (const [kind, dy] of [
-    ["jump", 10],
-    ["dunk", -13],
+  for (const [kind, dy, travel] of [
+    ["jump", 10, 86],
+    ["dunk", -13, 64],
+    ["layup", 10, 86],
   ]) {
-    h.context.shotMode = kind;
+    h.context.shotMode = kind === "jump" ? "jump" : "dunk";
     h.down(h.shoot, 1, 200, 650);
     h.move(h.shoot, 1, 200, 650 + dy);
     assert.ok(h.inputs.getPullGesture().armed);
-    assert.equal(h.inputs.poll().pullShot.power, pullShotGuide().target);
+    assert.equal(h.inputs.poll().pullShot.power, Math.abs(dy) / travel);
     h.up(h.shoot, 1, 200, 650 + dy);
-    assert.equal(h.inputs.poll().pullShot.power, pullShotGuide().target);
+    assert.equal(h.inputs.poll().pullShot.power, Math.abs(dy) / travel);
     assert.equal(h.inputs.poll().pullShot, undefined);
     h.down(h.shoot, 1, 200, 650);
     h.up(h.shoot, 1, 200, 650 + dy / 2);
@@ -374,12 +379,91 @@ test("the first armed jumper and dunk already carry the full open-stroke accurac
   h.inputs.destroy();
 });
 
+test("a rim finish waits for a direction, locks a layup, and uses the last finger coordinate", () => {
+  const h = controls();
+  h.context.shotMode = "dunk";
+  h.down(h.shoot, 1, 200, 650);
+  h.move(h.shoot, 1, 201, 646);
+  assert.deepEqual(h.inputs.poll().pullShot, { phase: "aim", kind: "layup", power: 0, aim: 0 });
+  h.move(h.shoot, 1, 200, 670);
+  const gather = h.inputs.poll().pullShot;
+  assert.equal(gather.kind, "layup");
+  assert.equal(gather.power, 20 / 86);
+  h.up(h.shoot, 1, 190, 697);
+  const release = h.inputs.poll().pullShot;
+  assert.equal(release.kind, "layup");
+  assert.equal(release.power, 47 / 86);
+  assert.ok(release.aim > 0);
+  assert.equal(h.inputs.poll().pullShot, undefined);
+  h.down(h.shoot, 1, 200, 650);
+  h.move(h.shoot, 1, 200, 690);
+  h.up(h.shoot, 1, 200, 600);
+  assert.equal(
+    h.inputs.poll().pullShot,
+    undefined,
+    "crossing back cannot turn a layup into a dunk",
+  );
+  h.down(h.canvas, 2, 230, 840, "mouse");
+  h.up(h.canvas, 2, 230, 797);
+  assert.equal(
+    h.inputs.poll().pullShot.kind,
+    "dunk",
+    "the topward stroke works near the bottom of the screen",
+  );
+  h.inputs.destroy();
+});
+
+test("keyboard finish choice remembers Shift at the shot-key press when edges land in one tick", () => {
+  const h = controls();
+  h.context.shotMode = "dunk";
+  h.win.send("keydown", { code: "ShiftLeft" });
+  h.win.send("keydown", { code: "KeyK" });
+  h.win.send("keyup", { code: "ShiftLeft" });
+  const first = h.inputs.poll();
+  assert.equal(first.sprint, true);
+  assert.equal(first.shoot, true);
+  h.win.send("keyup", { code: "KeyK" });
+  assert.equal(h.inputs.poll().shoot, false);
+  h.win.send("keydown", { code: "Space" });
+  h.win.send("keydown", { code: "ShiftLeft" });
+  assert.equal(h.inputs.poll().sprint, false);
+  h.inputs.destroy();
+});
+
+test("button-only activation can hold a layup to the release band and lift it once", () => {
+  const h = controls();
+  h.context.shotMode = "dunk";
+  const match = createMatch({
+    home: TEAMS[0],
+    away: TEAMS[1],
+    seed: 3,
+    practiceSpot: { x: 11, z: 0 },
+  });
+  const activate = () => h.root.send("click", { target: h.shoot, detail: 0 });
+  const advance = (ticks) => {
+    for (let i = 0; i < ticks; i++) match.update(1 / 60, h.inputs.poll());
+  };
+  activate();
+  advance(30);
+  assert.equal(h.inputs.isActivationHeld(), true);
+  assert.equal(match.state.releaseCue.ready, true);
+  activate();
+  advance(90);
+  assert.equal(h.inputs.isActivationHeld(), false);
+  assert.equal(match.state.events.filter((e) => e.type === "shot").length, 1);
+  assert.equal(match.state.score[0], 2);
+  activate();
+  h.win.send("blur");
+  assert.equal(h.inputs.isActivationHeld(), false);
+  h.inputs.destroy();
+});
+
 test("a short diagonal dunk and a long almost-straight dunk keep their intended directions", () => {
   const h = controls();
   h.context.shotMode = "dunk";
   for (const [dx, dy, expectedStyle] of [
-    [13, -13, "reverse"],
-    [-13, -13, "reverse"],
+    [30, -30, "reverse"],
+    [-30, -30, "reverse"],
     [19, -63, "tomahawk"],
   ]) {
     h.down(h.shoot, 1, 220, 700);

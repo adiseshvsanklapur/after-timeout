@@ -1,9 +1,9 @@
 // Canvas artwork uses the same four house colors as the interface and app icon.
 export const RIMWAKE = Object.freeze({
-  ink: "#111a1b",
-  paper: "#f4f2e9",
-  mint: "#adffca",
-  green: "#196747",
+  ink: "#101925",
+  paper: "#f3f5fa",
+  accent: "#82d4ff",
+  clubBlue: "#1b598c",
 });
 
 // The open ring and two narrowing wakes use a 64-unit view box.

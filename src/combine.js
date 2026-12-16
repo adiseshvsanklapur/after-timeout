@@ -1,7 +1,9 @@
+import { confirmReplacement, jersey, menuButton, menuTabs, node } from "./career-menu.js";
 import {
   BUILDS,
   COMBINE_ATTEMPTS,
   NAMEPLATES,
+  RANKS,
   STATIONS,
   createProspectStore,
   draftPick,
@@ -29,20 +31,12 @@ export function createPlayerCareer({
   let root = null,
     activeDrill = null,
     completedDrill = null,
-    notice = "";
+    notice = "",
+    displayed = null,
+    section = "Play";
 
-  function el(tag, content, cls) {
-    const node = root.ownerDocument.createElement(tag);
-    if (content !== undefined) node.textContent = content;
-    if (cls) node.className = cls;
-    return node;
-  }
-  function button(label, action, cls) {
-    const btn = el("button", label, cls);
-    btn.type = "button";
-    btn.onclick = action;
-    return btn;
-  }
+  const el = (tag, text, cls) => node(root.ownerDocument, tag, text, cls);
+  const button = (label, fn, cls) => menuButton(root.ownerDocument, label, fn, cls);
   const action = (label, fn) => button(label, fn, "playerAction");
   const overline = (label) => el("p", label, "playerKicker");
   function note(msg) {
@@ -113,12 +107,12 @@ export function createPlayerCareer({
     if (!finish || !update(p, finish.next)) return null;
     return finish.result;
   }
-  function createForm() {
+  function createForm(previous = null) {
     const intro = el("header", undefined, "playerHeading");
     intro.append(
       overline("Player career"),
-      el("h1", "The combine"),
-      note("Take nine shots. Earn your draft pick. Play the closing 45 seconds for your club."),
+      el("h1", previous ? "New prospect" : "The combine"),
+      note("Nine attempts for your draft pick. Then play the closing 45 seconds for your club."),
     );
     const form = el("form", undefined, "playerForm");
     const nameRow = el("label", "Player name");
@@ -133,6 +127,24 @@ export function createPlayerCareer({
     nameRow.append(name);
     const field = el("fieldset");
     field.append(el("legend", "Playing style"));
+    const scouting = el("div", undefined, "buildScout");
+    const scoutStats = el("dl", undefined, "buildRatings");
+    const kit = jersey(root.ownerDocument, "RIMWAKE", "PG");
+    scouting.append(kit, scoutStats);
+    function scout(build) {
+      scoutStats.replaceChildren();
+      for (const [key, title] of [
+        ["shoot", "Shot"],
+        ["finish", "Finish"],
+        ["speed", "Speed"],
+        ["defense", "Defense"],
+      ]) {
+        const stat = el("div");
+        stat.append(el("dt", title), el("dd", build[key]));
+        scoutStats.append(stat);
+      }
+    }
+    scout(BUILDS.shooter);
     for (const [id, build] of Object.entries(BUILDS)) {
       const label = el("label", undefined, "buildChoice"),
         radio = el("input");
@@ -140,16 +152,18 @@ export function createPlayerCareer({
       radio.name = "build";
       radio.value = id;
       radio.checked = id === "shooter";
+      radio.onchange = () => scout(build);
       const text = el("span");
       text.append(el("strong", build.name), el("small", build.skill));
       label.append(radio, text);
       field.append(label);
     }
-    const submit = el("button", "Enter combine →", "playerAction");
+    const submit = el("button", previous ? "Review restart →" : "Enter combine →", "playerAction");
     submit.type = "submit";
     form.append(
       nameRow,
       field,
+      scouting,
       note(properMode(getDifficulty()) + " difficulty for all nine attempts"),
       submit,
     );
@@ -160,16 +174,39 @@ export function createPlayerCareer({
         name.reportValidity();
         return;
       }
+      let seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      if (seed === previous?.seed) seed = (seed + 1) >>> 0;
       const profile = newProspect({
         name: name.value,
-        seed: crypto.getRandomValues(new Uint32Array(1))[0],
+        seed,
         build: form.elements.build.value,
         difficulty: getDifficulty(),
       });
-      if (update(null, profile)) launchDrill(store.read());
-      else show(root);
+      const enter = () => {
+        if (update(previous, profile)) {
+          section = "Play";
+          launchDrill(store.read());
+        } else show(root);
+      };
+      if (previous) {
+        confirmReplacement(
+          root,
+          "Restart player career?",
+          "Replace " +
+            previous.name +
+            " with " +
+            profile.name +
+            "? Their combine, draft, career stats and nameplates will be cleared.",
+          "Restart career",
+          enter,
+        );
+      } else enter();
     };
     root.append(intro, form);
+    if (previous) {
+      const cancel = button("← Keep current player", () => show(root), "playerLink");
+      root.append(cancel);
+    }
   }
 
   function shootingCard(p) {
@@ -206,6 +243,7 @@ export function createPlayerCareer({
     );
     const panel = el("section", undefined, "playerFixture");
     if (pick) {
+      panel.dataset.club = pick.club.short;
       panel.append(
         overline("House League draft"),
         el("h2", "Pick " + String(pick.pick).padStart(2, "0")),
@@ -221,6 +259,7 @@ export function createPlayerCareer({
       );
     } else {
       const drill = nextDrill(p);
+      panel.dataset.club = String(drill.ordinal).padStart(2, "0");
       panel.append(
         overline("Up next · attempt " + drill.ordinal + " of " + drill.total),
         el("h2", drill.label),
@@ -234,22 +273,48 @@ export function createPlayerCareer({
     const rank = rankOf(p),
       { pick, club } = draftPick(p);
     const head = el("header", undefined, "playerHeading");
-    head.append(overline("Player career · " + club.name), el("h1", p.name));
+    const titles = el("div", undefined, "playerTitles");
+    titles.append(overline("Player career · " + club.name), el("h1", p.name));
     const identity = el(
       "p",
       rank.name + " · " + BUILDS[p.build].name + " · Pick " + pick,
       "playerIdentity",
     );
     if (p.equipped) identity.append(el("span", NAMEPLATES[p.equipped].title, "wornPlate"));
-    head.append(identity);
+    titles.append(identity);
     const fixture = nextAppearance(p, getDifficulty());
+    head.append(jersey(root.ownerDocument, club.short, fixture.home.players[0].number), titles);
+    head.classList.add("rosterIdentity");
+    const body = el("section", undefined, "playerMenuPane");
+    body.id = "player-content";
+    const tabs = menuTabs(
+      root.ownerDocument,
+      "Player career sections",
+      ["Play", "Progress", "Locker"],
+      body,
+      section,
+      (tab) => {
+        section = tab;
+        renderSection();
+      },
+    );
     const panel = el("section", undefined, "playerFixture");
-    const deficit = fixture.start.awayScore - fixture.start.homeScore;
-    const scenario = deficit === 0 ? "Tied" : (deficit > 0 ? "Down " : "Up ") + Math.abs(deficit);
+    panel.dataset.club = fixture.away.short;
+    const board = el("div", undefined, "appearanceScore");
+    for (const [team, score] of [
+      [club, fixture.start.homeScore],
+      [fixture.away, fixture.start.awayScore],
+    ]) {
+      const row = el("div");
+      row.append(el("span", team.name), el("b", score));
+      board.append(row);
+    }
     panel.append(
       overline("Appearance " + (p.games + 1) + " · " + properMode(fixture.difficulty)),
-      el("h2", "vs " + fixture.away.name),
-      el("p", scenario + " with 45 seconds left. " + fixture.goal + " for +3 XP.", "draftLine"),
+      el("h2", "Fourth quarter"),
+      el("p", "0:45", "appearanceClock"),
+      board,
+      el("p", fixture.goal + " for +3 XP.", "draftLine"),
       action(p.gameMode ? "Restart appearance →" : "Take the floor →", () => launchGame(p)),
     );
     const path = el("section", undefined, "playerProgress");
@@ -276,6 +341,9 @@ export function createPlayerCareer({
       ["Wins", p.wins],
       ["Points", p.totals.points],
       ["Assists", p.totals.assists],
+      ["Rebounds", p.totals.rebounds],
+      ["Steals", p.totals.steals],
+      ["Blocks", p.totals.blocks],
     ]) {
       const col = el("div");
       col.append(el("dt", key), el("dd", String(value)));
@@ -296,9 +364,18 @@ export function createPlayerCareer({
             " XP",
         ),
       );
-    const kit = el("details", undefined, "playerLocker");
+    const ladder = el("ol", undefined, "rankLadder");
+    ladder.setAttribute("aria-label", "Career ranks");
+    for (const [i, tier] of RANKS.entries()) {
+      const row = el("li", undefined, i <= rank.index ? "reached" : "");
+      if (i === rank.index) row.setAttribute("aria-current", "step");
+      row.append(el("b", tier.name), el("span", tier.xp + " XP"));
+      ladder.append(row);
+    }
+    path.append(ladder);
+    const kit = el("section", undefined, "playerLocker");
     kit.append(
-      el("summary", "Nameplates · " + p.plates.length + " / " + Object.keys(NAMEPLATES).length),
+      el("h2", "Nameplates · " + p.plates.length + " / " + Object.keys(NAMEPLATES).length),
     );
     for (const [key, value] of Object.entries(NAMEPLATES)) {
       const row = el("div", undefined, "plateRow");
@@ -313,7 +390,6 @@ export function createPlayerCareer({
             update(p, equipPlate(p, isEquipped ? null : key));
             show(root);
             const locker = root.querySelector(".playerLocker");
-            locker.open = true;
             locker.querySelector('[data-plate="' + key + '"]')?.focus();
           },
           "plateButton",
@@ -324,7 +400,15 @@ export function createPlayerCareer({
       }
       kit.append(row);
     }
-    root.append(head, panel, path, kit);
+    function renderSection() {
+      if (section === "Play") body.replaceChildren(panel, rankLine);
+      else if (section === "Progress") {
+        path.insertBefore(rankLine, path.children[1] ?? null);
+        body.replaceChildren(path);
+      } else body.replaceChildren(kit);
+    }
+    renderSection();
+    root.append(head, tabs, body);
   }
 
   function show(container) {
@@ -333,12 +417,30 @@ export function createPlayerCareer({
     root.classList.add("playerRoom");
     activeDrill = completedDrill = null;
     const p = store.read();
+    if (p?.seed !== displayed?.seed) section = "Play";
+    displayed = p;
     if (!p) createForm();
     else if (p.drafted) careerRoom(p);
     else combine(p);
     const footer = el("footer", undefined, "playerFoot");
-    footer.append(button("Main menu", onHome, "playerLink"));
+    footer.append(button("← Main menu", onHome, "playerLink"));
     if (onBook) footer.append(button("Signature book", onBook, "playerLink"));
+    if (p) {
+      const restart = button(
+        "Restart career",
+        () => {
+          root.replaceChildren();
+          createForm(p);
+          root.querySelector("#prospectName")?.focus({ preventScroll: true });
+          root.ownerDocument.defaultView.scrollTo(0, 0);
+        },
+        "careerRestart",
+      );
+      const head = root.querySelector(".playerHeading");
+      const modeBar = el("div", undefined, "careerModeBar");
+      modeBar.append(head.querySelector(".playerKicker"), restart);
+      head.before(modeBar);
+    }
     root.append(footer);
     if (store.sessionOnly || notice) {
       const info = note(notice || "Storage is unavailable. Your player stays in this session.");
@@ -347,5 +449,10 @@ export function createPlayerCareer({
     }
     notice = "";
   }
-  return { show, readSummary, recordDrill, continueDrill, recordGame };
+  function refresh() {
+    if (!root || root.querySelector(".playerForm")) return;
+    const live = store.read();
+    if (displayed?.revision !== live?.revision || displayed?.seed !== live?.seed) show(root);
+  }
+  return { show, refresh, readSummary, recordDrill, continueDrill, recordGame };
 }

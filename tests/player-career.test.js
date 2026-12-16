@@ -156,3 +156,30 @@ test("unavailable storage keeps a career in session; other tabs cannot replace a
     assert.equal(one.read(), null);
   }
 });
+
+test("a new player replaces only the confirmed prospect and rejects old combine or appearance results", () => {
+  const storage = memory(),
+    first = createProspectStore(storage),
+    stale = createProspectStore(storage);
+  const prior = issueAppearance(enterDraft(finishCombine(2)), "medium");
+  assert.ok(first.commit(null, prior));
+  const snapshot = stale.read();
+  const game = nextAppearance(snapshot);
+  const replacement = newProspect({
+    name: "Fresh Guard",
+    build: "shooter",
+    seed: 93,
+    difficulty: "easy",
+  });
+  storage.setItem("rimwake.franchise.v2", "untouched");
+  assert.ok(first.commit(snapshot, replacement));
+  const reset = createProspectStore(storage).read();
+  assert.deepEqual(
+    [reset.name, reset.shots.length, reset.xp, reset.games, reset.drafted],
+    ["Fresh Guard", 0, 0, 0, false],
+  );
+  assert.equal(storage.getItem("rimwake.franchise.v2"), "untouched");
+  assert.equal(stale.commit(snapshot, replacement), false);
+  assert.equal(finishAppearance(reset, game.id, createMatch(game).state), null);
+  assert.equal(scoreDrill(reset, nextDrill(prospect()).id, true), null);
+});

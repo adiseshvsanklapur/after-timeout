@@ -35,7 +35,7 @@ export const BUILDS = {
     defense: 88,
   },
 };
-const ranks = [
+export const RANKS = [
   { name: "Rookie", xp: 0 },
   { name: "Rotation player", xp: 12 },
   { name: "Starter", xp: 32 },
@@ -98,8 +98,8 @@ export function newProspect({ name, build, seed, difficulty }) {
 }
 
 export function rankOf(p) {
-  const index = ranks.findLastIndex((rank) => p.xp >= rank.xp);
-  return { ...ranks[index], index, next: ranks[index + 1] ?? null };
+  const index = RANKS.findLastIndex((rank) => p.xp >= rank.xp);
+  return { ...RANKS[index], index, next: RANKS[index + 1] ?? null };
 }
 
 export function draftPick(p) {

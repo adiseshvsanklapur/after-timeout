@@ -12,18 +12,18 @@
   font-display: swap;
 }
 :root {
-  --paper: #f4f2e9;
-  --ink: #111a1b;
-  --secondary: #45544e;
-  --rule: #cdd2c6;
-  --mint: #adffca;
-  --green: #196747;
-  --white: #fffef8;
-  --wash: #e3ece2;
-  --court-panel: #1e3029;
-  --hud: rgb(17 26 27 / 94%);
-  --hud-rule: #667a6d;
-  --on-dark-muted: #c3d4c8;
+  --paper: #f3f5fa;
+  --ink: #101925;
+  --secondary: #405267;
+  --rule: #c8d3df;
+  --accent: #82d4ff;
+  --club: #1b598c;
+  --white: #fbfcff;
+  --wash: #e6eef6;
+  --court-panel: #1b2d43;
+  --hud: rgb(16 25 37 / 94%);
+  --hud-rule: #596f87;
+  --on-dark-muted: #b8c9dc;
   --display: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   --score: Score, "Arial Narrow", sans-serif;
   font-family: var(--display);
@@ -63,7 +63,7 @@ button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 summary:focus-visible {
-  outline: 3px solid var(--green);
+  outline: 3px solid var(--club);
   outline-offset: 4px;
 }
 h1,
@@ -73,7 +73,7 @@ p {
   margin: 0;
 }
 a {
-  color: var(--green);
+  color: var(--club);
 }
 .skip {
   position: absolute;
@@ -90,7 +90,7 @@ a {
 .mast {
   color: var(--paper);
   background: var(--ink);
-  border-bottom: 1px solid #34433e;
+  border-bottom: 1px solid #2f3b48;
 }
 .mastInner {
   max-width: 1280px;
@@ -145,7 +145,7 @@ a {
   text-underline-offset: 4px;
 }
 .navLink#sound {
-  border: 1px solid #4e5f57;
+  border: 1px solid #465567;
   border-radius: 30px;
   min-height: 44px;
   padding: 0 1rem;
@@ -156,7 +156,7 @@ a {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--mint);
+  background: var(--accent);
   margin-right: 0.44rem;
   vertical-align: middle;
 }
@@ -171,7 +171,7 @@ a {
 }
 .mast :focus-visible,
 .cover :focus-visible {
-  outline-color: var(--mint);
+  outline-color: var(--accent);
 }
 #arenaView {
   background: var(--ink);
@@ -213,7 +213,7 @@ a {
   content: "";
   width: 19px;
   height: 3px;
-  background: var(--mint);
+  background: var(--accent);
 }
 .menuTitle h1 {
   font:
@@ -225,7 +225,7 @@ a {
 }
 .menuTitle em {
   display: block;
-  color: var(--mint);
+  color: var(--accent);
 }
 .modeMenu {
   display: grid;
@@ -239,7 +239,7 @@ a {
   min-width: 0;
   min-height: 56px;
   padding: 9px 16px;
-  border-bottom: 1px solid #46554e;
+  border-bottom: 1px solid #3f4d5c;
   text-align: left;
   text-decoration: none;
   color: var(--paper);
@@ -258,7 +258,7 @@ a {
   line-height: 1.25;
 }
 .modeMain small#dailyBest {
-  color: var(--mint);
+  color: var(--accent);
 }
 .modeMain:has(#dailyBest:not([hidden])) small:not(#dailyBest) {
   display: none;
@@ -268,25 +268,25 @@ a {
   font-size: 1.2rem;
 }
 .featuredMode {
-  background: var(--mint);
+  background: var(--accent);
   color: var(--ink);
   border-color: transparent;
   border-radius: 5px;
 }
 .featuredMode small,
 .featuredMode .modeArrow {
-  color: #23392c;
+  color: #1f2d3d;
 }
 @media (hover: hover) {
   .modeMain:hover {
-    background: #24352d;
+    background: #202c39;
   }
   .featuredMode:hover {
-    background: #d4ffde;
+    background: #b5e6ff;
   }
 }
 .modeMain:active {
-  box-shadow: inset 3px 0 var(--green);
+  box-shadow: inset 3px 0 var(--club);
 }
 .menuSettings {
   display: flex;
@@ -307,8 +307,8 @@ a {
   width: auto;
   min-width: 100px;
   min-height: 44px;
-  background: #1b2a24;
-  border: 1px solid #526257;
+  background: #18222d;
+  border: 1px solid #4a596a;
   color: var(--paper);
   padding: 6px 10px;
   font-size: 0.9rem;
@@ -329,8 +329,8 @@ a {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, var(--ink) 0%, #111a1bdb 7%, #111a1b55 23%, transparent 47%),
-    linear-gradient(0deg, var(--ink) 0%, transparent 20%, transparent 87%, #111a1b85);
+    linear-gradient(90deg, var(--ink) 0%, #101925db 7%, #10192555 23%, transparent 47%),
+    linear-gradient(0deg, var(--ink) 0%, transparent 20%, transparent 87%, #10192585);
 }
 #arenaCredit {
   position: absolute;
@@ -393,8 +393,8 @@ a {
   }
   #stage:not(.playing) #courtWindow::after {
     background:
-      linear-gradient(0deg, var(--ink) 0%, #111a1be8 16%, #111a1b80 36%, transparent 60%),
-      linear-gradient(180deg, #111a1b99, transparent 34%);
+      linear-gradient(0deg, var(--ink) 0%, #101925e8 16%, #10192580 36%, transparent 60%),
+      linear-gradient(180deg, #10192599, transparent 34%);
   }
   #arenaCredit {
     top: 8px;
@@ -402,7 +402,7 @@ a {
     bottom: auto;
     padding: 4px 6px;
     gap: 1px;
-    background: #111a1bd9;
+    background: #101925d9;
     border-radius: 3px;
   }
   #arenaCredit .previewLabel {
@@ -416,7 +416,7 @@ a {
   (min-width: 701px) and (max-width: 900px) {
   #stage:not(.playing) #courtWindow::after {
     background:
-      linear-gradient(90deg, var(--ink) 0%, #111a1be8 17%, #111a1bb0 29%, transparent 58%),
+      linear-gradient(90deg, var(--ink) 0%, #101925e8 17%, #101925b0 29%, transparent 58%),
       linear-gradient(0deg, var(--ink), transparent 20%);
   }
 }
@@ -459,7 +459,7 @@ a {
   .modeMenu {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 8px;
-    background: linear-gradient(90deg, var(--ink) 45%, #111a1be6);
+    background: linear-gradient(90deg, var(--ink) 45%, #101925e6);
   }
   .featuredMode {
     grid-column: 1 / -1;
@@ -495,7 +495,7 @@ a {
 }
 .secondary:hover,
 .utilityButton:hover {
-  border-color: var(--green);
+  border-color: var(--club);
 }
 .glass {
   background: var(--hud);
@@ -553,7 +553,7 @@ a {
   grid-column: 2;
   grid-row: 1/3;
   align-self: center;
-  color: var(--green);
+  color: var(--club);
 }
 .modeChoices button:hover b {
   text-decoration: underline;
@@ -592,7 +592,7 @@ a {
   position: absolute;
   inset: 0;
   z-index: 8;
-  background: #101c18db;
+  background: #0e151edb;
   color: var(--paper);
   display: flex;
   align-items: center;
@@ -601,7 +601,7 @@ a {
   gap: 12px;
 }
 .feedback.underPressure {
-  background: var(--mint);
+  background: var(--accent);
   color: var(--ink);
 }
 body.inGame {
@@ -622,7 +622,7 @@ body.inGame {
   justify-content: center;
   gap: clamp(22px, 4.8vw, 75px);
   padding-inline: 16px;
-  background: radial-gradient(ellipse at 45% 45%, #24372f, var(--ink) 70%);
+  background: radial-gradient(ellipse at 45% 45%, #202d3b, var(--ink) 70%);
 }
 #stage.playing {
   position: relative;
@@ -663,7 +663,7 @@ body.inGame {
 }
 #modeLabel {
   background: var(--hud);
-  color: var(--mint);
+  color: var(--accent);
   padding: 5px 8px;
   border-radius: 5px;
   font-size: 0.58rem;
@@ -704,11 +704,11 @@ body.inGame {
   color: var(--on-dark-muted);
 }
 .shotclock b {
-  color: var(--mint);
+  color: var(--accent);
 }
 #homeTag {
-  background: var(--green);
-  color: var(--mint);
+  background: var(--club);
+  color: var(--accent);
 }
 #awayTag {
   background: var(--paper);
@@ -736,7 +736,7 @@ body.inGame {
 }
 .chemSide {
   min-width: 48px;
-  --chem-color: var(--mint);
+  --chem-color: var(--accent);
 }
 #awayChem {
   --chem-color: var(--paper);
@@ -763,7 +763,7 @@ body.inGame {
   border-radius: 2px;
 }
 .chemTrack {
-  background: #596860;
+  background: #505f71;
   margin-top: 3px;
 }
 .chemTrack i {
@@ -791,7 +791,7 @@ body.inGame {
   border-radius: 9px;
 }
 .callPlay {
-  color: var(--mint);
+  color: var(--accent);
 }
 .callPlay:disabled {
   opacity: 0.88;
@@ -799,7 +799,7 @@ body.inGame {
 }
 .callPlay[data-phase="roll"],
 .callPlay[data-phase="screen"] {
-  background: var(--mint);
+  background: var(--accent);
   color: var(--ink);
 }
 .pauseButton {
@@ -834,8 +834,8 @@ body.inGame {
   border: 1px solid var(--hud-rule);
 }
 #meter[data-phase="set"] {
-  color: var(--mint);
-  border-color: var(--mint);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 .courtCall {
   position: absolute;
@@ -843,8 +843,8 @@ body.inGame {
   left: 6%;
   display: grid;
   justify-items: start;
-  color: var(--mint);
-  filter: drop-shadow(0 2px 2px #101c18a6);
+  color: var(--accent);
+  filter: drop-shadow(0 2px 2px #0e151ea6);
   animation: call-in 150ms ease-out both;
 }
 .courtCall[data-team="away"] {
@@ -910,7 +910,7 @@ body.inGame {
   height: 7px;
   width: 7px;
   border-radius: 50%;
-  background: var(--mint);
+  background: var(--accent);
 }
 .athlete b,
 .athlete small {
@@ -988,9 +988,9 @@ kbd {
   position: relative;
   width: clamp(74px, 19vw, 90px);
   aspect-ratio: 1;
-  border: 1px solid #d0e7d3aa;
+  border: 1px solid #cddbeaaa;
   border-radius: 50%;
-  background: radial-gradient(#15261ecc, #22342aa8);
+  background: radial-gradient(#121d29cc, #1e2a38a8);
   box-shadow: 0 2px 12px #0003;
   margin-bottom: 8px;
 }
@@ -1001,7 +1001,7 @@ kbd {
   width: 41%;
   height: 41%;
   transform: translate(-50%, -50%);
-  background: #e1f4e4bf;
+  background: #e1eaf4bf;
   border-radius: 50%;
 }
 .rightTools {
@@ -1027,7 +1027,7 @@ kbd {
   font-weight: 700;
 }
 .playKeys button:active {
-  background: var(--green);
+  background: var(--club);
 }
 .shotStation {
   position: relative;
@@ -1047,8 +1047,8 @@ kbd {
   border: 2px solid var(--paper);
   border-radius: 50%;
   color: var(--ink);
-  background: var(--mint);
-  box-shadow: 0 3px 12px #06170d50;
+  background: var(--accent);
+  box-shadow: 0 3px 12px #080e1550;
   font-size: 0.71rem;
   font-weight: 750;
 }
@@ -1086,7 +1086,7 @@ kbd {
   height: var(--draw-travel);
   width: 2px;
   border-radius: 2px;
-  background: linear-gradient(to bottom, var(--mint), transparent);
+  background: linear-gradient(to bottom, var(--accent), transparent);
 }
 #touchControls[data-finish="dunk"] .drawRail {
   height: min(64px, var(--draw-travel));
@@ -1097,7 +1097,7 @@ kbd {
   opacity: 0.15;
 }
 #touchControls[data-drawing="true"] .shotGrip {
-  background: #294e3bcc;
+  background: #243a53cc;
   color: var(--paper);
   border-style: dashed;
 }
@@ -1117,7 +1117,7 @@ kbd {
   contain: layout style;
 }
 #touchTrace[data-aligned="true"] {
-  color: var(--mint);
+  color: var(--accent);
 }
 .traceString {
   position: absolute;
@@ -1126,7 +1126,7 @@ kbd {
   width: 3px;
   height: var(--line-length);
   background: currentColor;
-  box-shadow: 0 0 0 1px #233528;
+  box-shadow: 0 0 0 1px #1f2b39;
   border-radius: 4px;
   transform-origin: 50% 0;
   transform: rotate(var(--line-rotation));
@@ -1139,14 +1139,14 @@ kbd {
   height: 20px;
   border: 2px solid currentColor;
   border-radius: 50%;
-  background: #233328bb;
+  background: #1f2a37bb;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 1.5px #223329;
+  box-shadow: 0 0 0 1.5px #1e2a37;
 }
 #touchTrace[data-kind="pass"] .traceThumb {
   width: 10px;
   height: 10px;
-  background: var(--mint);
+  background: var(--accent);
 }
 .practiceHud {
   position: absolute;
@@ -1183,7 +1183,7 @@ kbd {
   font-size: 0.76rem;
   font-weight: 700;
   min-height: 44px;
-  color: var(--mint);
+  color: var(--accent);
   background: var(--court-panel);
   border: 0;
   border-left: 1px solid var(--hud-rule);
@@ -1225,7 +1225,7 @@ dialog h2 {
 .eyebrow,
 .dataLabel,
 .smallCaps {
-  color: var(--green);
+  color: var(--club);
 }
 .muted,
 .notice,
@@ -1280,12 +1280,12 @@ dialog h2 {
   border-radius: 3px;
   text-align: center;
   background: var(--wash);
-  color: var(--green);
+  color: var(--club);
   font: 700 0.73rem/1.1 var(--score);
 }
 .yourTeam .clubTag {
-  background: var(--green);
-  color: var(--mint);
+  background: var(--club);
+  color: var(--accent);
 }
 .panel .boxChem {
   display: flex;
@@ -1295,7 +1295,7 @@ dialog h2 {
   font-size: 0.8rem;
 }
 .boxChem b {
-  color: var(--green);
+  color: var(--club);
   font-variant-numeric: tabular-nums;
 }
 table {
@@ -1316,7 +1316,7 @@ th {
   text-transform: uppercase;
 }
 .yourTeam td {
-  color: var(--green);
+  color: var(--club);
   font-weight: 700;
 }
 .rosterLine {
@@ -1334,7 +1334,7 @@ th {
 }
 .jersey {
   font: 700 1.45rem var(--score);
-  color: var(--green);
+  color: var(--club);
 }
 .panel label,
 dialog label {
@@ -1354,10 +1354,50 @@ dialog label {
   font: 700 clamp(4rem, 8vw, 7rem) / 1 var(--score);
   margin-bottom: 7px;
 }
+body:has(.results:not([hidden])) {
+  background: var(--ink);
+}
+.results {
+  --secondary: var(--on-dark-muted);
+  --rule: #324458;
+  --white: #19293b;
+  --wash: #21394e;
+  --club: var(--accent);
+  color: var(--paper);
+}
+.results .screenHead {
+  padding: clamp(16px, 3vw, 34px);
+  border-left: 4px solid var(--accent);
+  background: linear-gradient(112deg, #213951, #142538 80%);
+}
+.results h1 {
+  font:
+    italic 800 clamp(2.6rem, 6vw, 5rem) / 0.96 Broadcast,
+    var(--score);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.results .resultScore {
+  color: var(--accent);
+}
+.results .panel h2 {
+  font: 700 1.8rem / 1 var(--score);
+}
+.results .primary {
+  color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.results .secondary {
+  color: var(--paper);
+}
+.results .panel + .panel {
+  margin-top: 0;
+}
 .finalCall {
   display: block;
   margin: 0.5rem 0 0.15rem;
-  color: var(--green);
+  color: var(--club);
   font:
     italic 800 1.65rem/1 Broadcast,
     var(--score);
@@ -1378,18 +1418,18 @@ dialog label {
   display: inline-block;
   padding: 8px 12px;
   margin: 10px 0;
-  color: var(--green);
+  color: var(--club);
   font-size: 0.92rem;
   font-weight: 690;
 }
 dialog {
-  --ink: #f4f2e9;
-  --green: #adffca;
-  --secondary: #c3d4c8;
-  --paper: #17231e;
-  --rule: #48594e;
-  --white: #223129;
-  --wash: #203a2b;
+  --ink: #f3f5fa;
+  --club: #82d4ff;
+  --secondary: #b8c9dc;
+  --paper: #141c26;
+  --rule: #414f60;
+  --white: #1e2935;
+  --wash: #1c2c3e;
   color-scheme: dark;
   padding: clamp(15px, 3vw, 25px);
   background: var(--paper);
@@ -1401,15 +1441,15 @@ dialog {
   overflow: auto;
 }
 dialog::backdrop {
-  background: #0b1413ce;
+  background: #0a0f15ce;
 }
 dialog .primary {
-  color: #111a1b;
-  background: var(--mint);
-  border-color: var(--mint);
+  color: #101925;
+  background: var(--accent);
+  border-color: var(--accent);
 }
 dialog .primary:hover {
-  background: #d4ffde;
+  background: #b5e6ff;
 }
 dialog .modeChoices button b {
   font: 700 1.55rem/1.05 var(--score);
@@ -1638,7 +1678,7 @@ dl.controls dd {
       margin: auto;
     }
     #stage.playing {
-      background: radial-gradient(ellipse at 50% 56%, #2a3b31, #101a17 77%);
+      background: radial-gradient(ellipse at 50% 56%, #253240, #0e151c 77%);
     }
   }
   dialog {
@@ -1729,7 +1769,7 @@ dl.controls dd {
   text-transform: uppercase;
 }
 .clubPreview small {
-  color: var(--mint);
+  color: var(--accent);
 }
 .clubPreview > div > b {
   font: 700 1.7rem/1.1 var(--score);
@@ -1743,8 +1783,8 @@ dl.controls dd {
   justify-items: center;
   width: 54px;
   height: 61px;
-  background: var(--mint);
-  color: #111a1b;
+  background: var(--accent);
+  color: #101925;
   clip-path: polygon(
     15% 0,
     34% 0,
@@ -1796,7 +1836,7 @@ dl.controls dd {
   border-bottom: 1px solid var(--hud-rule);
 }
 .signatureList .signatureMark {
-  color: var(--mint);
+  color: var(--accent);
   font: 700 1.4rem var(--score);
 }
 .signatureList b,

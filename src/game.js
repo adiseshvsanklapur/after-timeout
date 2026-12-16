@@ -1,10 +1,10 @@
 import {
   createMatch,
   aimShotGuide,
-  pullShotGuide,
   DIFFICULTIES,
   normalizeDifficulty,
-  releaseCueFor,
+  skillReleaseCue,
+  keyboardShotPower,
   shotMode,
   viewForSide,
 } from "./engine.js";
@@ -22,6 +22,7 @@ import {
   createFranchise,
   loadFranchise,
   saveFranchise,
+  replaceFranchise,
   nextFixture,
   recordResult,
   getTeam,
@@ -34,7 +35,8 @@ import {
 import { HIGHLIGHTS } from "./highlights.js";
 import { createSignatureBook } from "./signature-book.js";
 import { createPlayerCareer } from "./combine.js";
-import { mountOffice } from "./office.js";
+import { mountClubSelect, mountOffice } from "./office.js";
+import { PLAYER_CAREER_KEY } from "./player-career.js";
 import { createInputs, screenToCourt } from "./inputs.js";
 import { createAudio } from "./audio.js";
 import { canonicalClubId } from "./league-ids.js";
@@ -57,6 +59,7 @@ import {
   clearTape,
   canExtend,
   CHECKPOINT_KEY,
+  AIM_CHECKPOINT_KEY,
   DIFFICULTY_CHECKPOINT_KEY,
   SHOOTING_CHECKPOINT_KEY,
   PRESSURE_CHECKPOINT_KEY,
@@ -113,7 +116,11 @@ let sound = readSetting("after-timeout.sound", true),
   leftHanded = readSetting("rimwake.left-handed", false) === true;
 let difficulty = normalizeDifficulty(readSetting("rimwake.difficulty", "medium"));
 const difficultyName = (value) => value[0].toUpperCase() + value.slice(1);
-const openLookOdds = (mode) => Math.round(DIFFICULTIES[mode] * 100) + "% on open looks";
+const releaseWindow = {
+  easy: "Wide release window",
+  medium: "Standard release window",
+  hard: "Tight release window",
+};
 const difficultyOptions = () =>
   Object.keys(DIFFICULTIES)
     .map(
@@ -124,8 +131,8 @@ const difficultyOptions = () =>
         (value === difficulty ? " selected" : "") +
         ">" +
         difficultyName(value) +
-        " · ~" +
-        openLookOdds(value) +
+        " · " +
+        releaseWindow[value] +
         "</option>",
     )
     .join("");
@@ -133,9 +140,10 @@ function setDifficulty(value) {
   difficulty = normalizeDifficulty(value);
   saveSetting("rimwake.difficulty", difficulty);
   el("hubDifficulty").value = difficulty;
-  text(el("hubOdds"), "About " + openLookOdds(difficulty));
+  text(el("hubOdds"), releaseWindow[difficulty]);
 }
 let career = loadFranchise(storage),
+  sessionOnlySeed = null,
   saveMessage = "",
   match = null,
   config = null,
@@ -294,11 +302,20 @@ function sendCourt(now) {
 function sendGuestControls(input, now) {
   const owner = shooterKey();
   if (owner && !input.cancelShot && (input.pullShot?.phase === "aim" || input.shoot)) {
-    if (friend.guestGather?.owner !== owner) {
+    const pointer = !!input.pullShot;
+    if (friend.guestGather?.owner !== owner || friend.guestGather.pointer !== pointer) {
       const player = match.state.players.find((p) => p.id === match.state.controlled);
+      const close = shotMode(player) === "dunk";
       friend.guestGather = {
         owner,
-        mode: input.pullShot ? (input.pullShot.kind ?? "jump") : shotMode(player),
+        pointer,
+        mode: input.pullShot
+          ? (input.pullShot.kind ?? "jump")
+          : close
+            ? input.sprint
+              ? "dunk"
+              : "layup"
+            : "jump",
         start: now,
       };
     }
@@ -350,7 +367,7 @@ function showScreen(next) {
   document.body.classList.toggle("inGame", next === "game");
   updatePracticeControls();
   el("arenaView").hidden = !["hub", "game"].includes(next);
-  el("franchiseView").hidden = next !== "office";
+  el("franchiseView").hidden = next !== "office" && next !== "clubSelect";
   el("playerView").hidden = next !== "player";
   el("resultsView").hidden = next !== "results";
   el("stage").classList.toggle("playing", next === "game");
@@ -397,6 +414,13 @@ function hub() {
   for (let i = 0; i < 330; i++) match.update(STEP, { auto: true });
   text(el("todayMatch"), config.home.name + " vs " + config.away.name);
   updateHubDaily();
+  updateHubCareers();
+  el("hubDifficulty").value = difficulty;
+  text(el("hubOdds"), releaseWindow[difficulty]);
+  showScreen("hub");
+}
+function updateHubCareers() {
+  career = newerCareer() ?? career;
   text(
     el("prospectCardText"),
     playerCareer.readSummary() || "Take the combine. Earn your draft pick.",
@@ -408,9 +432,6 @@ function hub() {
       ? "Season " + career.season + " · " + (nextFixture(career)?.roundLabel ?? "Offseason")
       : "Five games. Four playoff spots.",
   );
-  el("hubDifficulty").value = difficulty;
-  text(el("hubOdds"), "About " + openLookOdds(difficulty));
-  showScreen("hub");
 }
 function updateHubDaily() {
   if (config?.type !== "attract") return;
@@ -456,7 +477,7 @@ function startGame(game) {
     ? practiceTip()
     : game.type === "playerGame"
       ? "You control your prospect. Call for the ball with Pass."
-      : "Pull back. Steer the crosshair onto the rim.";
+      : "Aim at the rim. Pull into the blue band and release.";
   feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
   drawRequested = true;
@@ -482,13 +503,10 @@ function startGame(game) {
 }
 function practiceTip() {
   if (practice.spot === "open")
-    return "Dribble anywhere. Pull back to shoot or swipe up at the rim.";
-  if (practice.spot !== "dunk") return "Pull back. Steer the crosshair onto the rim, then lift.";
-  return [
-    "Swipe up and lift for a two-hand dunk.",
-    "For a tomahawk, swipe straight up to full reach.",
-    "For a reverse, swipe up on a diagonal.",
-  ][practice.attempts % 3];
+    return "Pull into the blue band to shoot. At the rim, swipe down for a layup or up for a dunk.";
+  if (practice.spot === "dunk")
+    return "Swipe down for a layup or up for a dunk. Lift in the blue band.";
+  return "Steer the crosshair over the rim. Pull into the blue band and lift.";
 }
 function openPlayerCareer() {
   stopFriend();
@@ -606,7 +624,7 @@ function quickMenu() {
 function matchup() {
   const saved = preferredMatchup();
   dialog(
-    '<p class="smallCaps">Rimwake House League</p><h2>Set matchup</h2><label for="teamHome">Your club · Green</label><select id="teamHome">' +
+    '<p class="smallCaps">Rimwake House League</p><h2>Set matchup</h2><label for="teamHome">Your club · Blue</label><select id="teamHome">' +
       optionList(saved.home.id) +
       '</select><label for="teamAway">Opponent · Chalk</label><select id="teamAway">' +
       optionList(saved.away.id, saved.home.id) +
@@ -718,6 +736,7 @@ function checkpoint() {
 function persist(next) {
   if (saveFranchise(storage, next)) {
     career = next;
+    sessionOnlySeed = null;
     saveMessage = "Season saved on this device.";
     return true;
   }
@@ -738,52 +757,46 @@ function office() {
   }
   stopFriend();
   career = newerCareer() ?? career;
-  if (!career) {
-    dialog(
-      '<section class="clubDraft"><p class="smallCaps">Franchise · Season 1</p><h2>Choose your club</h2><p>Five games to earn a playoff spot.</p><label for="club">House League clubs</label><select id="club">' +
-        optionList(dailyFixture(undefined, TEAMS).home.id) +
-        '</select><div class="clubPreview"><div class="clubJersey" aria-hidden="true"><span id="clubCode"></span><b id="clubNumber"></b></div><div><small>Player to watch</small><b id="clubStandout"></b><span id="clubSkill"></span></div></div><p class="clubGuards"><small>Starting backcourt</small><span id="clubBackcourt"></span></p><div class="buttons"><button class="primary" id="sign">Start franchise →</button></div></section>',
-      () => {
-        const scout = () => {
-          const club = byId(el("club").value);
-          const starters = club.players.slice(0, 5);
-          const skills = {
-            shoot: "Shooting",
-            finish: "Finishing",
-            defense: "Defense",
-            speed: "Speed",
-          };
-          const best = starters
-            .flatMap((player) =>
-              Object.keys(skills).map((stat) => ({ player, stat, value: player[stat] })),
-            )
-            .sort((a, b) => b.value - a.value)[0];
-          text(el("clubCode"), club.short);
-          text(el("clubNumber"), best.player.number);
-          text(el("clubStandout"), best.player.name);
-          text(
-            el("clubSkill"),
-            best.player.position + " · " + skills[best.stat] + " " + best.value,
-          );
-          text(
-            el("clubBackcourt"),
-            starters
-              .slice(0, 2)
-              .map((p) => p.name)
-              .join(" / "),
-          );
-        };
-        el("club").onchange = scout;
-        scout();
-        el("sign").onclick = () => {
-          persist(createFranchise(el("club").value, randomSeed()));
-          openOffice();
-        };
-      },
-    );
-    return;
-  }
-  openOffice();
+  if (career) openOffice();
+  else chooseClub(null);
+}
+function chooseClub(previous) {
+  close();
+  showScreen("clubSelect");
+  mountClubSelect(el("franchiseView"), {
+    selectedId: previous?.teamId ?? dailyFixture(undefined, TEAMS).home.id,
+    previous,
+    onCancel: previous ? openOffice : hub,
+    onSign(teamId) {
+      let seed = randomSeed();
+      if (seed === previous?.seed) seed = (seed + 1) >>> 0;
+      const next = createFranchise(teamId, seed);
+      const expected = previous && previous.seed === sessionOnlySeed ? null : previous;
+      const status = replaceFranchise(storage, expected, next);
+      if (status === "stale") {
+        career = loadFranchise(storage) ?? career;
+        saveMessage = "Your franchise changed in another tab. The current season is here.";
+        if (career) openOffice();
+        else hub();
+        notify(saveMessage);
+        return;
+      }
+      if (status === "unavailable" && loadFranchise(storage)) {
+        notify("Could not save the new club. Your current franchise is safe.");
+        return;
+      }
+      const oldGame = previous && nextFixture(previous);
+      if (oldGame && status === "saved") clearTape(storage, oldGame.id, previous.revision);
+      career = next;
+      sessionOnlySeed = status === "unavailable" ? next.seed : null;
+      saveMessage =
+        status === "saved"
+          ? "Season saved on this device."
+          : "Storage unavailable. Progress is held for this session.";
+      officeView = {};
+      openOffice();
+    },
+  });
 }
 let officeView = {};
 function openOffice() {
@@ -834,6 +847,7 @@ function openOffice() {
           label: "Season " + career.season + " · " + f.roundLabel,
         });
     },
+    onRestart: () => chooseClub(career),
     onTrain: (id, stat) => changeRoster(() => trainPlayer(career, id, stat)),
     onRotate: (a, b) => changeRoster(() => rotatePlayer(career, a, b)),
     onNextSeason: () => {
@@ -850,16 +864,16 @@ function controls() {
   const rows = [
     [
       "Pull ↓",
-      "Drag the ball grip back. While holding, steer the crosshair over the hoop, then lift. Range adjusts to your position.",
+      "Pull down from the ball grip to move the release marker. Lift inside the blue band with your crosshair on the rim. Ease your thumb back to correct an overpull.",
     ],
     [
       "Aim",
-      "Slide your thumb right to move the target left, or left to move it right. A mint target marks the center. A wide release follows your aim.",
+      "Slide your thumb right to move the target left, or left to move it right. A blue diamond marks the center.",
     ],
     ["Cancel", "Bring your thumb back to its starting point and lift to keep the ball."],
     [
-      "Dunk ↑",
-      "At the rim, swipe up and lift for two hands. Swipe straight to full reach for a tomahawk or diagonally for a reverse.",
+      "At the rim",
+      "Swipe down for a layup or up for a dunk. Lift in the blue band. A full straight dunk swipe goes for a tomahawk and a diagonal swipe goes for a reverse.",
     ],
   ];
   if (openCourt) {
@@ -899,7 +913,7 @@ function controls() {
         (openCourt
           ? "WASD or arrows move. L drives and Shift sprints. "
           : "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. ") +
-          "Hold K or Space, steer with left or right, then release to shoot. At the rim add Shift for a tomahawk or a side direction for a reverse.",
+          "Hold K or Space, aim with left or right, and release in the blue band. At the rim, start with Shift held for a dunk or hold the shot key alone for a layup.",
       ],
       ["Mouse", "Drag back from the court or ball grip. P or Esc pauses."],
     );
@@ -956,7 +970,7 @@ function pause() {
           return "<p><b>" + escapeHtml(name) + " " + value + "/100</b>" + change + "</p>";
         })
         .join("") +
-      "<p>Find a new receiver to gain 8, up to three per possession. Assisted baskets add 4. A steal against you or a shot-clock violation costs 8. Both teams start each game at zero.</p><p>At full chemistry, passes travel 12% faster and an open shot within two seconds of a catch gets up to 8 extra percentage points of make probability.</p></details>"
+      "<p>Find a new receiver to gain 8, up to three per possession. Assisted baskets add 4. A steal against you or a shot-clock violation costs 8. Both teams start each game at zero.</p><p>At full chemistry, passes travel 12% faster and an open shot shortly after a catch gets a wider release window.</p></details>"
     : "";
   dialog(
     '<p class="smallCaps">' +
@@ -987,6 +1001,7 @@ function pause() {
 }
 function refreshPreferences() {
   el("touchControls").classList.toggle("leftHanded", leftHanded);
+  el("liveHud").classList.toggle("leftHanded", leftHanded);
   if (el("cameraSetting"))
     text(el("cameraSetting"), "Camera · " + (camera === "high" ? "High" : "Follow"));
   if (el("thumbSetting"))
@@ -1024,7 +1039,7 @@ function leaveDialog(target = "hub") {
     },
   );
 }
-function paintTrace(guide) {
+function paintTrace(cue) {
   const trace = el("touchTrace");
   const pull = inputs.getPullGesture();
   const pass = inputs.getPassGesture();
@@ -1037,9 +1052,8 @@ function paintTrace(guide) {
   const dx = g.x - g.originX,
     dy = g.y - g.originY;
   trace.hidden = false;
-  const dunk = pull?.kind === "dunk";
-  trace.dataset.kind = dunk ? "dunk" : pull ? "shot" : "pass";
-  trace.dataset.aligned = String(!!pull?.armed && (dunk || !!guide?.aligned));
+  trace.dataset.kind = pull?.kind === "dunk" ? "dunk" : pull ? "shot" : "pass";
+  trace.dataset.aligned = String(!!pull?.armed && !!cue?.ready);
   trace.style.transform = "translate(" + g.originX + "px," + g.originY + "px)";
   trace.style.setProperty("--drag-x", dx + "px");
   trace.style.setProperty("--drag-y", dy + "px");
@@ -1070,23 +1084,24 @@ function drawChemistry(state) {
 function currentShotGuide() {
   const s = match.state;
   const pull = inputs.getPullGesture();
-  if (friend?.side === 1 && pull?.kind === "jump" && shooterKey()) {
+  if (pull && shooterKey()) {
+    if (pull.kind === "finish" || pull.kind === "dunk") return null;
     const p = s.players.find((player) => player.id === s.controlled);
-    return aimShotGuide(p, {
-      power: pull.armed ? Math.max(pullShotGuide().target, pull.power) : pull.power,
-      aim: pull.aim,
-    });
+    return aimShotGuide(p, pull, pull.kind);
   }
   return s.shotGuide;
 }
-function shotMeterLabel(late, ready, dunk, guide, pull) {
-  if (late) return "Lift now";
-  if (!ready) return dunk ? "Swipe ↑" : "Pull ↓";
-  if (dunk) return "Lift to dunk";
-  if (!guide?.aimGrade) return "Lift to shoot";
-  if (guide.aimGrade === "center") return "On target · Lift";
-  if (pull) return guide.aimError > 0 ? "Pull right →" : "← Pull left";
-  return guide.aimError > 0 ? "Aim left ←" : "Aim right →";
+function shotMeterLabel(cue, guide, pull) {
+  if (cue.blocked) return "Blocked";
+  if (cue.ready) return "Release";
+  if (cue.phase === "rising")
+    return pull ? (cue.mode === "dunk" ? "Swipe up ↑" : "Pull back ↓") : "Hold";
+  if (cue.phase === "late") return pull ? "Ease back" : "Late";
+  if (guide && !cue.aligned) {
+    if (pull) return guide.aimError > 0 ? "Pull right →" : "← Pull left";
+    return guide.aimError > 0 ? "Aim left ←" : "Aim right →";
+  }
+  return cue.reason;
 }
 function drawHud(now = performance.now(), guide = currentShotGuide()) {
   const s = match.state,
@@ -1100,23 +1115,32 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   drawChemistry(s);
   text(el("athleteName"), p ? "#" + p.number + " " + p.name : "—");
   const offense = s.possession === 0;
+  const nearRim = offense && !!p && shotMode(p) === "dunk";
+  const pull = inputs.getPullGesture();
   let cue = offense ? s.releaseCue : null;
-  if (friend?.side === 1) {
+  if (p && pull) {
+    cue = pull.armed ? skillReleaseCue(s, p, pull.kind, pull.power, guide) : null;
+  } else if (friend?.side === 1) {
     const gather = friend.guestGather;
     cue =
       gather && gather.owner === shooterKey() && p
-        ? releaseCueFor(p, gather.mode, Math.max(0, (now - gather.start) / 1000))
+        ? skillReleaseCue(
+            s,
+            p,
+            gather.mode,
+            keyboardShotPower(Math.max(0, (now - gather.start) / 1000)),
+            guide,
+          )
         : null;
   }
-  const mode = cue?.mode ?? (p && offense ? shotMode(p) : "jump");
-  const dunk = offense && mode === "dunk";
+  const mode = cue?.mode ?? (nearRim ? "finish" : "jump");
   const playerLocked = config.type === "playerGame";
   const offBall = playerLocked && offense && s.ball.holder !== s.controlled;
   const passLabel = offBall ? "Call pass" : offense ? "Pass" : "Switch";
   text(el("passHint"), playerLocked && !offense ? "Guard your man" : passLabel);
   text(
     el("shootHint"),
-    offense ? (dunk ? "Swipe up · dunk" : "Drag back · aim") : "Tap grip to contest",
+    offense ? (nearRim ? "↓ Layup · ↑ Dunk" : "Drag back · aim") : "Tap grip to contest",
   );
   text(el("driveHint"), offBall ? "Cut" : offense ? "Drive" : "Steal");
   text(el("passControl"), passLabel);
@@ -1131,23 +1155,31 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   const pressured = offense && s.shotPressure?.warning === true;
   text(
     el("gripLabel"),
-    pressured ? "Release" : offBall ? "Off ball" : dunk ? "Dunk ↑" : offense ? "Aim ↓" : "Contest",
+    pressured
+      ? "Hurry"
+      : offBall
+        ? "Off ball"
+        : !offense
+          ? "Contest"
+          : { finish: "↑ Dunk\n↓ Layup", dunk: "Dunk ↑", layup: "Layup ↓", jump: "Aim ↓" }[mode],
   );
   const grip = el("shotGrip");
   const returning =
     s.openCourt && !s.ball.holder && ["score", "miss", "block"].includes(s.lastEvent?.type);
   const gripLabel = returning
     ? "Ball returning"
-    : dunk
-      ? "Swipe up and lift to dunk"
-      : offense
-        ? "Pull back, steer the target onto the hoop and lift to shoot"
-        : "Contest shot";
+    : inputs.isActivationHeld()
+      ? "Activate again to release the shot"
+      : nearRim
+        ? "Swipe down for a layup or up for a dunk. Or activate twice to gather and release a layup."
+        : offense
+          ? "Pull back, steer the target onto the hoop and lift to shoot. Or activate twice to gather and release."
+          : "Contest shot";
   if (grip.getAttribute("aria-label") !== gripLabel) grip.setAttribute("aria-label", gripLabel);
   grip.disabled = offense && !shooterKey();
   el("touchControls").dataset.defense = String(!offense);
   el("touchControls").dataset.finish = mode;
-  paintTrace(guide);
+  paintTrace(cue);
   if (practice) {
     text(
       el("practiceLine"),
@@ -1170,11 +1202,20 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   const meter = el("meter");
   meter.hidden = !cue;
   if (cue) {
-    const pull = inputs.getPullGesture();
-    const ready = !pull || pull.armed;
-    const late = pressured || cue.phase === "late";
-    meter.dataset.phase = late ? "late" : ready && (!guide || guide.aligned) ? "set" : "start";
-    text(el("meterLabel"), shotMeterLabel(late, ready, dunk, guide, pull));
+    const label = shotMeterLabel(cue, guide, pull);
+    const name = { jump: "Jumper", layup: "Layup", dunk: "Dunk" }[cue.mode];
+    meter.dataset.phase = cue.blocked
+      ? "blocked"
+      : cue.phase === "set" && !cue.ready
+        ? "aim"
+        : cue.phase;
+    meter.style.setProperty("--meter-start", cue.start * 100 + "%");
+    meter.style.setProperty("--meter-width", (cue.end - cue.start) * 100 + "%");
+    meter.style.setProperty("--meter-mark", cue.progress * 100 + "%");
+    meter.setAttribute("aria-valuenow", String(Math.round(cue.progress * 100)));
+    meter.setAttribute("aria-valuetext", name + " · " + label);
+    text(el("meterMode"), name);
+    text(el("meterLabel"), label);
   }
   el("courtCall").hidden = !lastCall || s.elapsed - lastCall.time >= 1.0;
   const feedback = s.shotFeedback?.text ?? (s.elapsed < feedbackUntil ? feedbackText : "");
@@ -1184,7 +1225,7 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
     cue
       ? ""
       : pressured
-        ? "Release now"
+        ? "Defense closing"
         : practice?.resetAt != null || returning
           ? practice.feedback
           : feedback,
@@ -1229,9 +1270,12 @@ function consumeEvents() {
           if (event.type === "score") practice.makes++;
           if (config.type === "combine")
             playerCareer.recordDrill(config.id, event.type === "score");
-          const result =
-            event.type === "score" ? "Made" : event.type === "block" ? "Blocked" : "Missed";
-          practice.feedback = practice.feedback ? result + " · " + practice.feedback : result;
+          if (event.type === "block") {
+            practice.feedback = event.text;
+          } else {
+            const result = event.type === "score" ? "Made" : "Missed";
+            practice.feedback = practice.feedback ? result + " · " + practice.feedback : result;
+          }
           if (practice.spot !== "open") practice.resetAt = s.elapsed + 1.05;
         }
       }
@@ -1672,11 +1716,16 @@ motion.addEventListener("change", () => {
   requestDraw();
 });
 window.addEventListener("storage", (event) => {
+  if (event.key === PLAYER_CAREER_KEY && screen === "player") playerCareer.refresh();
+  if (screen === "hub" && (event.key === PLAYER_CAREER_KEY || event.key === FRANCHISE_SAVE_KEY)) {
+    updateHubCareers();
+  }
   if (
     [
       FRANCHISE_SAVE_KEY,
       LEGACY_FRANCHISE_SAVE_KEY,
       CHECKPOINT_KEY,
+      AIM_CHECKPOINT_KEY,
       DIFFICULTY_CHECKPOINT_KEY,
       SHOOTING_CHECKPOINT_KEY,
       PRESSURE_CHECKPOINT_KEY,

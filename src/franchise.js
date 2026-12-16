@@ -560,6 +560,22 @@ export function saveFranchise(storage, career) {
   }
 }
 
+// Keep the prior club playable until its replacement has actually been saved.
+// Old tabs keep a different club/seed, which saveFranchise refuses to overwrite.
+export function replaceFranchise(storage, previous, next) {
+  if (!validSave(next) || next.revision !== 0 || next.seed === previous?.seed) return "stale";
+  try {
+    const latest =
+      safelyRead(storage.getItem(FRANCHISE_SAVE_KEY)) ??
+      safelyRead(storage.getItem(LEGACY_FRANCHISE_SAVE_KEY));
+    if (JSON.stringify(latest) !== JSON.stringify(previous ?? null)) return "stale";
+    storage.setItem(FRANCHISE_SAVE_KEY, JSON.stringify(next));
+    return "saved";
+  } catch {
+    return "unavailable";
+  }
+}
+
 function safelyRead(raw) {
   if (!raw) return null;
   try {
