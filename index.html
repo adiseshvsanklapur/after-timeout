@@ -157,14 +157,7 @@
               </div>
             </div>
             <div class="courtTools">
-              <button
-                class="glass mini callPlay"
-                data-input="screen"
-                id="screenCall"
-                aria-label="Call pick and roll"
-              >
-                <span id="screenLabel">Screen</span> <kbd>Q</kbd></button
-              ><button class="glass mini pauseButton" data-act="pause" aria-label="Pause game">
+              <button class="glass mini pauseButton" data-act="pause" aria-label="Pause game">
                 <span aria-hidden="true">Ⅱ</span>
               </button>
             </div>
@@ -189,52 +182,37 @@
               </div>
             </div>
           </div>
-          <div id="touchControls" hidden aria-label="Court controls">
-            <div class="stick" id="stick" aria-label="Drag to move">
-              <span id="stickKnob"></span>
-            </div>
-            <div class="rightTools">
-              <div class="playKeys" id="playKeys">
-                <button
-                  data-input="pass"
-                  id="passControl"
-                  title="Tap to pass or flick toward a teammate"
-                >
-                  Pass</button
-                ><button data-input="action" id="driveControl">Drive</button>
-              </div>
-              <div class="shotStation">
-                <span class="drawRail" aria-hidden="true"></span>
-                <button
-                  data-input="shoot"
-                  class="shotGrip"
-                  id="shotGrip"
-                  aria-label="Pull down and release to shoot"
-                >
-                  <i class="ballGlyph" aria-hidden="true"></i><span id="gripLabel">Pull ↓</span>
-                </button>
-              </div>
-            </div>
-          </div>
           <div class="friendWait" id="friendWait" hidden role="status">
             <b>Your friend called timeout.</b
             ><button class="secondary" data-act="pause">Game menu</button>
           </div>
         </section>
-        <aside id="benchStrip" hidden aria-label="Match controls">
-          <div class="benchBrand"><img src="icon.svg" width="30" height="30" alt="" />rimwake</div>
-          <div class="athlete">
-            <span class="indicator"></span
-            ><span><small>You control</small><b id="athleteName">—</b></span>
+        <div id="touchControls" hidden role="group" aria-label="Court controls">
+          <div class="athlete"><span class="indicator"></span><b id="athleteName">—</b></div>
+          <span class="moveKeys">Move <kbd>WASD</kbd></span>
+          <div class="stick" id="stick" role="img" aria-label="Movement stick. Drag to move. Push to the edge to sprint.">
+            <i class="stickCompass" aria-hidden="true"></i><span id="stickKnob"></span>
           </div>
-          <div class="desktopHelp">
-            <span><kbd>Mouse</kbd><b id="shootHint">Drag back &amp; release</b></span
-            ><span><kbd>WASD</kbd><b>Move &amp; aim</b></span
-            ><span class="passKey"><kbd>J</kbd><b id="passHint">Pass</b></span
-            ><span><kbd>L</kbd><b id="driveHint">Drive</b></span>
+          <div class="rightTools">
+            <div class="playKeys" id="playKeys">
+              <button data-input="pass" id="passControl" aria-keyshortcuts="j" title="Pass or flick toward a teammate">
+                <span id="passLabel">Pass</span><kbd aria-hidden="true">J</kbd>
+              </button>
+              <button data-input="action" id="driveControl" aria-keyshortcuts="l">
+                <span id="driveLabel">Drive</span><kbd aria-hidden="true">L</kbd>
+              </button>
+              <button data-input="screen" id="screenCall" aria-keyshortcuts="q" title="Call pick and roll">
+                <span id="screenLabel">Screen</span><kbd aria-hidden="true">Q</kbd>
+              </button>
+            </div>
+            <div class="shotStation">
+              <button data-input="shoot" class="shotGrip" id="shotGrip" aria-keyshortcuts="k Space" aria-label="Pull down and release to shoot">
+                <i class="ballGlyph" aria-hidden="true"></i><span id="gripLabel">Shoot ↓</span><kbd aria-hidden="true">K</kbd>
+              </button>
+            </div>
           </div>
-          <button class="textButton" data-act="controls">All controls ↗</button>
-        </aside>
+          <button class="dockHelp" data-act="controls" aria-label="How to play" title="How to play">?</button>
+        </div>
       </div>
       <section
         id="franchiseView"

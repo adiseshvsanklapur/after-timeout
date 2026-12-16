@@ -1,4 +1,4 @@
-import { createCourtTexture } from "./court.js";
+import { createCourtTexture, drawCourtLines } from "./court.js";
 import { BALL_RADIUS } from "./engine.js";
 import { recentScore, signatureTurn } from "./highlights.js";
 import { TEAMS } from "./franchise.js";
@@ -279,7 +279,7 @@ function makeEndWall() {
   drawWake(c, 673, 349, 37, RIMWAKE.accent);
   return wall;
 }
-function paintScenery(ctx, P, width, height, floor, wall, low) {
+function paintScenery(ctx, P, width, height, floor, wall) {
   const d = P.direction;
   ctx.fillStyle = "#0e151d";
   ctx.fillRect(0, 0, width, height);
@@ -352,7 +352,11 @@ function paintScenery(ctx, P, width, height, floor, wall, low) {
       Math.max(0.4, c.y - a.y + 0.5),
     );
   }
-  const count = low ? 192 : 284;
+  // The ash texture includes lettering. Turn both axes, using the same cached
+  // surface at either end, so the opposite baseline stays upright on approach.
+  const count = 284;
+  ctx.save();
+  if (d === -1) ctx.scale(-1, -1);
   for (let row = 0; row < count; row++) {
     const x = 16 - (32 * row) / count,
       next = x - 32 / count;
@@ -361,18 +365,27 @@ function paintScenery(ctx, P, width, height, floor, wall, low) {
       c = P(d * next, 0, 0);
     if (a.depth < 1 || a.y > height + 2) break;
     if (c.y < 0) continue;
+    if (a.x > width || b.x < 0) continue;
+    const stripHeight = Math.max(0.4, c.y - a.y + 0.56);
+    // Crop the source as well as the destination. On portrait courts much of
+    // each texture row is outside the viewport and needn't be sampled.
+    const left = Math.max(0, a.x);
+    const right = Math.min(width, b.x);
+    const sourceScale = floor.width / (b.x - a.x);
     ctx.drawImage(
       floor,
-      0,
-      (row * floor.height) / count,
-      floor.width,
+      (d === 1 ? left - a.x : b.x - right) * sourceScale,
+      (d === 1 ? row : count - row - 1) * (floor.height / count),
+      (right - left) * sourceScale,
       floor.height / count + 0.4,
-      a.x,
-      a.y,
-      b.x - a.x,
-      Math.max(0.4, c.y - a.y + 0.56),
+      d === 1 ? left : -right,
+      d === 1 ? a.y : -a.y - stripHeight,
+      right - left,
+      stripHeight,
     );
   }
+  ctx.restore();
+  drawCourtLines(ctx, P);
 }
 
 function hoop(ctx, P, d, ripple = 0, flex = 0) {
@@ -1095,24 +1108,18 @@ function offscreenTeammates(ctx, P, state, width, height) {
   });
 }
 
-function courtFaces() {
-  // Keep the source image's top edge at the attacking baseline on both ends.
-  const forward = createCourtTexture();
-  const reverse = document.createElement("canvas");
-  reverse.width = forward.width;
-  reverse.height = forward.height;
-  const c = reverse.getContext("2d");
-  c.translate(reverse.width, reverse.height);
-  c.rotate(Math.PI);
-  c.drawImage(forward, 0, 0);
-  return [forward, reverse];
+// Draw the scene in CSS units, then sample up to three physical pixels per
+// axis. A three-megapixel backing store (12 MB in RGBA) bounds the raster work
+// on large tablets and Retina desktops. Pointing-device type is irrelevant.
+export function arenaPixelRatio(width, height, deviceRatio = 1) {
+  return Math.min(Math.max(1, deviceRatio), 3, Math.sqrt(3_000_000 / (width * height)));
 }
 
 export function createArena(canvas) {
   if (!canvas || typeof canvas.getContext !== "function") throw new Error("A canvas is required");
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) throw new Error("Canvas 2D is unavailable.");
-  const floors = courtFaces(),
+  const floor = createCourtTexture(),
     wall = makeEndWall();
   let previous = null,
     lastTime = -1,
@@ -1125,20 +1132,22 @@ export function createArena(canvas) {
     const {
       home = TEAMS[0],
       away = TEAMS[1],
-      quality = "high",
       camera = "follow",
       attract = false,
       reducedMotion = false,
       shotGuide = state.shotGuide,
     } = options;
-    const low = quality === "low";
-    const dpr = Math.min(low ? 1 : 1.5, Math.max(1, window.devicePixelRatio || 1));
-    const w = Math.max(1, Math.round((canvas.clientWidth || 640) * dpr));
-    const h = Math.max(1, Math.round((canvas.clientHeight || 360) * dpr));
-    if (w !== canvas.width || h !== canvas.height) {
-      canvas.width = w;
-      canvas.height = h;
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    if (!w || !h) return;
+    const dpr = arenaPixelRatio(w, h, window.devicePixelRatio);
+    const pixelWidth = Math.max(1, Math.floor(w * dpr));
+    const pixelHeight = Math.max(1, Math.floor(h * dpr));
+    if (pixelWidth !== canvas.width || pixelHeight !== canvas.height) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
     }
+    ctx.setTransform(pixelWidth / w, 0, 0, pixelHeight / h, 0, 0);
     const time = options.time ?? state.elapsed ?? 0;
     // A phone or peer can skip the exact physics tick at the bottom of the bounce.
     // Give the ball and the handler's hand that contact pose on the audible frame.
@@ -1156,7 +1165,7 @@ export function createArena(canvas) {
     lastTime = time;
     const dir = focus.direction,
       P = createCourtCamera(w, h, focus, dir, high, state.openCourt);
-    paintScenery(ctx, P, w, h, floors[dir === 1 ? 0 : 1], wall, low);
+    paintScenery(ctx, P, w, h, floor, wall);
     const key = (home.short || home.name) + "/" + (away.short || away.name);
     if (key !== kitKey) {
       kits = teamKits(home, away);

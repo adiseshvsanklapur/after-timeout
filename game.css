@@ -598,17 +598,18 @@ body.inGame {
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(0, min(69dvh, 610px)) minmax(158px, 195px);
-  align-items: center;
+  grid-template-columns: minmax(0, min(142dvh, 1280px));
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100dvh;
+  position: relative;
   justify-content: center;
-  gap: clamp(22px, 4.8vw, 75px);
-  padding-inline: 16px;
+  gap: 8px;
+  padding: 10px 16px;
   background: radial-gradient(ellipse at 45% 45%, #202d3b, var(--ink) 70%);
 }
 #stage.playing {
   position: relative;
-  height: calc(100vh - 22px);
-  height: calc(100dvh - 22px);
+  height: 100%;
   overflow: hidden;
   border-radius: 15px;
   background: var(--ink);
@@ -771,18 +772,6 @@ body.inGame {
   font-size: 0.8rem;
   border-radius: 9px;
 }
-.callPlay {
-  color: var(--accent);
-}
-.callPlay:disabled {
-  opacity: 0.88;
-  color: var(--on-dark-muted);
-}
-.callPlay[data-phase="roll"],
-.callPlay[data-phase="screen"] {
-  background: var(--accent);
-  color: var(--ink);
-}
 .pauseButton {
   font-size: 1.05rem;
   min-width: 44px;
@@ -926,230 +915,319 @@ body.inGame {
     animation: none;
   }
 }
-#benchStrip {
+/* A single set of action buttons is a keyboard dock on desktop and a
+   mirrored thumb controller on touch devices. Input targets stay put when
+   possession changes. */
+#touchControls {
+  --draw-travel: 88px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 23px;
-  padding: 4px;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vw, 26px);
   color: var(--paper);
+  user-select: none;
+  -webkit-user-select: none;
 }
-.benchBrand {
+.athlete,
+.moveKeys,
+.rightTools,
+.playKeys {
   display: flex;
   align-items: center;
   gap: 8px;
-  letter-spacing: -0.06em;
-  font-size: 1.5rem;
-  font-weight: 750;
-}
-.benchBrand img {
-  border-radius: 24%;
 }
 .athlete {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.athlete b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .indicator {
-  height: 7px;
   width: 7px;
+  height: 7px;
+  flex: none;
   border-radius: 50%;
   background: var(--accent);
 }
-.athlete b,
-.athlete small {
-  display: block;
-}
-.athlete b {
-  font-size: 0.9rem;
-}
-.athlete small {
+.moveKeys {
   color: var(--on-dark-muted);
-  font-size: 0.63rem;
-}
-.desktopHelp {
-  display: grid;
-  gap: 11px;
-  color: var(--on-dark-muted);
-  font-size: 0.78rem;
-}
-.desktopHelp > span {
-  display: grid;
-  grid-template-columns: 47px 1fr;
-  align-items: center;
-  gap: 9px;
-}
-.desktopHelp kbd {
-  justify-self: start;
-}
-.desktopHelp b {
-  font-weight: 500;
+  font-size: 0.82rem;
 }
 kbd {
   font: 650 0.67rem var(--display);
   border: 1px solid currentColor;
   border-radius: 3px;
   padding: 1px 4px;
-  opacity: 0.9;
-}
-.textButton {
-  color: inherit;
-}
-#touchControls {
-  --draw-travel: 88px;
-  --grip-size: 64px;
-  position: absolute;
-  z-index: 3;
-  bottom: max(10px, env(safe-area-inset-bottom));
-  left: max(32px, env(safe-area-inset-left));
-  right: max(32px, env(safe-area-inset-right));
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-#touchControls.leftHanded,
-.leftHanded .rightTools {
-  flex-direction: row-reverse;
-}
-.inPractice:not(.inOpenCourt) #stick,
-.inPractice:not(.inOpenCourt) .desktopHelp > span:not(:first-child),
-.inOpenCourt .desktopHelp .passKey {
-  display: none;
-}
-.inPractice:not(.inOpenCourt) #touchControls {
-  justify-content: flex-end;
 }
 #touchControls .stick,
 #touchControls button {
-  pointer-events: auto;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
-.stick {
+#touchControls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   position: relative;
-  width: clamp(74px, 19vw, 90px);
-  aspect-ratio: 1;
-  border: 1px solid #cddbeaaa;
-  border-radius: 50%;
-  background: radial-gradient(#121d29cc, #1e2a38a8);
-  box-shadow: 0 2px 12px #0003;
-  margin-bottom: 8px;
-}
-.stick span {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 41%;
-  height: 41%;
-  transform: translate(-50%, -50%);
-  background: #e1eaf4bf;
-  border-radius: 50%;
-}
-.rightTools {
-  display: flex;
-  align-items: end;
-  gap: 9px;
-}
-.playKeys {
-  display: grid;
-  align-content: end;
-  gap: 6px;
-  margin-bottom: 5px;
-}
-.playKeys button {
-  width: 52px;
-  height: 45px;
-  line-height: 1;
-  border: 1px solid var(--hud-rule);
-  border-radius: 16px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid #516b81;
+  border-radius: 24px;
   color: var(--paper);
-  background: var(--hud);
-  font-size: 0.74rem;
-  font-weight: 700;
+  background: #1b2b3b;
+  font: 700 0.87rem/1.12 var(--display);
+  white-space: nowrap;
 }
-.playKeys button:active {
-  background: var(--club);
+#touchControls button:focus-visible {
+  outline-color: var(--accent);
 }
-.shotStation {
-  position: relative;
-  width: var(--grip-size);
-  height: calc(var(--grip-size) + var(--draw-travel) + 5px);
+#touchControls kbd {
+  color: #c6deef;
+  border-color: #6c8499;
+  font-variant-numeric: tabular-nums;
 }
-.shotGrip {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: var(--grip-size);
-  height: var(--grip-size);
-  padding: 4px 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 3px;
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  color: var(--ink);
+#touchControls .shotGrip {
+  touch-action: none;
+  color: #0b2537;
   background: var(--accent);
-  box-shadow: 0 3px 12px #080e1550;
-  font-size: 0.71rem;
-  font-weight: 750;
+  border-color: #c1eaff;
 }
+#touchControls .shotGrip kbd {
+  color: inherit;
+  border-color: currentColor;
+}
+#touchControls .dockHelp {
+  padding: 0;
+  width: 44px;
+  flex: none;
+  color: var(--on-dark-muted);
+  font-size: 1.05rem;
+}
+.stick,
 .ballGlyph {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  background: linear-gradient(90deg, transparent 44%, currentColor 45% 53%, transparent 54%);
-  transform: rotate(-26deg);
-  overflow: hidden;
-  position: relative;
-}
-.ballGlyph:before,
-.ballGlyph:after {
-  content: "";
-  position: absolute;
-  left: -3px;
-  right: -3px;
-  height: 12px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-}
-.ballGlyph:before {
-  top: -9px;
-}
-.ballGlyph:after {
-  bottom: -9px;
-}
-.drawRail {
-  position: absolute;
-  left: calc(50% - 1px);
-  top: calc(var(--grip-size) / 2);
-  height: var(--draw-travel);
-  width: 2px;
-  border-radius: 2px;
-  background: linear-gradient(to bottom, var(--accent), transparent);
-}
-#touchControls[data-finish="dunk"] .drawRail {
-  height: min(64px, var(--draw-travel));
-  transform: scaleY(-1);
-  transform-origin: 50% 0;
-}
-#touchControls[data-drawing="true"] .drawRail {
-  opacity: 0.15;
-}
-#touchControls[data-drawing="true"] .shotGrip {
-  background: #243a53cc;
-  color: var(--paper);
-  border-style: dashed;
-}
-#touchControls[data-defense="true"] .drawRail {
   display: none;
 }
-#touchControls[data-defense="true"] .shotStation {
-  height: calc(var(--grip-size) + 20px);
+#touchControls[data-finish="finish"] #gripLabel {
+  white-space: pre-line;
+}
+#touchControls button[data-held="true"],
+#touchControls button:active {
+  color: #071a29;
+  border-color: #d5f4ff;
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px #fff7;
+}
+#touchControls[data-drawing="true"] .shotGrip {
+  border-color: white;
+  box-shadow: inset 0 0 0 2px #fff8;
+}
+.inPractice:not(.inOpenCourt) .moveKeys {
+  display: none;
+}
+@media (hover: hover) {
+  #touchControls button:enabled:hover {
+    border-color: var(--accent);
+  }
+}
+@media (pointer: coarse), (hover: none) {
+  #touchControls {
+    --grip-size: clamp(68px, 18vw, 82px);
+    --action-size: clamp(52px, 14vw, 62px);
+    --stick-size: clamp(98px, 26vw, 122px);
+    --pad-rise: calc(var(--draw-travel) - 17px);
+    --gap: 7px;
+    position: absolute;
+    z-index: 3;
+    left: max(14px, env(safe-area-inset-left));
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(15px, env(safe-area-inset-bottom));
+    align-items: end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #touchControls.leftHanded {
+    flex-direction: row-reverse;
+  }
+  #touchControls .athlete,
+  #touchControls .moveKeys,
+  #touchControls .dockHelp,
+  #touchControls kbd {
+    display: none;
+  }
+  #touchControls button {
+    pointer-events: auto;
+    padding: 0 3px;
+    width: var(--action-size);
+    height: var(--action-size);
+    min-height: 0;
+    gap: 0;
+    border-radius: 50%;
+    font-size: clamp(0.77rem, 3.2vw, 0.9rem);
+    line-height: 1.12;
+    white-space: normal;
+    background: rgb(15 35 54 / 93%);
+    border-color: #aac1d3;
+    box-shadow: 0 2px 6px #07111f4a;
+  }
+  #touchControls button[data-held="true"],
+  #touchControls button:active {
+    color: var(--ink);
+    background: var(--accent);
+    border-color: white;
+  }
+  #touchControls button:disabled {
+    opacity: 0.7;
+  }
+  .stick {
+    display: grid;
+    place-items: center;
+    flex: none;
+    position: relative;
+    pointer-events: auto;
+    width: var(--stick-size);
+    aspect-ratio: 1;
+    border: 1.5px solid #bacbda;
+    border-radius: 50%;
+    background: radial-gradient(circle, #26384b99 0 38%, #132435b8 39%);
+    box-shadow: inset 0 0 0 5px #101f3080, 0 2px 6px #07111f4a;
+  }
+  .stickCompass {
+    position: absolute;
+    inset: 9px;
+    border: 0;
+    background:
+      linear-gradient(#cadae8, #cadae8) center top / 2px 5px,
+      linear-gradient(#cadae8, #cadae8) center bottom / 2px 5px,
+      linear-gradient(#cadae8, #cadae8) left center / 5px 2px,
+      linear-gradient(#cadae8, #cadae8) right center / 5px 2px;
+    background-repeat: no-repeat;
+  }
+  #stickKnob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 43%;
+    height: 43%;
+    transform: translate(-50%, -50%);
+    border: 1.5px solid #d2e7f7;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 31%, #647b91, #364e65 72%);
+    box-shadow: 0 2px 5px #08172588;
+  }
+  .stick[data-held="true"] {
+    border-color: var(--accent);
+  }
+  .stick[data-held="true"] #stickKnob {
+    background: var(--accent);
+    border-color: #def6ff;
+  }
+  .rightTools {
+    display: block;
+    position: relative;
+    width: calc(var(--action-size) + var(--grip-size) + var(--gap));
+    height: calc(var(--pad-rise) + var(--grip-size));
+  }
+  .playKeys {
+    display: contents;
+  }
+  #touchControls .shotStation {
+    position: absolute;
+  }
+  #touchControls .playKeys button {
+    position: absolute;
+  }
+  #passControl {
+    left: 0;
+    bottom: calc(var(--pad-rise) - 8px);
+  }
+  #driveControl {
+    left: 8px;
+    bottom: 0;
+  }
+  #touchControls #screenCall {
+    left: 8px;
+    bottom: calc(var(--action-size) + var(--pad-rise) - 1px);
+    width: 46px;
+    height: 46px;
+    background: rgb(21 38 56 / 84%);
+    color: #dfecf5;
+    font-size: 0.72rem;
+  }
+  #screenCall[data-phase="screen"],
+  #screenCall[data-phase="roll"] {
+    border-color: var(--accent);
+  }
+  .shotStation {
+    width: var(--grip-size);
+    height: var(--grip-size);
+    right: 0;
+    bottom: var(--pad-rise);
+  }
+  #touchControls .shotGrip {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 2px;
+    width: 100%;
+    height: 100%;
+    color: #0b2336;
+    background: var(--accent);
+    border: 2px solid #dbf3ff;
+    font-weight: 780;
+  }
+  .ballGlyph {
+    display: block;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    background: linear-gradient(90deg, transparent 45%, currentColor 46% 54%, transparent 55%);
+    transform: rotate(-26deg);
+    overflow: hidden;
+    position: relative;
+  }
+  .ballGlyph::before,
+  .ballGlyph::after {
+    content: "";
+    position: absolute;
+    inset: -8px -2px auto;
+    height: 12px;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+  }
+  .ballGlyph::after {
+    top: auto;
+    bottom: -8px;
+  }
+  #touchControls[data-defense="true"] .ballGlyph,
+  #touchControls[data-finish="finish"] .ballGlyph,
+  .shotGrip:disabled .ballGlyph {
+    display: none;
+  }
+  #touchControls.leftHanded .shotStation {
+    left: 0;
+    right: auto;
+  }
+  #touchControls.leftHanded #passControl {
+    left: auto;
+    right: 0;
+  }
+  #touchControls.leftHanded #screenCall {
+    left: auto;
+    right: 8px;
+  }
+  #touchControls.leftHanded #driveControl {
+    left: auto;
+    right: 8px;
+  }
+  .inPractice:not(.inOpenCourt) .stick {
+    visibility: hidden;
+  }
 }
 #touchTrace {
   position: fixed;
@@ -1236,7 +1314,7 @@ kbd {
   padding: 2px 6px;
 }
 .feedback {
-  bottom: calc(164px + env(safe-area-inset-bottom));
+  bottom: 12px;
   max-width: 90%;
   width: max-content;
   font-size: 0.76rem;
@@ -1394,10 +1472,6 @@ dialog label {
 .utilityButton {
   font-size: 0.79rem;
 }
-.resultScore {
-  font: 700 clamp(4rem, 8vw, 7rem) / 1 var(--score);
-  margin-bottom: 7px;
-}
 body:has(.results:not([hidden])) {
   background: var(--ink);
 }
@@ -1408,11 +1482,24 @@ body:has(.results:not([hidden])) {
   --wash: #21394e;
   --club: var(--accent);
   color: var(--paper);
+  max-width: 800px;
+  padding: max(8px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 32px), env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 32px), env(safe-area-inset-left));
 }
-.results .screenHead {
-  padding: clamp(16px, 3vw, 34px);
-  border-left: 4px solid var(--accent);
-  background: linear-gradient(112deg, #213951, #142538 80%);
+.resultHome,
+.resultExtras button {
+  min-height: 44px;
+  padding: 0 2px;
+  color: var(--on-dark-muted);
+  background: transparent;
+  border: 0;
+  font: 650 0.87rem/1.2 var(--display);
+}
+.resultHome:hover,
+.resultExtras button:hover {
+  color: var(--accent);
+}
+.resultHeader {
+  margin-top: clamp(12px, 3vw, 24px);
 }
 .results h1 {
   font:
@@ -1421,8 +1508,47 @@ body:has(.results:not([hidden])) {
   letter-spacing: -0.02em;
   text-transform: uppercase;
 }
-.results .resultScore {
+.resultScore {
+  margin: 18px 0 8px;
+  padding: 0 clamp(14px, 3vw, 24px);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--white);
+}
+.resultTeam {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font: 700 clamp(1.55rem, 4vw, 2rem)/1.1 var(--score);
+}
+.resultTeam + .resultTeam {
+  border-top: 1px solid var(--rule);
+}
+.resultTeam dt {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.resultTeam small {
   color: var(--accent);
+  font: 650 0.73rem/1.2 var(--display);
+}
+.resultTeam dd {
+  margin: 0;
+  font: 700 2.6rem/1 var(--score);
+  font-variant-numeric: tabular-nums;
+}
+.resultExtras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+.resultHeader .buttons button {
+  width: min(100%, 320px);
 }
 .results .panel h2 {
   font: 700 1.8rem / 1 var(--score);
@@ -1579,22 +1705,156 @@ dialog .modeChoices :is(button, a) b {
   display: block;
   clear: both;
 }
-.pauseMain {
+/* Timeout, match statistics and the unsaved-game exit. */
+.pauseHead {
+  min-height: 54px;
+  padding-right: 30px;
+}
+.pauseHead p {
+  margin: 0 0 5px;
+  color: var(--accent);
+  font: 700 0.75rem/1.3 var(--display);
+}
+.pauseScore {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  margin: 14px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+.pauseScore > div {
+  display: grid;
+  gap: 3px;
+  font: 650 0.88rem var(--display);
+}
+.pauseScore > div:nth-child(2) {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+}
+.pauseScore strong {
+  color: var(--accent);
+  font: 700 2.35rem/1 var(--score);
+}
+.pauseYou {
+  color: var(--secondary);
+  font: 600 0.7rem var(--display);
+}
+.pauseScore > div:nth-child(2) strong {
+  color: var(--ink);
+}
+.pauseScore > small {
+  grid-area: 1 / 2;
+  align-self: end;
+  margin: 0 10px 3px;
+  color: var(--secondary);
+  font: 700 1rem/1 var(--score);
+}
+.pauseRecap {
+  margin: 12px 0 16px;
+}
+.pauseResume {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.pauseLink,
+.pauseLeave {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  background: transparent;
+  min-height: 46px;
+  padding: 5px 1px;
+  text-align: left;
+  font-size: 0.91rem;
+  font-weight: 650;
 }
-.pauseMain .primary {
-  flex-basis: 100%;
+.pauseLink span {
+  color: var(--secondary);
+  font: 700 1.27rem var(--score);
 }
-#modalBody .sheetLinks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
+.pauseLink + .pauseLink {
+  border-top: 1px solid var(--rule);
 }
-#modalBody .sheetLinks button {
-  margin: 0;
+.pauseLeave {
+  border-top: 1px solid var(--rule);
+  color: var(--secondary);
+  margin-top: 8px;
+  padding-top: 10px;
+}
+.pauseLink:hover,
+.pauseLeave:hover {
+  color: var(--accent);
+}
+.pauseStats {
+  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.pauseStats :is(td, th):not(:first-child) {
+  text-align: right;
+}
+.pauseStats th {
+  text-transform: none;
+  font-size: 0.85rem;
+  letter-spacing: 0;
+}
+.statsChem h3,
+.pauseProspect h3 {
+  margin: 16px 0 6px;
+  font: 700 1.45rem/1.15 var(--score);
+}
+.statsChemRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  margin: 9px 0;
+  font-size: 0.86rem;
+}
+.statsChemRow small {
+  color: var(--secondary);
+  font-weight: 450;
+}
+.statsChemRow > :is(meter, small) {
+  grid-column: 1 / -1;
+}
+.statsChemRow meter {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border: 0;
+  background: var(--rule);
+}
+.statsChemRow meter::-webkit-meter-bar {
+  height: 5px;
+  border: 0;
+  border-radius: 0;
+  background: var(--rule);
+}
+.statsChemRow meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+.statsChemRow meter::-moz-meter-bar {
+  background: var(--accent);
+}
+.statsChem summary {
+  min-height: 44px;
+  padding-block: 14px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.statsChem p,
+.pauseProspect p {
+  font-size: 0.87rem;
+}
+.leaveActions {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
 }
 .results .boxDisclosure {
   margin: 16px 0;
@@ -1680,11 +1940,8 @@ dl.controls dd {
   .screenHead {
     align-items: flex-start;
   }
-  .desktopHelp {
-    display: none;
-  }
 }
-@media (pointer: coarse), (max-width: 760px) {
+@media (pointer: coarse), (hover: none) {
   .inGame #arenaView {
     display: block;
     padding: 0;
@@ -1694,12 +1951,6 @@ dl.controls dd {
     height: 100vh;
     height: 100dvh;
     border-radius: 0;
-  }
-  .inGame #benchStrip {
-    display: none;
-  }
-  .callPlay kbd {
-    display: none;
   }
   #meter {
     bottom: calc(196px + env(safe-area-inset-bottom));
@@ -1774,23 +2025,17 @@ dl.controls dd {
   #meter {
     bottom: 42px;
   }
-  #touchControls {
-    --draw-travel: 54px;
-    --grip-size: 50px;
-    left: max(10px, env(safe-area-inset-left));
-    right: max(15px, env(safe-area-inset-right));
-    bottom: max(5px, env(safe-area-inset-bottom));
-  }
-  .playKeys {
-    gap: 3px;
-  }
-  .playKeys button {
-    height: 44px;
-  }
-  .stick {
-    width: 68px;
-  }
-  @media (pointer: coarse), (max-width: 760px) {
+  @media (pointer: coarse), (hover: none) {
+    #touchControls {
+      --draw-travel: 60px;
+      --grip-size: 62px;
+      --action-size: 48px;
+      --stick-size: 88px;
+      --pad-rise: 58px;
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(8px, env(safe-area-inset-bottom));
+    }
     .playing #courtWindow {
       width: min(100%, 110dvh);
       margin: auto;
@@ -1819,21 +2064,6 @@ dl.controls dd {
   * {
     scroll-behavior: auto !important;
   }
-}
-.preferences {
-  border-top: 1px solid var(--rule);
-  margin-top: 17px;
-  padding-top: 10px;
-}
-.preferences summary {
-  font-size: 0.84rem;
-  font-weight: 650;
-  cursor: pointer;
-  min-height: 35px;
-  padding-block: 8px;
-}
-.preferences .buttons {
-  margin-top: 5px;
 }
 .statNote {
   font-size: 0.79rem;
@@ -1941,32 +2171,104 @@ dl.controls dd {
   }
 }
 
+.bookProgress {
+  color: var(--accent);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
 .signatureList {
   list-style: none;
   margin: 10px 0 16px;
   padding: 0;
 }
-.signatureList li {
+.signatureList li + li {
+  border-top: 1px solid var(--rule);
+}
+.signatureList summary {
   display: flex;
   align-items: center;
-  gap: 13px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--hud-rule);
+  min-height: 47px;
+  gap: 8px;
+  padding-inline: 2px;
+  cursor: pointer;
+  list-style: none;
 }
-.signatureList .signatureMark {
-  color: var(--accent);
-  font: 700 1.4rem var(--score);
+.signatureList summary::-webkit-details-marker {
+  display: none;
 }
-.signatureList b,
-.signatureList small {
-  display: block;
+.signatureList summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-inline: 3px;
+  border: solid var(--on-dark-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
-.signatureList small {
+.signatureList details[open] summary::after {
+  transform: rotate(225deg);
+}
+.signatureState {
+  margin-inline-start: auto;
   color: var(--on-dark-muted);
-  font-size: 0.8rem;
-  line-height: 1.35;
-  margin-top: 2px;
+  font: 600 0.74rem/1.2 var(--display);
+}
+.signatureList p {
+  color: var(--on-dark-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  padding: 0 2px 12px;
 }
 .playerLine {
   font: 700 1.4rem var(--score);
+}
+
+.playing .scoreWrap {
+  max-width: calc(100% - max(66px, env(safe-area-inset-right)));
+}
+.playing .scoreWrap .feedback {
+  position: static;
+  transform: none;
+  width: fit-content;
+  max-width: min(30ch, 100%);
+  padding: 5px 8px;
+  text-align: left;
+}
+.inPractice .playing .practiceHud .feedback {
+  left: 0;
+  top: calc(100% + 4px);
+  bottom: auto;
+  transform: none;
+  max-width: min(36ch, 82vw);
+  text-align: left;
+}
+@media (max-height: 660px) and (max-width: 400px) and (orientation: portrait) {
+  .playing .scoreWrap .feedback,
+  .inPractice .playing .practiceHud .feedback {
+    max-width: 38vw;
+  }
+}
+@media (max-width: 760px) and (pointer: fine) and (hover: hover) {
+  .inGame #arenaView {
+    padding: 4px;
+    gap: 4px;
+  }
+  #touchControls {
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  #touchControls .athlete {
+    display: none;
+  }
+  #touchControls button {
+    gap: 4px;
+    padding: 4px 8px;
+  }
+}
+@media (max-width: 500px) and (pointer: fine) and (hover: hover) {
+  #touchControls .rightTools {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+  }
 }

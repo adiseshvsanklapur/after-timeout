@@ -10,7 +10,7 @@ Create a guard, shoot your way into the draft, and play the last 45 seconds for 
 
 Everyone plays the same five shots on Medium for each UTC day. Finish a round to earn **10 XP plus 2 per make**. Every new round counts. Your best on that course is saved separately. Archived courses are available for practice.
 
-When you start Daily Five online, the server issues the round, grades the five releases and adds the earned XP to the worldwide leaderboard. Equal XP totals share a rank. Play under an automatic player name, or edit the name under **Leaderboard → My progress**. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [World leaderboard](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard)
+When you start Daily Five online, the server issues the round, grades the five releases and adds the earned XP to the worldwide leaderboard. Equal XP totals share a rank. Play under an automatic player name, or edit the name under **Leaderboard → Progress**. A device keeps its identity across career restarts. Clearing the browser’s storage starts a new identity. [World leaderboard](https://adiseshvsanklapur.github.io/after-timeout/?mode=leaderboard)
 
 The game also runs offline. Completed rounds and played matches grow personal milestones on that device. An online Daily Five round grows both personal progress and ranked XP. Other completed match modes earn 10 personal XP per played finish. Older saves keep their XP. Player Career has its own development record for the guard’s ratings.
 
@@ -29,7 +29,7 @@ Backspin, Crosscut, Ripline, Slipstream, Highrail and Upshift share one league. 
 
 Each team starts a match with **0 chemistry**. A pass to a fresh receiver adds **8** on the catch, up to three receivers per possession. A give-and-go is still a good basketball play. Its return pass to the original handler earns no extra points. An assisted basket adds **4**. Losing the ball on a steal or running out the shot clock costs **8**.
 
-At **100 chemistry**, a pass can travel **12% faster**. An open jumper released within two seconds of a catch gets a wider scoring band, by up to **3.5 percentage points of draw travel on either side**. The bonus scales with the meter and applies to both teams. See the two chemistry meters under the score during play and their closing values in the box score.
+At **100 chemistry**, a pass can travel **12% faster**. An open jumper released within two seconds of a catch gets a wider scoring band, by up to **3.5 percentage points of draw travel on either side**. The bonus scales with the meter and applies to both teams. The live scoreboard shows both meters. Open **Timeout → Match stats** for the numbers and recent changes. The final box score includes the closing values.
 
 ## One possession
 
@@ -45,11 +45,11 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 
 ### Signature book
 
-Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a night-night three or a power stomp. The book gives a clue for each play and records the first make. In the dunk drill, try a full 45° upward swipe for an Eastbay. A live catch at the rim opens more options. A centered catch-and-shoot three can trigger a look-away even if the shot misses.
+Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a night-night three or a power stomp. Open **Challenges → Signature book** or the book in Player career. Choose a move to reveal its guide. The first make marks it as discovered. In the dunk drill, try a full 45° upward swipe for an Eastbay. A live catch at the rim opens more options. A centered catch-and-shoot three can trigger a look-away even if the shot misses.
 
 ## Game modes
 
-Home opens with **Quick game** for a new player. A saved Franchise takes the lead with its club and record. A saved Player career takes the lead when it is the only career. **Careers** opens both starting paths, **Challenges** holds Daily Five and Daily comeback, and **Shootaround** opens directly onto the court. **Leaderboard** and **Settings** sit above the court preview.
+Home opens with **Quick game** for a new player. A saved Franchise takes the lead with its club and record. A saved Player career takes the lead when it is the only career. **Careers** opens both starting paths, **Challenges** holds Daily Five, Daily comeback and the Signature book, and **Shootaround** opens directly onto the court. **Leaderboard** and **Settings** sit above the court preview.
 
 | Mode | What carries over |
 | --- | --- |
@@ -73,11 +73,11 @@ The invite expires after five minutes. Both browsers connect directly using a We
 
 ## Phone and keyboard
 
-Play upright on a phone or use the centered portrait court on desktop. The movement stick belongs to one thumb. The ball grip and directional pass belong to the other. The release guide appears during the draw and the clock keeps running in matches. **Pause → Settings** changes the shooting hand on phones. In Shootaround it also changes difficulty during the session. A compact landscape layout keeps full draw travel within reach. Jersey-number indicators mark offscreen teammates in portrait.
+Play upright on a phone. On desktop the court expands to fill the available play area. On touchscreens the round movement stick shows your thumb’s direction. Shoot, Pass, Drive and Screen sit within reach of the other thumb. On defense the same positions become Contest, Switch and Steal. On desktop a clickable strip below the court shows each available action and its key. The release guide appears during the draw and the clock keeps running in matches. **Pause → Settings** changes the shooting hand on phones. In Shootaround it also changes difficulty during the session. A compact landscape layout keeps full draw travel within reach. Jersey-number indicators mark offscreen teammates in portrait.
 
 | Desktop | Action |
 | --- | --- |
-| Mouse / pen | Pull down and steer opposite your intended shot direction, then lift in the band. At the rim, pull down for a layup or swipe up for a dunk. Start on the ball grip or court. |
+| Mouse / pen | Drag on the court to aim. At the rim, drag down for a layup or up for a dunk. With a mouse, you can also hold and release Shoot in the dock. |
 | WASD / arrows | Move relative to the camera and aim passes |
 | J | Pass or switch defender |
 | K / Space | Hold to raise the marker, steer with left/right, then release in the band. At the rim K / Space starts a layup. Hold Shift as you start the shot for a dunk. Tap to contest on defense. |
@@ -108,7 +108,7 @@ node --test
 ## Implementation
 
 - A seeded match simulation advances ten players, the ball and the clocks at a fixed 60 Hz. Career checkpoints store changes to **world-space input**. Camera orientation and thumb preferences apply before recording. New records can include the analog draw, aim and explicit release. Old four-field samples still replay. See [engine.js](src/engine.js) and [checkpoint.js](src/checkpoint.js).
-- A perspective Canvas renderer trails the offense, eases passes, holds the shooter and basket through flight, and makes a single cut when the attacking end changes. The mark, court texture and environment are generated locally. Touch devices use a capped pixel density and render cadence. See [arena.js](src/arena.js) and [court.js](src/court.js).
+- A perspective Canvas renderer trails the offense, eases passes, holds the shooter and basket through flight, and makes a single cut when the attacking end changes. The mark, court texture and environment are generated locally. The arena draws in CSS coordinates at up to three physical pixels per axis, capped at three million pixels. Court lines are projected at the displayed resolution. Active play targets 60 Hz and the home preview targets 30 Hz. See [arena.js](src/arena.js) and [court.js](src/court.js).
 - The league is a deterministic round robin followed by seeded playoffs. Club development changes ratings used on the court. See [franchise.js](src/franchise.js).
 - The browser generates dated fixtures, result images and challenges. On supported devices the share button opens the native sheet, with clipboard and manual-link fallbacks. The service worker caches the scoped game shell and leaves other sites and projects alone. See [invite.js](src/invite.js) and [sw.js](sw.js).
 

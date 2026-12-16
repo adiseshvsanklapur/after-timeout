@@ -1,8 +1,14 @@
 # Rimwake · Shooting and portrait controls
 
+## Playing on a phone or computer
+
+On a phone, move with the round stick and push to its edge to sprint. The other thumb works the Shoot, Pass, Drive and Screen buttons. On defense, the same positions become Contest, Switch and Steal. Choose a shooting hand in Pause → Settings to mirror the controls.
+
+On a computer, the strip below the court shows each available action and its key. Hold the Shoot button or K to gather, then release inside the blue band. Hold Shift as you start a finish to dunk. To aim with the mouse, start a drag on the court.
+
 ## Skill shooting in version 0.10
 
-| Position | Touch or mouse | Keyboard |
+| Position | Touch grip or mouse drag on the court | Keyboard |
 | --- | --- | --- |
 | At the rim | Pull down for a layup. Swipe up for a dunk. The first deliberate vertical motion selects the finish. | K or Space starts a layup. Hold Shift as you start K or Space for a dunk. |
 | Outside the rim | Pull down. Steer opposite the desired direction until the crosshair is centered. Ease back if you pull too far. | Hold K or Space to raise the marker. Use left/right to steer. |
@@ -78,7 +84,7 @@ The original phone controls borrowed a keyboard timing meter and mapped it to th
 | Get a teammate the ball | Tap Pass for the existing situational pass. Flick from Pass toward a teammate for a directional pass independent of the movement stick. | Keep driving with the left thumb while sending the ball to a wing with the right. A neutral pass during the roll still finds the screener. |
 | Attack space | Move with the stick, push to its outer edge to sprint, or use Drive for a short burst. Screen calls the existing high pick-and-roll once per quarter. | Speed, stamina, defensive position and the open passing lane still matter. |
 | Defend | Switch the controlled player, tap Steal for a reach, or tap the grip to contest a shot. A reach and a jump are separate commitments with a recovery period. | The offense and defense labels change with possession. A shot being drawn before a turnover cannot become a contest or a shot for the new handler. |
-| Play from a computer | Use the same draw gesture with a pointer on the court or with the grip. Keyboard movement, directional passing and the existing timed key shot remain available. | A visitor can try the main mechanic in a desktop browser. Saved keyboard matches retain their input meaning. |
+| Play from a computer | Draw on the court with a mouse or pen to aim. On the current desktop layout, hold the dock’s Shoot button with a mouse or use K for a timed release. | A visitor can try the main mechanic in a desktop browser. Saved keyboard matches retain their input meaning. |
 
 ## Screen, feedback and reach
 

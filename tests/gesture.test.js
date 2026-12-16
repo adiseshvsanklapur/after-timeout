@@ -213,6 +213,49 @@ test("mouse and pen can draw on the court, and bare-court touch stays free for p
   h.inputs.destroy();
 });
 
+test("holding the desktop Shoot button times one shot and interrupted mouse holds cancel", () => {
+  const h = controls();
+  const hold = () => h.down(h.shoot, 8, 140, 839, "mouse");
+  hold();
+  assert.equal(h.inputs.poll().shoot, true);
+  assert.equal(h.inputs.poll().shoot, true);
+  assert.equal(h.inputs.getPullGesture(), null);
+  h.up(h.shoot, 8, 140, 839);
+  const release = h.inputs.poll();
+  assert.equal(release.shoot, false);
+  assert.equal(release.cancelShot, undefined);
+  for (const [where, event] of [[h.win, "pointercancel"], [h.root, "lostpointercapture"]]) {
+    hold();
+    assert.equal(h.inputs.poll().shoot, true);
+    where.send(event, { pointerId: 8 });
+    const next = h.inputs.poll();
+    assert.equal(next.shoot, false);
+    assert.equal(next.cancelShot, true);
+    assert.equal(h.shoot.dataset.held, undefined);
+  }
+  h.inputs.destroy();
+});
+
+test("focused controls retain native Space activation and a screen call fires once", () => {
+  const h = controls();
+  const focused = { closest: (selector) => selector === "button, a[href]" ? h.pass : null };
+  h.win.send("keydown", { code: "Space", target: focused });
+  assert.equal(h.inputs.poll().shoot, false);
+  h.root.send("click", { target: h.pass, detail: 0 });
+  assert.equal(h.inputs.poll().pass, true);
+  const screen = new Surface("screen");
+  h.down(screen, 1, 100, 300);
+  h.up(screen, 1, 100, 300);
+  h.root.send("click", { target: screen, detail: 1 });
+  assert.equal(h.inputs.poll().screen, true);
+  assert.equal(h.inputs.poll().screen, false);
+  screen.disabled = true;
+  h.down(screen, 2, 100, 300);
+  h.root.send("click", { target: screen, detail: 0 });
+  assert.equal(h.inputs.poll().screen, false);
+  h.inputs.destroy();
+});
+
 test("a dunk reaches up and toward the swiping hand on a short court", () => {
   assert.equal(shotTravel(88, 365, 390, "dunk"), 64);
   assert.equal(shotTravel(54, 365, 390, "dunk"), 54);

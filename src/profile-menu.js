@@ -1,4 +1,4 @@
-import { menuButton, node } from "./career-menu.js";
+import { menuButton, menuTabs, node } from "./career-menu.js";
 
 const points = new Intl.NumberFormat();
 const compactPoints = new Intl.NumberFormat(undefined, {
@@ -76,9 +76,7 @@ export function mountProfileMenu(
   entry.append(yourRank, description);
   if (onPlay) entry.append(button("Play Daily Five", onPlay, "worldPlay"));
 
-  const progress = el("details", undefined, "worldProgress");
-  const progressSummary = el("summary", "My progress");
-  const progressArea = el("div", undefined, "worldProgressBody");
+  const progressArea = el("section", undefined, "worldProgressBody");
   const xp = el("strong");
   const next = el("span");
   const bar = el("progress");
@@ -129,8 +127,6 @@ export function mountProfileMenu(
     nameNotice,
     persistence,
   );
-  progress.append(progressSummary, progressArea);
-
   const standings = el("section", undefined, "worldBoard");
   standings.setAttribute("aria-label", "World rankings");
   const status = el("p", "", "worldStatus");
@@ -146,7 +142,17 @@ export function mountProfileMenu(
   retry.hidden = true;
   standings.append(status, scores, retry);
   if (loadingFrame) loadingFrame.querySelector(".worldStatus").remove();
-  shell.append(entry, progress, standings);
+  const panel = el("div");
+  panel.id = "world-panel";
+  function select(section) {
+    const rankings = section === "Rankings";
+    entry.hidden = standings.hidden = !rankings;
+    progressArea.hidden = rankings;
+  }
+  const tabs = menuTabs(doc, "Leaderboard views", ["Rankings", "Progress"], panel, "Rankings", select);
+  panel.append(entry, standings, progressArea);
+  select("Rankings");
+  shell.append(tabs, panel);
   if (!loadingFrame) root.replaceChildren(shell);
 
   let self = null;

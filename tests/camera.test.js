@@ -1,7 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { aimShotGuide, createMatch, viewForSide } from "../src/engine.js";
-import { createCourtCamera, projectShotGuide, trackPossession } from "../src/arena.js";
+import { arenaPixelRatio, createCourtCamera, projectShotGuide, trackPossession } from "../src/arena.js";
+
+test("phone courts use their native pixels and larger surfaces respect the raster budget", () => {
+  assert.equal(arenaPixelRatio(390, 844, 3), 3);
+  assert.equal(arenaPixelRatio(844, 390, 3), 3);
+  assert.equal(arenaPixelRatio(320, 568, 2), 2);
+  assert.equal(arenaPixelRatio(390, 844, 4), 3);
+  assert.equal(arenaPixelRatio(1200, 800, 1), 1);
+  for (const [width, height] of [[1024, 1366], [1920, 1080], [3840, 2160]]) {
+    const ratio = arenaPixelRatio(width, height, 2);
+    assert.ok(Math.floor(width * ratio) * Math.floor(height * ratio) <= 3_000_000);
+  }
+});
 
 test("the downcourt lens keeps the dribbler and attacking rim in frame on either end", () => {
   for (const [w, h] of [

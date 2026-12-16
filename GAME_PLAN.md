@@ -1,5 +1,29 @@
 # Rimwake · Product and release plan
 
+## Mobile graphics and usability audit · v0.14
+
+The review followed a new player from the title screen to a finished game, then returned with saved Franchise and Player Career progress. Separate reviewers played offense and defense, inspected touch rendering, and exercised the pause and exit paths in each mode.
+
+| Surface | Finding | Released change |
+| --- | --- | --- |
+| Live court and home preview | A coarse pointer selected a 1× framebuffer, fewer floor strips and a 30 Hz draw target on every phone. Linework and name labels lost definition, even on a 3× screen. | Draw at the device’s pixel density up to 3× and three million pixels. Project the court lines at that resolution and share one higher-resolution wood texture between both ends. Active play targets 60 Hz. The home preview keeps its lower cadence. |
+| Touch movement and actions | The small stick gave little directional feedback. Rectangular actions and a shot target that moved on defense made players look down when possession changed. | Use a round stick with visible thumb travel, a larger round shooting button, and fixed action positions. Shoot becomes Contest, Pass becomes Switch, and Drive becomes Steal. The opposite-handed layout mirrors the pad. Fixed drills show the shooting control they use. |
+| Desktop and narrow windows | A second set of instructions occupied the side of the court alongside touch controls. Dragging down from the bottom of the window left little travel. | Place clickable, labeled shortcuts beneath the court. Hold and release Shoot in the dock, use K or Space, or drag directly on the court. Help follows the input layout. |
+| On-court feedback | During testing, the opening hint covered Screen on a phone. Moving it up then obscured the backboard on a short phone. | Position the feedback around both the basket and the thumb controls. Check long instructions, live shot feedback, possession changes and both shooting hands. |
+| Timeout and exits | Settings, the book and leaving competed in one row. Chemistry sat apart from the score. Save & Leave gave little indication of where the player would go. | Lead with score, clock and Resume. Match stats contains both teams’ numbers and chemistry. Settings is a separate row. Exits name their destination or the session at stake. A saved franchise returns to its office. A failed save offers the choice to keep playing. |
+| Quick game and friend play | Saving a matchup gave no visible confirmation of which teams would take the floor. | Show the exact clubs and CPU difficulty on Play solo. Hosting and joining remain a distinct choice. A friend timeout pauses both courts, including while browsing settings. |
+| Career and collections | Playing-style descriptions were squeezed into three columns on narrow phones. The book repeated “Undiscovered” six times with all hints open. | Give each playing style a full-width choice on phones. Put the named moves and their discovery states in Challenges and Player Career. Open one move to see its guide. |
+| Daily Five and worldwide XP | The course map was a fixed-size bitmap. Personal progression could push global standings out of view. | Use a scalable court diagram with numbered spots before play and make/miss symbols on results. Rankings opens first. Progress has its own keyboard-navigable tab with milestones and the player name. |
+| Final score | Two large scores were separated from their team names. Home, replay, sharing and saving competed for attention. | Pair each total with its club, label the player’s side and lead with the mode’s next action. Keep Home in navigation and show the detailed box score on demand. Both closing-quarter modes identify the period covered by their player stats. |
+
+### Playtest evidence
+
+- At 390 × 844 and device pixel ratio 3, the live canvas measured 1170 × 2532. The previous release drew 390 × 844. At 320 × 568 and ratio 2, the revised canvas measured 640 × 1136. The 390-pixel Chromium touch emulation measured a median interval of about 16.6 ms between draws.
+- At 320 pixels wide the stick measured 98 pixels across, Shoot measured 68, and the other action targets measured 46–52. The review exercised simultaneous movement and actions, both swipe directions at the rim, mouse hold/release, keyboard defense, and mirrored controls. Portrait, short landscape, and desktop layouts were checked.
+- Native macOS WebKit completed the menu-to-final-score walkthrough at 320 × 568, 390 × 844, and 1280 × 800. A separate local ranked round posted XP, showed the player in the standings, and saved a name change. The live head-to-head test verified both peers paused, resumed and exited together.
+- All 178 automated tests passed. A fresh service-worker install reopened Open Court and paused and resumed gameplay while the test server refused every static asset request.
+- The release checks included an existing franchise checkpoint, a simulated storage failure, a partly completed combine and a returning drafted guard. Real iPhone and Android sustained frame rate, touch latency and thermal behavior still need hands-on measurement.
+
 ## Worldwide XP and player progression
 
 Home leads with the Rimwake mark, the live court and one featured play action. Leaderboard and Settings sit above the court. A player can start immediately under an automatic name. Player Career’s Progress tab shows Shooting, Finishing, Speed and Defense as current ratings out of that guard’s attainable potential.

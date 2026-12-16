@@ -174,7 +174,6 @@ let toastTimer = 0,
   feedbackUntil = 0,
   feedbackText = "",
   finalState = null,
-  screenRequested = false,
   matchNumber = 0,
   practice = null;
 let friend = null;
@@ -265,7 +264,7 @@ const friendLobby = createFriendLobby({
   },
 });
 const motion = matchMedia("(prefers-reduced-motion:reduce)"),
-  coarse = matchMedia("(pointer:coarse)");
+  coarse = matchMedia("(pointer: coarse), (hover: none)");
 const inputs = createInputs({
   stick: el("stick"),
   knob: el("stickKnob"),
@@ -287,6 +286,7 @@ const inputs = createInputs({
   onPause: () => pause(),
   getPossession: () => match?.state.possession ?? 0,
 });
+coarse.addEventListener("change", () => inputs.clear());
 function shooterKey() {
   const s = match?.state;
   if (
@@ -335,7 +335,6 @@ function receiveFriend(room, message) {
     if (message.value) room.cancelRemote = true;
     room.guestSender?.clear();
     inputs.clear();
-    screenRequested = false;
     el("friendWait").hidden = !message.value;
     lastFrame = 0;
     accumulator = 0;
@@ -506,7 +505,7 @@ function showScreen(next) {
   el("stage").classList.toggle("playing", next === "game");
   el("cover").hidden = next !== "hub";
   el("hubModes").hidden = next !== "hub";
-  for (const id of ["liveHud", "benchStrip", "touchControls"]) el(id).hidden = next !== "game";
+  for (const id of ["liveHud", "touchControls"]) el(id).hidden = next !== "game";
   el("touchTrace").hidden = true;
   el("friendWait").hidden = true;
   if (previous !== next && next !== "game") {
@@ -527,7 +526,6 @@ function showScreen(next) {
   drawRequested = true;
   lastFrame = 0;
   accumulator = 0;
-  screenRequested = false;
   inputs.clear();
   window.scrollTo(0, 0);
   requestDraw();
@@ -638,8 +636,8 @@ function startGame(game) {
   feedbackText = practice
     ? practiceTip()
     : game.type === "playerGame"
-      ? "You control your prospect. Call for the ball with Pass."
-      : "Aim at the rim. Pull into the blue band and release.";
+      ? "Use Call pass when a teammate has the ball."
+      : coarse.matches ? "Pull back. Aim at the rim. Lift in blue." : "Hold K. Release in the blue band.";
   feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
   drawRequested = true;
@@ -655,7 +653,7 @@ function startGame(game) {
         : "Shootaround",
   );
   el("matchScore").hidden = !!practice;
-  el("screenCall").hidden = !!practice;
+  (practice ? el("practiceHud") : el("matchScore")).append(el("feedback"));
   for (const [i, t] of [config.home, config.away].entries()) {
     const tag = el(i ? "awayTag" : "homeTag");
     text(tag, t.short);
@@ -670,15 +668,20 @@ function startGame(game) {
   el("arena").focus({ preventScroll: true });
 }
 function practiceTip() {
+  if (!coarse.matches) {
+    return practice.spot === "dunk"
+      ? "Hold K for a layup. Hold Shift + K for a dunk. Release in blue."
+      : "Hold K and release in blue, or drag on the court to aim.";
+  }
   if (config.type === "rivals")
     return shotMode(match.state.players.find((p) => p.id === match.state.controlled)) === "dunk"
-      ? "Finish at the rim. Center a layup or fully extend a dunk for maximum precision."
-      : "Center your aim and lift in the middle of the band for maximum precision.";
+      ? "Center a layup or extend a dunk for top precision."
+      : "Center your aim. Lift in the middle of the band.";
   if (practice.spot === "open")
-    return "Pull into the blue band to shoot. At the rim, swipe down for a layup or up for a dunk.";
+    return "Pull back to shoot. At the rim, swipe down to lay up or up to dunk.";
   if (practice.spot === "dunk")
     return "Swipe down for a layup or up for a dunk. Lift in the blue band.";
-  return "Steer the crosshair over the rim. Pull into the blue band and lift.";
+  return "Aim at the rim. Lift in the blue band.";
 }
 const pendingRivalsPrefix = "rimwake.rivals.pending.v1.";
 const pendingRounds = new Map();
@@ -965,32 +968,23 @@ function beginCombine(run) {
 function openBook() {
   const moves = Object.entries(HIGHLIGHTS);
   const total = moves.filter(([id]) => book.has(id)).length;
+  const guides = moves.map(([id, move]) => {
+    const state = book.has(id) ? "✓ Discovered" : "Undiscovered";
+    return (
+      "<li><details><summary><b>" + escapeHtml(move.name) +
+      '</b><span class="signatureState">' + state + "</span></summary><p>" +
+      escapeHtml(move.hint) + "</p></details></li>"
+    );
+  });
   dialog(
-    '<p class="smallCaps">' +
-      total +
-      " / " +
-      moves.length +
-      ' discovered</p><h2>Signature book</h2><p>Land a signature play to collect it on this device.</p><ul class="signatureList">' +
-      moves
-        .map(([id, move]) => {
-          const earned = book.has(id);
-          return (
-            '<li><span class="signatureMark" aria-hidden="true">' +
-            (earned ? "✓" : "◇") +
-            "</span><div><b>" +
-            escapeHtml(earned ? move.name : "Undiscovered") +
-            "</b><small>" +
-            escapeHtml(move.hint) +
-            "</small></div></li>"
-          );
-        })
-        .join("") +
-      '</ul><button class="primary" data-act="back">Done</button>',
+    '<h2>Signature book</h2><p class="bookProgress">' +
+      total + " of " + moves.length + " discovered</p><p>Choose a play for its move guide.</p>" +
+      '<ul class="signatureList">' + guides.join("") + "</ul>",
   );
 }
 function beginPractice(spot = "open", mode = difficulty) {
   practice = {
-    spot: Object.hasOwn(practiceSpots, spot) ? spot : "rim",
+    spot: Object.hasOwn(practiceSpots, spot) ? spot : "open",
     makes: 0,
     attempts: 0,
     resetAt: null,
@@ -1037,6 +1031,7 @@ function preferredMatchup() {
   const opponent = (index + 1 + (randomSeed() % (TEAMS.length - 1))) % TEAMS.length;
   return { home: TEAMS[index], away: TEAMS[opponent], quarterSeconds: 45 };
 }
+let quickSelection;
 function quick(home, away, quarterSeconds) {
   if (!home) ({ home, away, quarterSeconds } = preferredMatchup());
   startGame({ type: "quick", label: "Exhibition", seed: randomSeed(), home, away, quarterSeconds });
@@ -1094,20 +1089,26 @@ function challengesMenu() {
         best ? "Replay comeback" : "Daily comeback",
         best ? "Your best · " + best.home + "–" + best.away : "Down three with 45 seconds left",
       ) +
-      "</div>",
+      '</div><button class="smallLink setupLink" data-act="book">Signature book</button>',
   );
 }
 function quickMenu() {
   replaceAddress(menuAddress("quick"));
+  quickSelection = preferredMatchup();
   dialog(
     "<h2>Quick game</h2>" +
-      '<div class="modeChoices"><button data-act="solo"><b>Play solo</b><small>Against the CPU</small></button>' +
+      '<div class="modeChoices"><button data-act="solo"><b>Play solo</b><small id="soloFixture"></small></button>' +
       '<button data-act="friend"><b>Play a friend</b><small>Live head-to-head</small></button></div>' +
       '<button class="smallLink setupLink" data-act="matchup">Matchup settings</button>',
+    showSoloFixture,
   );
 }
+function showSoloFixture() {
+  const { home, away } = quickSelection;
+  text(el("soloFixture"), home.name + " vs " + away.name + " · " + difficultyName(difficulty) + " CPU");
+}
 function matchup() {
-  const saved = preferredMatchup();
+  const saved = quickSelection;
   dialog(
     '<h2>Matchup settings</h2><label for="teamHome">Your club · Blue</label><select id="teamHome">' +
       optionList(saved.home.id) +
@@ -1124,13 +1125,14 @@ function matchup() {
         el("teamAway").innerHTML = optionList(away, el("teamHome").value);
       };
       el("tip").onclick = () => {
-        saveSetting("rimwake.exhibition", {
-          home: el("teamHome").value,
-          away: el("teamAway").value,
-          length: Number(el("length").value),
-        });
+        const home = el("teamHome").value;
+        const away = el("teamAway").value;
+        const length = Number(el("length").value);
+        quickSelection = { home: byId(home), away: byId(away), quarterSeconds: length };
+        saveSetting("rimwake.exhibition", { home, away, length });
         setDifficulty(el("quickDifficulty").value);
         backDialog();
+        showSoloFixture();
       };
     },
   );
@@ -1376,9 +1378,11 @@ function gameSettings(onRestart, trigger) {
         : "") +
       row("sound", "Sound", "soundSetting") +
       row("camera", "Camera", "cameraSetting") +
-      (coarse.matches ? row("thumbs", "Shooting hand", "thumbSetting") : "") +
+      row("thumbs", "Shooting hand", "thumbSetting") +
       '<button class="settingRow" data-act="controls">How to play <span aria-hidden="true">›</span></button>' +
-      '<button class="settingRow" data-act="fullscreen">Fullscreen</button>' +
+      (document.fullscreenEnabled
+        ? row("fullscreen", "Fullscreen", "fullscreenSetting")
+        : "") +
       (onRestart
         ? '<button class="settingRow restartSetting" id="restartSave">Restart ' +
           (screen === "office" ? "franchise" : "player career") +
@@ -1411,197 +1415,335 @@ function gameSettings(onRestart, trigger) {
 }
 function controls() {
   checkpoint();
+  dialog(
+    '<h2>How to play</h2><dl class="controls" id="controlGuide"></dl>' +
+      '<div class="buttons"><button class="primary" data-act="back">Got it</button></div>',
+    refreshControlGuide,
+  );
+}
+function refreshControlGuide() {
+  const guide = el("controlGuide");
+  if (!guide) return;
+  const onCourt = screen === "game";
+  const fixedStation = onCourt && !!practice && !match.state.openCourt;
+  const fullGame = !onCourt || !practice;
+  const locked = onCourt && config.type === "playerGame";
   const touch = coarse.matches;
-  const openCourt = screen === "game" && match?.state.openCourt;
-  const rows = [
-    [
-      "Pull ↓",
-      "Pull down from the ball grip to move the release marker. Lift inside the blue band with your crosshair on the rim. Ease your thumb back to correct an overpull.",
-    ],
-    [
-      "Aim",
-      "Slide your thumb right to move the target left, or left to move it right. A blue diamond marks the center.",
-    ],
-    ["Cancel", "Bring your thumb back to its starting point and lift to keep the ball."],
-    [
-      "At the rim",
-      "Swipe down for a layup or up for a dunk. Lift in the blue band. A full straight dunk swipe goes for a tomahawk and a diagonal swipe goes for a reverse.",
-    ],
-  ];
-  if (openCourt) {
+  const rows = [];
+  if (!fixedStation)
+    rows.push([
+      "Move",
+      touch
+        ? "Drag the stick. Push it to the edge to sprint."
+        : "Use WASD or the arrow keys. Hold Shift to sprint.",
+    ]);
+  if (touch) {
     rows.push(
-      ["Move", "Steer with the stick. Push to the edge to sprint or tap Drive for a burst."],
       [
-        "Ball return",
-        "After each shot, the ball bounces back to you. You can run to your next spot as it travels.",
+        "Shoot",
+        "Drag Shoot down. Steer sideways until the crosshair lines up with the rim. Lift inside the blue band.",
+      ],
+      [
+        "At the rim",
+        "Drag down for a layup or up for a dunk. A full straight dunk swipe can trigger a tomahawk. A diagonal swipe can trigger a reverse.",
+      ],
+      [
+        "Adjust",
+        "Ease your thumb back to lower the power. Return to the starting point and lift to cancel.",
       ],
     );
   } else {
     rows.push(
       [
-        "Pressure",
-        "Lift when the shot feels ready. Holding the gather gives the defense time to strip the ball. In Shootaround you can take your time.",
+        "K or Space",
+        "Hold to shoot, aim with Left or Right, then release in the blue band. At the rim, hold Shift as you start the shot for a dunk.",
       ],
       [
-        "Pass",
-        "Tap for a situational pass. Flick from Pass toward a teammate to aim separately from your movement.",
+        "Mouse",
+        "Hold Shoot to charge, then release in the blue band. To aim with the mouse, drag down on the court and steer sideways. At the rim, drag up for a dunk or down for a layup.",
       ],
-      ["Move", "Steer with the stick. Push to the edge to sprint. Drive bursts past a defender."],
-      [
-        "Chemistry",
-        "Find up to three different receivers per possession for +8 each. Assists add 4. Losing the ball on a steal or a shot-clock violation costs 8. Chemistry speeds up passes and helps open shots taken within two seconds of a catch.",
-      ],
-      [
-        "Screen",
-        "Call a pick-and-roll once per quarter. A neutral pass finds the rolling teammate.",
-      ],
-      ["Defense", "Tap Switch, Steal or Contest as the play develops."],
     );
   }
-  if (!touch)
+  if (fullGame) {
+    const passHelp = touch ? "Tap Pass or flick it toward a teammate." : "Pass to a teammate.";
+    const passContext = locked
+      ? " Call for the ball when a teammate has it."
+      : " Switch defenders on defense.";
+    const driveHelp =
+      "Drive past a defender. " +
+      (locked ? "Cut to the rim when a teammate has the ball. " : "") +
+      "Attempt a steal on defense.";
     rows.push(
+      [touch ? "Pass" : "J", passHelp + passContext],
+      [touch ? "Drive" : "L", driveHelp],
       [
-        "Keyboard",
-        (openCourt
-          ? "WASD or arrows move. L drives and Shift sprints. "
-          : "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. ") +
-          "Hold K or Space, aim with left or right, and release in the blue band. At the rim, start with Shift held for a dunk or hold the shot key alone for a layup.",
+        touch ? "Contest" : "K on defense",
+        "Contest the shooter at release to try to block the shot.",
       ],
-      ["Mouse", "Drag back from the court or ball grip. P or Esc pauses."],
+      [
+        touch ? "Screen" : "Q",
+        "Call a pick-and-roll once per quarter. Pass to find the rolling teammate.",
+      ],
     );
-  dialog(
-    '<h2>How to play</h2><p>Follow the ring under your player. The camera looks toward the attacking basket.</p><dl class="controls">' +
-      rows.map(([key, hint]) => "<dt><kbd>" + key + "</kbd></dt><dd>" + hint + "</dd>").join("") +
-      '</dl><div class="buttons"><button class="primary" data-act="back">Got it</button></div>',
-  );
+  } else if (!fixedStation) {
+    rows.push([
+      touch ? "Drive" : "L",
+      "Burst toward the basket. After a shot, the ball returns to you.",
+    ]);
+  }
+  if (!touch) rows.push(["Esc or P", "Pause play. Escape goes back through the menu."]);
+  guide.innerHTML = rows
+    .map(([key, hint]) => "<dt><kbd>" + key + "</kbd></dt><dd>" + hint + "</dd>")
+    .join("");
 }
+const leaveActions = {
+  career: "Save & return to franchise",
+  playerGame: "Leave appearance",
+  combine: "Return to combine",
+  rivals: "Return to Daily Five",
+  practice: "Finish shootaround",
+  daily: "Leave comeback",
+  quick: "Leave game",
+  friend: "Leave game",
+};
+
+function gameClock(seconds) {
+  const whole = Math.max(0, Math.ceil(seconds - 1e-7));
+  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+}
+function periodName({ quarter, quarters }) {
+  return quarter > quarters ? "OT" + (quarter - quarters) : "Q" + quarter;
+}
+
 function pause() {
   if (screen !== "game" || modal.open) return;
   checkpoint();
-  const line =
-    config.type === "rivals"
-      ? "Daily Five · Shot " + config.ordinal + " of 5 · " + escapeHtml(config.label)
-      : practice
-        ? practice.makes + " / " + practice.attempts + " made in this session."
-        : escapeHtml(config.home.fullName) +
-          " " +
-          match.state.score[0] +
-          " – " +
-          match.state.score[1] +
-          " " +
-          escapeHtml(config.away.fullName);
+  const s = match.state;
+  const { type } = config;
+  const mode =
+    {
+      quick: "Quick game",
+      rivals: "Daily Five",
+      combine: "Draft combine",
+    }[type] ?? config.label;
+  const header =
+    '<header class="pauseHead"><p>' +
+    escapeHtml(mode) +
+    ' · <span id="pauseDifficulty">' +
+    difficultyName(config.difficulty) +
+    "</span></p><h2>" +
+    (practice ? "Paused" : "Timeout") +
+    "</h2></header>";
+  let summary;
+  if (practice) {
+    const position =
+      type === "practice" ? el("practiceSpot").selectedOptions[0].textContent : config.label;
+    const progress =
+      type === "practice"
+        ? practice.makes + " of " + practice.attempts + " made"
+        : "Shot " + config.ordinal + " of " + (config.total ?? 5);
+    summary = '<p class="pauseRecap">' + escapeHtml(position) + " · " + progress + "</p>";
+  } else {
+    summary =
+      '<div class="pauseScore" role="group" aria-label="Scoreboard">' +
+      [config.home, config.away]
+        .map(
+          (team, i) =>
+            "<div><span>" +
+            escapeHtml(team.name) +
+            (i === 0 ? ' <small class="pauseYou">You</small>' : "") +
+            "</span><strong>" +
+            s.score[i] +
+            "</strong></div>",
+        )
+        .join("") +
+      "<small>" +
+      periodName(s) +
+      " · " +
+      gameClock(s.seconds) +
+      "</small></div>";
+  }
+  const link = (act, name) =>
+    '<button class="pauseLink" data-act="' +
+    act +
+    '" aria-haspopup="dialog">' +
+    name +
+    '<span aria-hidden="true">›</span></button>';
+  dialog(
+    '<div class="pauseSheet">' +
+      header +
+      summary +
+      '<button class="primary pauseResume" data-act="resume">Resume ' +
+      (practice ? "session" : "game") +
+      "</button>" +
+      (practice ? "" : link("matchStats", "Match stats")) +
+      link("settings", "Settings") +
+      '<button class="pauseLeave" data-act="quit">' +
+      escapeHtml(leaveActions[type]) +
+      "</button></div>",
+  );
+}
+
+function matchStats() {
+  const s = match.state;
+  const teams = [config.home, config.away];
+  const players = teams.map((_, side) => s.players.filter((player) => player.team === side));
+  const comparison = [
+    ["Points", ...s.score],
+    ...[
+      ["Assists", "assists"],
+      ["Rebounds", "rebounds"],
+      ["Steals", "steals"],
+    ].map(([name, key]) => [
+      name,
+      ...players.map((roster) => roster.reduce((total, player) => total + player[key], 0)),
+    ]),
+  ];
   const prospect =
-    config.type === "playerGame"
-      ? match.state.players.find((p) => p.id === config.lockedPlayerId)
-      : null;
-  const playerStatus = prospect
-    ? "<p><b>" +
+    config.type === "playerGame" && s.players.find((player) => player.id === config.lockedPlayerId);
+  const line = prospect
+    ? '<section class="pauseProspect"><h3>' +
       escapeHtml(prospect.name) +
-      "</b><br>" +
+      "</h3><p>" +
       prospect.points +
       " PTS · " +
       prospect.assists +
       " AST · " +
       prospect.rebounds +
-      " REB<br>" +
+      " REB</p><p>" +
       escapeHtml(config.goal) +
-      " for +3 XP.</p>"
+      " for +3 career XP.</p></section>"
     : "";
-  const chemistry = match.state.chemistry;
-  const chemDetails = chemistry
-    ? '<details class="preferences"><summary>Team chemistry</summary>' +
-      chemistry
-        .map(({ value, lastChange }, side) => {
-          const name = side ? config.away.name : config.home.name;
-          const change = lastChange
-            ? " · " +
-              escapeHtml(lastChange.reason) +
-              " (" +
-              (lastChange.delta > 0 ? "+" : "−") +
-              Math.abs(lastChange.delta) +
-              ")"
-            : "";
-          return "<p><b>" + escapeHtml(name) + " " + value + "/100</b>" + change + "</p>";
-        })
-        .join("") +
-      "<p>Find a new receiver to gain 8, up to three per possession. Assisted baskets add 4. A steal against you or a shot-clock violation costs 8. Both teams start each game at zero.</p><p>At full chemistry, passes travel 12% faster and an open shot shortly after a catch gets a wider release window.</p></details>"
-    : "";
+  const chemistry = (s.chemistry ?? [])
+    .map(({ value, lastChange }, side) => {
+      const change = lastChange
+        ? "<small>" +
+          escapeHtml(lastChange.reason) +
+          " (" +
+          (lastChange.delta > 0 ? "+" : "−") +
+          Math.abs(lastChange.delta) +
+          ")</small>"
+        : "";
+      const team = escapeHtml(teams[side].name);
+      return (
+        '<div class="statsChemRow"><span>' +
+        team +
+        "</span><b>" +
+        value +
+        '<small> / 100</small></b><meter aria-label="' +
+        team +
+        ' chemistry" min="0" max="100" value="' +
+        value +
+        '"></meter>' +
+        change +
+        "</div>"
+      );
+    })
+    .join("");
   dialog(
-    '<p class="smallCaps">' +
-      escapeHtml(config.label) +
-      ' · <span id="pauseDifficulty">' +
-      difficultyName(config.difficulty) +
-      "</span></p><h2>Timeout</h2><p>" +
+    "<h2>Match stats</h2>" +
       line +
-      "</p>" +
-      playerStatus +
-      '<div class="pauseMain"><button class="primary" data-act="resume">Resume game</button></div>' +
-      '<div class="sheetLinks"><button class="smallLink" data-act="settings">Settings</button>' +
-      '<button class="smallLink" data-act="book">Signature book</button>' +
-      '<button class="smallLink" data-act="quit">' +
-      (["playerGame", "combine"].includes(config.type)
-        ? "Leave appearance"
-        : config.type === "rivals"
-          ? "Return to Daily Five"
-          : practice
-            ? "Finish practice"
-            : config.type === "career"
-              ? "Save &amp; leave"
-              : "Leave game") +
-      "</button></div>" +
-      chemDetails,
+      '<table class="pauseStats" aria-label="Team comparison"><thead><tr><th scope="col">Stat</th>' +
+      teams.map((team) => '<th scope="col">' + escapeHtml(team.name) + "</th>").join("") +
+      "</tr></thead><tbody>" +
+      comparison
+        .map(
+          ([name, home, away]) =>
+            '<tr><th scope="row">' + name + "</th><td>" + home + "</td><td>" + away + "</td></tr>",
+        )
+        .join("") +
+      '</tbody></table><section class="statsChem"><h3>Team chemistry</h3>' +
+      chemistry +
+      "<details><summary>How chemistry works</summary><p>Find a new receiver for +8, up to three per possession. Assists add 4. Losing the ball to a steal or a shot-clock violation costs 8. Both teams start at zero.</p><p>At 100, passes travel 12% faster. Open jumpers within two seconds of a catch get a wider release band.</p></details></section>",
   );
-  refreshPreferences();
 }
 function refreshPreferences() {
+  refreshControlGuide();
   if (el("pauseDifficulty")) text(el("pauseDifficulty"), difficultyName(config.difficulty));
   el("touchControls").classList.toggle("leftHanded", leftHanded);
   el("liveHud").classList.toggle("leftHanded", leftHanded);
   if (el("cameraSetting")) text(el("cameraSetting"), camera === "high" ? "High" : "Follow");
-  if (el("thumbSetting")) text(el("thumbSetting"), leftHanded ? "Left thumb" : "Right thumb");
+  const thumb = el("thumbSetting");
+  if (thumb) {
+    const row = thumb.closest("button");
+    if (!coarse.matches && document.activeElement === row)
+      el("cameraSetting").closest("button").focus({ preventScroll: true });
+    row.hidden = !coarse.matches;
+    text(thumb, leftHanded ? "Left thumb" : "Right thumb");
+  }
+  if (el("fullscreenSetting")) {
+    text(el("fullscreenSetting"), document.fullscreenElement ? "On" : "Off");
+    el("fullscreenSetting")
+      .closest("button")
+      .setAttribute("aria-pressed", String(!!document.fullscreenElement));
+  }
   if (el("soundSetting")) {
     text(el("soundSetting"), sound ? "On" : "Off");
     el("soundSetting").closest("button").setAttribute("aria-pressed", String(!!sound));
   }
 }
+function leaveCourt(target) {
+  const type = config.type;
+  stopFriend();
+  if (type === "playerGame" || type === "combine") openPlayerCareer();
+  else if (type === "rivals") openRivals(rivalsDay);
+  else if (type === "career" || target === "office") {
+    if (career) openOffice();
+    else chooseClub(null);
+  } else hub();
+}
+
 function leaveDialog(target = "hub") {
-  const prospectMode = ["combine", "playerGame"].includes(config.type);
-  const careerMode = config.type === "career";
-  const saved = checkpoint();
-  dialog(
-    "<h2>Leave the floor?</h2><p>" +
-      (prospectMode
-        ? config.type === "combine"
-          ? "Your finished attempts are recorded. Return to the combine to take the next one."
-          : "This appearance will restart from tipoff. Your completed games and draft progress are saved."
-        : careerMode
-          ? saved
-            ? "Your franchise game is saved at the current possession."
-            : "This possession could not be saved. The office will show your latest available game."
-          : config.type === "rivals"
-            ? "Your released shots are saved for this round. Continue from Daily Five in this tab."
-            : friend
-              ? "Leaving ends this game for both players."
-              : "This exhibition or challenge will end without a recorded result.") +
-      '</p><div class="buttons"><button class="primary" data-act="resume">Keep playing</button><button class="secondary" id="confirmLeave">' +
-      (prospectMode
-        ? "Player career"
-        : careerMode
-          ? "Return to office"
-          : config.type === "rivals"
-            ? "Return to Daily Five"
-            : "Leave game") +
-      "</button></div>",
-    () => {
-      el("confirmLeave").onclick = () => {
-        stopFriend();
-        showScreen("hub");
-        if (prospectMode || target === "player") openPlayerCareer();
-        else if (careerMode || target === "office") office();
-        else if (config.type === "rivals") openRivals(rivalsDay);
-        else hub();
-      };
-    },
+  const { type } = config;
+  const lostCombineShot =
+    type === "combine" && practice.attempts > 0 && match.state.phase !== "practiceResult";
+  if (type === "career" && checkpoint()) {
+    saveMessage = tape?.tick ? "Game saved on this device." : "";
+    leaveCourt(target);
+    return;
+  }
+  if (type === "practice" || type === "rivals" || (type === "combine" && !lostCombineShot)) {
+    leaveCourt(target);
+    return;
+  }
+  const [title, message, leave] = {
+    career: [
+      "Leave without saving?",
+      "This possession could not be saved. Your franchise will open its latest available game.",
+      "Leave without saving",
+    ],
+    playerGame: [
+      "Leave appearance?",
+      "This appearance will restart when you return. Stats and XP are awarded at the final horn.",
+      "Leave appearance",
+    ],
+    combine: [
+      "Leave this shot?",
+      "Your shot is still in flight. Leave now to take this attempt again when you return.",
+      "Leave combine",
+    ],
+    friend: ["Leave this game?", "Leaving ends the match for both players.", "Leave game"],
+    daily: [
+      "Leave comeback?",
+      "Your current run will end without a result or XP.",
+      "Leave comeback",
+    ],
+    quick: ["Leave this game?", "This matchup will end without a result or XP.", "Leave game"],
+  }[type];
+  childDialog(() =>
+    dialog(
+      "<h2>" +
+        title +
+        "</h2><p>" +
+        message +
+        '</p><div class="leaveActions"><button class="primary" data-act="resume">Keep playing</button>' +
+        '<button class="secondary" id="confirmLeave">' +
+        leave +
+        "</button></div>",
+      () => {
+        el("confirmLeave").onclick = () => leaveCourt(target);
+      },
+    ),
   );
 }
 function paintTrace(cue) {
@@ -1671,11 +1813,10 @@ function shotMeterLabel(cue, guide, pull) {
 function drawHud(now = performance.now(), guide = currentShotGuide()) {
   const s = match.state,
     p = s.players.find((p) => p.id === s.controlled);
-  const sec = Math.max(0, Math.ceil(s.seconds - 1e-7));
   text(el("homePts"), s.score[0]);
   text(el("awayPts"), s.score[1]);
-  text(el("clock"), Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"));
-  text(el("period"), s.quarter > 4 ? "OT" + (s.quarter - 4) : "Q" + s.quarter);
+  text(el("clock"), gameClock(s.seconds));
+  text(el("period"), periodName(s));
   text(el("shotClock"), Math.ceil(Math.max(0, s.shotClock) - 1e-7));
   drawChemistry(s);
   text(el("athleteName"), p ? "#" + p.number + " " + p.name : "—");
@@ -1702,13 +1843,7 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   const playerLocked = config.type === "playerGame";
   const offBall = playerLocked && offense && s.ball.holder !== s.controlled;
   const passLabel = offBall ? "Call pass" : offense ? "Pass" : "Switch";
-  text(el("passHint"), playerLocked && !offense ? "Guard your man" : passLabel);
-  text(
-    el("shootHint"),
-    offense ? (nearRim ? "↓ Layup · ↑ Dunk" : "Drag back · aim") : "Tap grip to contest",
-  );
-  text(el("driveHint"), offBall ? "Cut" : offense ? "Drive" : "Steal");
-  text(el("passControl"), passLabel);
+  text(el("passLabel"), passLabel);
   el("passControl").hidden = !!practice || (playerLocked && !offense);
   const passTitle = offBall
     ? "Call for the ball"
@@ -1716,31 +1851,38 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
       ? "Tap to pass or flick toward a teammate"
       : "Switch defender";
   if (el("passControl").title !== passTitle) el("passControl").title = passTitle;
-  text(el("driveControl"), offBall ? "Cut" : offense ? "Drive" : "Steal");
+  text(el("driveLabel"), offBall ? "Cut" : offense ? "Drive" : "Steal");
   const pressured = offense && s.shotPressure?.warning === true;
   text(
     el("gripLabel"),
-    pressured
-      ? "Hurry"
-      : offBall
-        ? "Off ball"
-        : !offense
-          ? "Contest"
-          : { finish: "↑ Dunk\n↓ Layup", dunk: "Dunk ↑", layup: "Layup ↓", jump: "Aim ↓" }[mode],
+    offBall
+      ? "Off ball"
+      : !offense
+        ? "Contest"
+        : coarse.matches
+          ? { finish: "↑ Dunk\n↓ Layup", dunk: "Dunk ↑", layup: "Layup ↓", jump: "Shoot ↓" }[mode]
+          : { finish: "Finish", dunk: "Dunk", layup: "Layup", jump: "Shoot" }[mode],
   );
   const grip = el("shotGrip");
   const returning =
     s.openCourt && !s.ball.holder && ["score", "miss", "block"].includes(s.lastEvent?.type);
   const gripLabel = returning
     ? "Ball returning"
-    : inputs.isActivationHeld()
-      ? "Activate again to release the shot"
-      : nearRim
-        ? "Swipe down for a layup or up for a dunk. Or activate twice to gather and release a layup."
-        : offense
-          ? "Pull back, steer the target onto the hoop and lift to shoot. Or activate twice to gather and release."
-          : "Contest shot";
+    : offBall
+      ? "Shoot when you have the ball"
+      : inputs.isActivationHeld()
+        ? "Activate again to release the shot"
+        : offense && !coarse.matches
+          ? nearRim
+            ? "Hold for a layup or hold with Shift for a dunk. Release in the blue band. Two activations also gather and release."
+            : "Hold to shoot. Release in the blue band. Two activations also gather and release."
+        : nearRim
+          ? "Swipe down for a layup or up for a dunk. Or activate twice to gather and release a layup."
+          : offense
+            ? "Pull back, steer the target onto the hoop and lift to shoot. Or activate twice to gather and release."
+            : "Contest shot";
   if (grip.getAttribute("aria-label") !== gripLabel) grip.setAttribute("aria-label", gripLabel);
+  if (grip.title !== gripLabel) grip.title = gripLabel;
   grip.disabled = offense && !shooterKey();
   el("touchControls").dataset.defense = String(!offense);
   el("touchControls").dataset.finish = mode;
@@ -1759,6 +1901,7 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
   }
   const call = el("screenCall"),
     stage = s.playCall?.stage ?? "ready";
+  call.hidden = !!practice || !offense || offBall;
   call.disabled = !s.playCall?.available;
   call.dataset.phase = stage;
   text(
@@ -1972,13 +2115,17 @@ function finish() {
   const primary =
     {
       playerGame: '<button class="primary" data-act="player">Player career →</button>',
-      daily:
-        '<button class="primary" data-act="shareDaily">Challenge a friend ↗</button><button class="secondary" data-act="rematch">Play again</button>',
       career: '<button class="primary" data-act="franchise">Front office</button>',
-      friend: '<button class="primary" data-act="newFriend">New friend game</button>',
+      friend: '<button class="primary" data-act="newFriend">Play a friend</button>',
     }[config.type] ?? '<button class="primary" data-act="rematch">Play again</button>';
+  const scoreRows = [config.home, config.away].map((team, i) => {
+    const ownTeam = i === 0 ? " <small>Your team</small>" : "";
+    return '<div class="resultTeam"><dt>' + escapeHtml(team.name) + ownTeam +
+      "</dt><dd>" + s.score[i] + "</dd></div>";
+  });
   el("resultsView").innerHTML =
-    '<div class="screenHead"><div><p class="eyebrow">' +
+    '<nav aria-label="Results menu"><button class="resultHome" data-act="hub">← Home</button></nav>' +
+    '<header class="resultHeader"><p class="eyebrow">' +
     escapeHtml(config.label) +
     " · " +
     difficultyName(config.difficulty) +
@@ -1986,15 +2133,7 @@ function finish() {
     escapeHtml(won ? config.home.name : config.away.name) +
     " wins</h1>" +
     (closingCall ? '<span class="finalCall">' + escapeHtml(closingCall) + "</span>" : "") +
-    '<div class="resultScore">' +
-    s.score[0] +
-    " – " +
-    s.score[1] +
-    '</div><p class="muted">' +
-    escapeHtml(config.home.fullName) +
-    " vs " +
-    escapeHtml(config.away.fullName) +
-    "</p>" +
+    '<dl class="resultScore" aria-label="Final score">' + scoreRows.join("") + "</dl>" +
     (comparisonText
       ? '<p class="challengeTarget">' +
         comparisonText +
@@ -2023,9 +2162,12 @@ function finish() {
         : "") +
     '<div class="buttons">' +
     primary +
-    '<button class="secondary" data-act="card">Save scorecard</button><button class="secondary" data-act="hub">Home</button></div></div></div>' +
+    '</div></header>' +
+    '<div class="resultExtras">' +
+    (config.type === "daily" ? '<button data-act="shareDaily">Challenge a friend ↗</button>' : '') +
+    '<button data-act="card">Download scorecard</button></div>' +
     '<details class="boxDisclosure"><summary>Box score</summary>' +
-    (config.type === "daily"
+    (config.type === "daily" || config.type === "playerGame"
       ? '<p class="statNote">Player stats cover the final 45 seconds and any overtime.</p>'
       : "") +
     '<div class="officeGrid">' +
@@ -2068,7 +2210,6 @@ function showFinalPose(now) {
     time,
     camera,
     reducedMotion: motion.matches,
-    quality: coarse.matches ? "low" : "high",
   });
   requestDraw();
 }
@@ -2104,14 +2245,9 @@ function frame(now) {
         input.switch ||
         input.screen ||
         input.steal ||
-        input.contest ||
-        screenRequested)
+        input.contest)
     )
       participated = true;
-    if (playing && screenRequested) {
-      input.screen = true;
-      screenRequested = false;
-    }
     if (friend?.side === 1) {
       sendGuestControls(input, now);
       accumulator = 0;
@@ -2184,7 +2320,7 @@ function frame(now) {
     else hub();
     return;
   }
-  if (drawRequested || now - lastDraw >= (coarse.matches || !playing ? 32 : 14)) {
+  if (drawRequested || now - lastDraw >= (playing ? 14 : 32)) {
     const guide = playing ? currentShotGuide() : null;
     if (playing) drawHud(now, guide);
     arena.render(match.state, {
@@ -2196,7 +2332,6 @@ function frame(now) {
       floorContact: playing && audio.syncDribble(match.state),
       camera: playing ? camera : "follow",
       reducedMotion: motion.matches,
-      quality: coarse.matches ? "low" : "high",
     });
     lastDraw = now;
     drawRequested = false;
@@ -2212,10 +2347,11 @@ const actions = {
   careers: careersMenu,
   challenges: challengesMenu,
   settings: () => childDialog(() => gameSettings()),
+  matchStats: () => childDialog(matchStats),
   book: () => childDialog(openBook),
   practice: beginPractice,
   quick: quickMenu,
-  solo: () => quick(),
+  solo: () => quick(quickSelection.home, quickSelection.away, quickSelection.quarterSeconds),
   friend: () => {
     unlock();
     childDialog(friendLobby.home);
@@ -2259,10 +2395,7 @@ const actions = {
       notify("Fullscreen is unavailable in this view.");
     }
   },
-  quit: () => {
-    if (config.type === "practice") hub();
-    else childDialog(() => leaveDialog());
-  },
+  quit: () => leaveDialog(),
   rematch: () => {
     if (!finalState) return;
     const g = finalState.game;
@@ -2301,12 +2434,6 @@ for (const type of ["pointerup", "keydown"])
     },
     { capture: true, passive: true },
   );
-el("screenCall").addEventListener("click", () => {
-  if (screen === "game" && !modal.open) {
-    screenRequested = true;
-    el("arena").focus({ preventScroll: true });
-  }
-});
 document.addEventListener("click", (event) => {
   const b = event.target.closest("[data-act]");
   if (b?.matches("a[href]")) {
@@ -2354,6 +2481,8 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", checkpoint);
+coarse.addEventListener("change", refreshPreferences);
+document.addEventListener("fullscreenchange", refreshPreferences);
 window.addEventListener("resize", () => {
   drawRequested = true;
   requestDraw();
@@ -2425,6 +2554,6 @@ else if (route.get("mode") === "rivals") {
 else if (route.get("mode") === "comeback") actions.playToday();
 else if (route.get("mode") === "shootaround")
   beginPractice(
-    route.get("spot") ?? "rim",
+    route.get("spot") ?? "open",
     route.has("difficulty") ? readChallengeDifficulty(location.href) : difficulty,
   );

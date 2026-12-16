@@ -69,6 +69,7 @@ export function createInputs({
     keyOwner = null,
     cancelKeyShot = false,
     stickId = null,
+    stickGeometry = null,
     stickX = 0,
     stickZ = 0;
   let drawing = null,
@@ -108,7 +109,9 @@ export function createInputs({
     const target = e.target;
     if (target?.closest?.('dialog[open], input, textarea, select, [contenteditable="true"]'))
       return;
-    if (e.code === "Space" && target?.closest?.("button:not([data-input]), a[href]")) return;
+    // A focused action button supports its standard Space/Enter activation.
+    // Space on the court is the separate hold-and-release shot shortcut.
+    if (e.code === "Space" && target?.closest?.("button, a[href]")) return;
     e.preventDefault();
     if (e.repeat || heldKeys.has(e.code)) return;
     if (action === "pause") {
@@ -127,22 +130,21 @@ export function createInputs({
   });
 
   function updateStick(e) {
-    const bounds = stick.getBoundingClientRect();
-    const radius = Math.min(bounds.width, bounds.height) * 0.39;
+    const { centerX, centerY, radius, travel } = stickGeometry;
     if (!radius) return;
-    const x = (e.clientX - bounds.left - bounds.width / 2) / radius;
-    const z = (e.clientY - bounds.top - bounds.height / 2) / radius;
+    const x = (e.clientX - centerX) / radius;
+    const z = (e.clientY - centerY) / radius;
     const length = Math.hypot(x, z),
       scale = Math.max(1, length);
     stickX = length < 0.13 ? 0 : x / scale;
     stickZ = length < 0.13 ? 0 : z / scale;
-    const travel = radius * 0.78;
     knob.style.transform = `translate(-50%,-50%) translate(${stickX * travel}px,${stickZ * travel}px)`;
   }
 
   function capture(e, element) {
     e.preventDefault();
     pointers.set(e.pointerId, element);
+    if (element === stick || element.dataset.input) element.dataset.held = "true";
     try {
       element.setPointerCapture?.(e.pointerId);
     } catch {
@@ -150,14 +152,21 @@ export function createInputs({
     }
   }
 
-  function drop(pointerId) {
+  function drop(pointerId, released = false) {
     const element = pointers.get(pointerId);
     if (!element) return;
     pointers.delete(pointerId);
+    if (keyShots.delete(pointerId) && !released && !keyShots.size) {
+      cancelKeyShot = true;
+      keyOwner = null;
+      keyTap = false;
+    }
+    if (![...pointers.values()].includes(element)) delete element.dataset.held;
     if (drawing?.id === pointerId) drawing = null;
     if (passing?.id === pointerId) passing = null;
     if (stickId === pointerId) {
       stickId = null;
+      stickGeometry = null;
       stickX = stickZ = 0;
       knob.style.transform = "";
     }
@@ -201,13 +210,24 @@ export function createInputs({
     const button = e.target.closest?.("[data-input]");
     if (stick.contains(e.target)) {
       if (stickId !== null) return;
+      const bounds = stick.getBoundingClientRect();
+      stickGeometry = {
+        centerX: bounds.left + bounds.width / 2,
+        centerY: bounds.top + bounds.height / 2,
+        radius: Math.min(bounds.width, bounds.height) * 0.39,
+        travel: Math.max(0, (bounds.width - knob.getBoundingClientRect().width) / 2 - 3),
+      };
       capture(e, stick);
       stickId = e.pointerId;
       updateStick(e);
     } else if (button) {
+      if (button.disabled) return;
       const action = button.dataset.input;
       if (action === "shoot" && getPossession() === 0) {
-        beginShot(e, button);
+        if (e.pointerType === "mouse") {
+          capture(e, button);
+          press(action, e.pointerId);
+        } else beginShot(e, button);
       } else if (action === "pass" && getPossession() === 0) {
         const owner = getShooterId();
         if (owner == null) {
@@ -298,13 +318,13 @@ export function createInputs({
     if (e.pointerId === passing?.id && valid(passing)) {
       releasedPass = { owner: passing.owner, aim: passing.value.direction };
     }
-    drop(e.pointerId);
+    drop(e.pointerId, true);
   });
   listen(win, "pointercancel", (e) => drop(e.pointerId));
   listen(touchRoot, "lostpointercapture", (e) => drop(e.pointerId));
   listen(touchRoot, "click", (e) => {
     const button = e.target.closest?.("[data-input]");
-    if (!button || e.detail !== 0 || !isActive()) return;
+    if (!button || button.disabled || e.detail !== 0 || !isActive()) return;
     // Switches and screen readers can activate a button without a pointer
     // or keyup. Two activations give the player control of the release.
     if (button.dataset.input === "shoot" && keyShots.delete("activation")) return;

@@ -6,7 +6,7 @@ const CHALK = RIMWAKE.paper;
 const LEDGE = RIMWAKE.ink;
 const LATERAL_EXTENT = 9;
 const LENGTH_EXTENT = 16;
-const PX_PER_METRE = 48;
+const PX_PER_METRE = 64;
 let master;
 
 /**
@@ -24,28 +24,17 @@ export function createCourtTexture() {
   c.fillStyle = LEDGE;
   c.fillRect(-9, -16, 18, 32);
   paintAsh(c);
-  for (const sign of [-1, 1]) {
-    c.save();
-    if (sign === 1) c.rotate(Math.PI);
-    paintEnd(c);
-    c.restore();
-  }
-  c.strokeStyle = INK;
-  c.lineWidth = 0.052;
-  c.strokeRect(-7.47, -13.97, 14.94, 27.94);
-  c.beginPath();
-  c.moveTo(-7.47, 0);
-  c.lineTo(7.47, 0);
-  c.stroke();
-
   c.fillStyle = LANE;
   c.beginPath();
   c.arc(0, 0, 1.8, 0, Math.PI * 2);
   c.fill();
-  c.strokeStyle = CHALK;
-  c.lineWidth = 0.055;
-  c.stroke();
   drawWake(c, 0, 0, 3.4, RIMWAKE.accent);
+  for (const angle of [0, Math.PI]) {
+    c.save();
+    c.rotate(angle);
+    paintEnd(c);
+    c.restore();
+  }
 
   master = canvas;
   return master;
@@ -82,46 +71,8 @@ function paintAsh(c) {
 }
 
 function paintEnd(c) {
-  const hoop = -12.4;
-  const radius = 6.75;
-  const corner = 6.6;
-  const a = Math.acos(corner / radius);
-  const join = hoop + Math.sqrt(radius ** 2 - corner ** 2);
   c.fillStyle = LANE;
   c.fillRect(-2.45, -14, 4.9, 5.8);
-  // Chalk on graphite. Charcoal on ash. The illumination can stay neutral
-  // while the boundary, arc, semicircle and key keep separate luminance.
-  c.lineWidth = 0.056;
-  c.strokeStyle = CHALK;
-  c.strokeRect(-2.42, -13.97, 4.84, 5.77);
-  c.beginPath();
-  c.arc(0, hoop, 1.24, 0, Math.PI);
-  c.stroke();
-  c.save();
-  c.setLineDash([0.22, 0.18]);
-  c.beginPath();
-  c.arc(0, -8.2, 1.8, Math.PI, Math.PI * 2);
-  c.stroke();
-  c.restore();
-  c.strokeStyle = INK;
-  c.beginPath();
-  c.arc(0, -8.2, 1.8, 0, Math.PI);
-  c.stroke();
-  for (const side of [-1, 1]) {
-    for (const distance of [9.15, 10.05, 10.95, 11.85]) {
-      c.beginPath();
-      c.moveTo(side * 2.45, -distance);
-      c.lineTo(side * 2.62, -distance);
-      c.stroke();
-    }
-  }
-  c.beginPath();
-  c.moveTo(corner, -14);
-  c.lineTo(corner, join);
-  c.arc(0, hoop, radius, a, Math.PI - a);
-  c.lineTo(-corner, -14);
-  c.stroke();
-
   // Each baseline wordmark faces its own approach. Visible once from the
   // ball-handler camera, with enough clearance around the hoop stanchion.
   c.save();
@@ -133,4 +84,85 @@ function paintEnd(c) {
   c.fillStyle = CHALK;
   c.fillText("RIMWAKE", 0, 0);
   c.restore();
+}
+
+// Keep regulation lines as narrow ribbons in court coordinates. Projecting both
+// edges gives the near and far ends the right thickness at any screen density.
+// The wood can stay a texture without introducing stair steps in the three arc.
+const paintLines = [];
+function line(color, z0, x0, z1, x1) {
+  const half = 0.028 / Math.hypot(z1 - z0, x1 - x0);
+  const dz = (x1 - x0) * half;
+  const dx = (z0 - z1) * half;
+  paintLines.push({
+    color,
+    points: [
+      [z0 + dz, x0 + dx],
+      [z1 + dz, x1 + dx],
+      [z1 - dz, x1 - dx],
+      [z0 - dz, x0 - dx],
+    ],
+  });
+}
+function arc(color, x, sign, radius, from, to) {
+  const steps = Math.ceil((to - from) * Math.sqrt(radius) * 10);
+  const points = [];
+  for (const side of [1, -1]) {
+    const r = radius + side * 0.028;
+    for (let i = 0; i <= steps; i++) {
+      const t = side === 1 ? i / steps : 1 - i / steps;
+      const a = from + (to - from) * t;
+      points.push([r * Math.cos(a), x + sign * r * Math.sin(a)]);
+    }
+  }
+  paintLines.push({ color, points });
+}
+for (const sign of [-1, 1]) {
+  const hoop = sign * 12.4;
+  const baseline = sign * 13.97;
+  const elbow = sign * 8.2;
+  const a = Math.acos(6.6 / 6.75);
+  const corner = hoop - sign * Math.sqrt(6.75 ** 2 - 6.6 ** 2);
+  line(INK, -7.47, baseline, 7.47, baseline);
+  line(INK, sign * 7.47, -13.97, sign * 7.47, 13.97);
+  line(CHALK, -2.42, elbow, 2.42, elbow);
+  for (const side of [-1, 1]) {
+    line(CHALK, side * 2.42, baseline, side * 2.42, elbow);
+    line(INK, side * 6.6, baseline, side * 6.6, corner);
+    for (const at of [9.15, 10.05, 10.95, 11.85])
+      line(INK, side * 2.45, sign * at, side * 2.62, sign * at);
+  }
+  arc(INK, hoop, -sign, 6.75, a, Math.PI - a);
+  arc(CHALK, hoop, -sign, 1.24, 0, Math.PI);
+  arc(INK, elbow, -sign, 1.8, 0, Math.PI);
+  for (let distance = 0; distance < Math.PI * 1.8; distance += 0.4)
+    arc(CHALK, elbow, sign, 1.8, distance / 1.8, Math.min(Math.PI, (distance + 0.22) / 1.8));
+}
+line(INK, -7.47, 0, -1.8, 0);
+line(INK, 1.8, 0, 7.47, 0);
+arc(CHALK, 0, 1, 1.8, 0, Math.PI * 2);
+
+export function drawCourtLines(ctx, project) {
+  // The visible floor ends well before the near plane. Clip ribbons that cross
+  // it so a line behind the camera can never fold back onto the playing field.
+  for (const { color, points } of paintLines) {
+    ctx.beginPath();
+    let [lastZ, lastX] = points.at(-1);
+    let lastDepth = project(lastX, 0, lastZ).depth;
+    for (const [z, x] of points) {
+      const p = project(x, 0, z);
+      if ((p.depth >= 1) !== (lastDepth >= 1)) {
+        const t = (1 - lastDepth) / (p.depth - lastDepth);
+        const edge = project(lastX + t * (x - lastX), 0, lastZ + t * (z - lastZ));
+        ctx.lineTo(edge.x, edge.y);
+      }
+      if (p.depth >= 1) ctx.lineTo(p.x, p.y);
+      lastX = x;
+      lastZ = z;
+      lastDepth = p.depth;
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
 }

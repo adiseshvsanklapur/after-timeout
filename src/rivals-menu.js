@@ -10,61 +10,35 @@ const courseDate = new Intl.DateTimeFormat(undefined, {
 const formatDay = (day) => courseDate.format(new Date(day + "T12:00:00Z"));
 
 function courseMap(doc, course, grades) {
-  const canvas = node(doc, "canvas", undefined, "rivalsMap");
-  canvas.width = 480;
-  canvas.height = 330;
-  // Course details lists each numbered spot and its result for screen readers.
-  canvas.setAttribute("aria-hidden", "true");
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  ctx.setTransform(2, 0, 0, 2, canvas.width / 2, 10);
-  const scale = 14.7;
-  const courtY = (x) => (14 - x) * scale;
-  const hoopY = courtY(12.4);
-  const side = 7.47 * scale;
-  ctx.fillStyle = "#1a3048";
-  ctx.fillRect(-side, 0, 2 * side, 161);
-  ctx.fillStyle = "#264761";
-  ctx.fillRect(-2.45 * scale, 0, 4.9 * scale, 5.8 * scale);
-  ctx.strokeStyle = "#68869d";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(-side, 0, 2 * side, 14 * scale);
-  ctx.strokeRect(-2.45 * scale, 0, 4.9 * scale, 5.8 * scale);
-  ctx.beginPath();
-  ctx.arc(0, 5.8 * scale, 1.8 * scale, 0, Math.PI);
-  ctx.stroke();
-  const radius = 6.75 * scale,
-    angle = Math.acos(6.6 / 6.75);
-  ctx.beginPath();
-  ctx.moveTo(6.6 * scale, 0);
-  ctx.arc(0, hoopY, radius, angle, Math.PI - angle);
-  ctx.lineTo(-6.6 * scale, 0);
-  ctx.stroke();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = "#f59b62";
-  ctx.beginPath();
-  ctx.moveTo(-7, hoopY - 4);
-  ctx.lineTo(7, hoopY - 4);
-  ctx.moveTo(3, hoopY);
-  ctx.arc(0, hoopY, 3, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.font = "bold 19px system-ui";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  for (const [i, station] of course.entries()) {
-    const x = station.practiceSpot.z * scale,
-      y = courtY(station.practiceSpot.x);
-    ctx.beginPath();
-    ctx.arc(x, y, 14, 0, 2 * Math.PI);
-    ctx.fillStyle = grades[i]?.made === false ? "#152337" : "#82d4ff";
-    ctx.fill();
-    ctx.strokeStyle = "#a9c8dd";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = grades[i]?.made === false ? "#f3f5fa" : "#101925";
-    ctx.fillText(String(i + 1), x, y + 0.5);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(ns, "svg");
+  svg.setAttribute("class", "rivalsMap");
+  svg.setAttribute("viewBox", "-120 -5 240 165");
+  // The numbered sequence below supplies station names and results to assistive technology.
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  function shape(tag, attrs, content) {
+    const element = doc.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+    if (content !== undefined) element.textContent = content;
+    svg.append(element);
   }
-  return canvas;
+  shape("rect", { x: -110, y: 0, width: 220, height: 165, fill: "#1a3048", stroke: "#68869d" });
+  shape("rect", { x: -36, y: 0, width: 72, height: 85, fill: "#264761", stroke: "#68869d" });
+  shape("path", { d: "M-26.5 85a26.5 26.5 0 0 0 53 0 M-97 0v44a99.2 99.2 0 0 0 194 0V0",
+    fill: "none", stroke: "#68869d" });
+  shape("path", { d: "M-7 19.5h14 M3 23.5a3 3 0 1 0-6 0a3 3 0 1 0 6 0",
+    fill: "none", stroke: "#f59b62", "stroke-width": 2 });
+  for (const [i, station] of course.entries()) {
+    const x = station.practiceSpot.z * 14.7;
+    const y = (14 - station.practiceSpot.x) * 14.7;
+    const grade = grades[i];
+    shape("circle", { cx: x, cy: y, r: 14, fill: grade?.made === false ? "#152337" : "#82d4ff", stroke: "#a9c8dd" });
+    const mark = grade ? (grade.made ? "✓" : "×") : String(i + 1);
+    shape("text", { x, y: y + 0.6, "text-anchor": "middle", "dominant-baseline": "central",
+      fill: grade?.made === false ? "#f3f5fa" : "#101925" }, mark);
+  }
+  return svg;
 }
 
 export function mountRivalsMenu(root, options) {
@@ -153,6 +127,7 @@ export function mountRivalsMenu(root, options) {
     if (results.improved) feedback.push("Personal best");
     if (results.gained) feedback.push("+" + results.gained + " XP");
     if (feedback.length) report.append(el("p", feedback.join(" · ")));
+    report.append(el("p", "✓ Make · × Miss"));
     copy.append(report);
     if (results.unlocked?.length) {
       copy.append(el("p", "Unlocked " + results.unlocked.join(", "), "rivalsUnlock"));

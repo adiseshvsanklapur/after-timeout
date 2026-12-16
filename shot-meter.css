@@ -1,6 +1,6 @@
 #meter {
   left: max(12px, env(safe-area-inset-left));
-  bottom: calc(108px + env(safe-area-inset-bottom));
+  bottom: 16px;
   transform: none;
   width: clamp(132px, 32vw, 176px);
   padding: 6px 9px 9px;
@@ -10,14 +10,18 @@
   pointer-events: none;
 }
 
-#liveHud.leftHanded #meter {
-  left: auto;
-  right: max(12px, env(safe-area-inset-right));
-}
-
-@media (max-height: 540px) and (orientation: landscape) {
+@media (pointer: coarse), (hover: none) {
   #meter {
-    bottom: calc(79px + env(safe-area-inset-bottom));
+    bottom: calc(clamp(98px, 26vw, 122px) + 26px + env(safe-area-inset-bottom));
+  }
+  #liveHud.leftHanded #meter {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) and (pointer: coarse) {
+  #meter {
+    bottom: calc(105px + env(safe-area-inset-bottom));
   }
 }
 
@@ -76,23 +80,4 @@
 
 #meter[data-phase="blocked"] .meterWindow {
   background: repeating-linear-gradient(120deg, #4d6377 0 3px, #293a4b 3px 6px);
-}
-
-#touchControls[data-finish="finish"] #gripLabel {
-  white-space: pre-line;
-  line-height: 1.12;
-}
-
-#touchControls[data-finish="finish"] .ballGlyph {
-  display: none;
-}
-
-#touchControls[data-finish="finish"] .drawRail::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 100%;
-  width: 100%;
-  height: min(64px, var(--draw-travel));
-  background: linear-gradient(to top, var(--accent), transparent);
 }
