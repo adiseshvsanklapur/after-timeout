@@ -1,4 +1,12 @@
-import { confirmReplacement, jersey, menuButton, menuTabs, node } from "./career-menu.js";
+import {
+  careerNav,
+  confirmReplacement,
+  difficultyText,
+  jersey,
+  menuButton,
+  menuTabs,
+  node,
+} from "./career-menu.js";
 import {
   TEAMS,
   TRAINING_COST,
@@ -8,7 +16,12 @@ import {
   seasonSchedule,
 } from "./franchise.js";
 
-const skills = { shoot: "Shooting", defense: "Defense", speed: "Speed", finish: "Finishing" };
+const skills = {
+  shoot: "Shooting",
+  defense: "Defense",
+  speed: "Speed",
+  finish: "Finishing",
+};
 const outcomes = {
   champion: "League champions",
   "runner-up": "League runners-up",
@@ -28,8 +41,10 @@ export function mountOffice(
     onNextSeason,
     onRestart,
     onHome,
+    onSettings,
     hasCheckpoint = false,
     difficultyLabel = "Medium",
+    getDifficultyLabel = () => difficultyLabel,
     saveMessage = "",
     view = {},
   },
@@ -89,14 +104,9 @@ export function mountOffice(
     el("h1", team.name),
   );
   const stats = el("dl", undefined, "officeSummary");
-  for (const [label, value] of [
-    ["Record", record.wins + "–" + record.losses],
-    ["Credits", career.funds],
-  ]) {
-    const item = el("div");
-    item.append(el("dt", label), el("dd", value));
-    stats.append(item);
-  }
+  const standing = el("div");
+  standing.append(el("dt", "Record"), el("dd", record.wins + "–" + record.losses));
+  stats.append(standing);
   head.append(jersey(doc, team.short, team.players[0].number), clubHeading, stats);
   const content = el("div", undefined, "officeContent");
   content.id = "office-content";
@@ -104,15 +114,6 @@ export function mountOffice(
     view.tab = tab;
     render();
   });
-  const footer = el("footer", undefined, "officeFoot");
-  const status = el("span", saveMessage || "Franchise saved in this browser");
-  status.setAttribute("role", "status");
-  footer.append(button("← Main menu", onHome, "officeBack"));
-  const modeBar = el("div", undefined, "careerModeBar");
-  modeBar.append(clubHeading.firstElementChild);
-  if (onRestart) modeBar.append(button("Restart franchise", onRestart, "careerRestart"));
-  if (saveMessage && !saveMessage.startsWith("Season saved")) footer.append(status);
-
   function season() {
     const card = el("section", undefined, "officeFixture");
     if (fixture) {
@@ -131,9 +132,14 @@ export function mountOffice(
         matchup.append(side);
       }
       const actions = el("div", undefined, "fixtureActions");
+      const mode = el("span");
+      mode.append(
+        difficultyText(doc, hasCheckpoint ? difficultyLabel : getDifficultyLabel(), hasCheckpoint),
+        " difficulty",
+      );
       actions.append(
         button(hasCheckpoint ? "Resume game" : "Play game", onPlay, "officePlay"),
-        el("span", difficultyLabel + " difficulty"),
+        mode,
       );
       card.append(fixtureHead, matchup, actions);
     } else {
@@ -186,8 +192,6 @@ export function mountOffice(
         true,
       );
     }
-    calendar.append(list);
-    const layout = el("div", undefined, "officeSeason");
     if (fixture && career.stage === "regular") {
       const runway = el("ol", undefined, "seasonTrack");
       runway.setAttribute("aria-label", "Regular season games");
@@ -214,8 +218,10 @@ export function mountOffice(
         );
         runway.append(mark);
       }
-      card.append(runway);
+      calendar.append(runway);
     }
+    calendar.append(list);
+    const layout = el("div", undefined, "officeSeason");
     layout.append(card, calendar);
     content.append(layout);
   }
@@ -288,7 +294,13 @@ export function mountOffice(
     return body;
   }
   function roster() {
-    const lineup = section("Rotation", "Select a player to manage their skills and lineup spot.");
+    const lineup = section("Rotation");
+    const title = el("div", undefined, "rosterTitle");
+    title.append(
+      lineup.firstElementChild,
+      el("span", career.funds + (career.funds === 1 ? " credit" : " credits")),
+    );
+    lineup.append(title, el("p", "Select a player to train or swap.", "officeNote"));
     for (const [i, player] of team.players.entries()) {
       const isStarter = i < 5;
       if (i === 0 || i === 5)
@@ -383,7 +395,17 @@ export function mountOffice(
   }
   render();
   root.classList.remove("clubSelect");
-  root.replaceChildren(modeBar, head, tabs, content, footer);
+  root.replaceChildren(
+    careerNav(root, { onBack: onHome, onSettings, onRestart }),
+    head,
+    tabs,
+    content,
+  );
+  if (saveMessage && !saveMessage.startsWith("Season saved")) {
+    const status = el("p", saveMessage, "officeStatus");
+    status.setAttribute("role", "status");
+    root.append(status);
+  }
   if (priorFocus) {
     const target = doc.getElementById(priorFocus);
     (target && !target.disabled
@@ -394,13 +416,13 @@ export function mountOffice(
   }
 }
 
-export function mountClubSelect(root, { selectedId, previous, onSign, onCancel }) {
+export function mountClubSelect(root, { selectedId, previous, onSign, onCancel, onSettings }) {
   const doc = root.ownerDocument;
   const el = (tag, text, cls) => node(doc, tag, text, cls);
   const button = (label, action, cls) => menuButton(doc, label, action, cls);
   const head = el("header", undefined, "officeHead");
   const titles = el("div");
-  titles.append(el("p", "Franchise · Club select", "officeKicker"), el("h1", "Choose your club"));
+  titles.append(el("p", "Franchise", "officeKicker"), el("h1", "Choose your club"));
   head.append(titles);
 
   const setup = el("div", undefined, "clubSetup");
@@ -426,7 +448,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel }
   next.setAttribute("aria-label", "Next club");
   arrows.append(back, control, next);
   const sign = button(
-    "Start franchise →",
+    previous ? "Review restart →" : "Start franchise →",
     () => {
       const team = TEAMS[control.selectedIndex];
       if (!previous) return onSign(team.id);
@@ -446,7 +468,7 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel }
   );
   sign.id = "sign";
   const choice = el("section", undefined, "clubSelectControls");
-  choice.append(pick, arrows, sign);
+  choice.append(pick, arrows);
   function render() {
     const team = TEAMS[control.selectedIndex];
     const starters = team.players.slice(0, 5);
@@ -484,11 +506,19 @@ export function mountClubSelect(root, { selectedId, previous, onSign, onCancel }
   }
   render();
   control.onchange = render;
-  setup.append(scout, choice);
-  const footer = el("footer", undefined, "officeFoot");
-  footer.append(
-    button(previous ? "← Keep current franchise" : "← Main menu", onCancel, "officeBack"),
-  );
+  setup.append(choice, scout, sign);
   root.classList.add("clubSelect");
-  root.replaceChildren(head, setup, footer);
+  root.replaceChildren(
+    careerNav(root, {
+      backLabel: previous ? "Franchise" : "Home",
+      onBack: () => {
+        onCancel();
+        if (previous) root.querySelector(".careerSettings")?.focus({ preventScroll: true });
+      },
+      onSettings,
+    }),
+    head,
+    setup,
+  );
+  if (previous) control.focus({ preventScroll: true });
 }

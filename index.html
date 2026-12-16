@@ -41,11 +41,11 @@
         <button class="brand" data-act="hub" aria-label="Rimwake home">
           <img src="icon.svg" width="38" height="38" alt="" /><span>rimwake</span>
         </button>
-        <nav aria-label="Game settings">
-          <button class="navLink" data-act="controls">How to play</button
-          ><button class="navLink" id="sound" data-act="sound" aria-label="Toggle audio">
-            Sound on
-          </button>
+        <nav aria-label="Player menu">
+          <a class="homeProfile" data-act="profile" href="?mode=profile"
+            >My profile <span id="hubXp" hidden></span
+          ></a>
+          <button class="homeSettings" data-act="settings" aria-haspopup="dialog">Settings</button>
         </nav>
       </div>
     </header>
@@ -54,70 +54,45 @@
         <section id="stage" aria-label="Rimwake court">
           <div class="cover" id="cover">
             <div class="menuTitle">
-              <div class="homeMenuBar">
-                <p class="menuKicker">Main menu</p>
-                <a class="homeProfile" data-act="profile" href="?mode=profile"
-                  >My profile <span id="hubXp">0 XP</span></a
-                >
-              </div>
               <h1>House <em>League</em></h1>
             </div>
-            <nav id="hubModes" class="modeMenu" aria-label="Play modes">
-              <a class="modeMain featuredMode" data-act="rivals" href="?mode=rivals">
-                <span
-                  ><b>Daily Five</b
-                  ><small id="rivalsCardText">Five shots. Challenge your friends.</small></span
-                >
-                <span class="modeArrow" aria-hidden="true">→</span>
-              </a>
-              <a class="modeMain" data-act="player" href="?mode=player">
-                <span
-                  ><b>Player career</b
-                  ><small id="prospectCardText"
-                    >Take the combine. Earn your draft pick.</small
-                  ></span
-                >
-                <span class="modeArrow" aria-hidden="true">→</span>
-              </a>
-              <a class="modeMain" data-act="quick" href="?mode=quick">
+            <nav id="hubModes" class="modeMenu" aria-label="Game modes">
+              <a
+                class="modeMain featuredMode"
+                data-act="quick"
+                href="?mode=quick"
+                aria-haspopup="dialog"
+              >
                 <span><b>Quick game</b><small>Solo or head-to-head</small></span>
                 <span class="modeArrow" aria-hidden="true">→</span>
               </a>
-              <a class="modeMain" data-act="franchise" href="?mode=franchise">
+              <a class="modeMain" data-act="franchise" href="?mode=franchise" hidden>
                 <span
                   ><b id="careerCardTitle">Franchise</b
-                  ><small id="careerCardText">Five games. Four playoff spots.</small></span
+                  ><small id="careerCardText">Manage a club through the season</small></span
                 >
                 <span class="modeArrow" aria-hidden="true">→</span>
               </a>
-              <a
-                class="modeMain"
-                data-act="playToday"
-                href="https://adiseshvsanklapur.github.io/after-timeout/?mode=comeback"
-              >
+              <a class="modeMain" data-act="player" href="?mode=player" hidden>
                 <span
-                  ><b id="dailyButtonText">Daily comeback</b
-                  ><small>Down three with 45 seconds left.</small
-                  ><small id="dailyBest" hidden></small
-                ></span>
+                  ><b id="playerCardTitle">Player career</b
+                  ><small id="prospectCardText">Enter the combine and draft</small></span
+                >
                 <span class="modeArrow" aria-hidden="true">→</span>
               </a>
+              <button class="modeMain" data-act="careers" aria-haspopup="dialog">
+                <span><b>Careers</b><small>Franchise and Player career</small></span>
+                <span class="modeArrow" aria-hidden="true">›</span>
+              </button>
+              <button class="modeMain" data-act="challenges" aria-haspopup="dialog">
+                <span><b>Challenges</b><small>Daily Five and Daily comeback</small></span>
+                <span class="modeArrow" aria-hidden="true">›</span>
+              </button>
               <a class="modeMain" data-act="practice" href="?mode=shootaround&amp;spot=open">
                 <span><b>Shootaround</b><small>Open Court and shooting drills</small></span>
                 <span class="modeArrow" aria-hidden="true">→</span>
               </a>
             </nav>
-            <div class="menuSettings">
-              <div>
-                <label for="hubDifficulty">Difficulty</label
-                ><small id="hubOdds">Standard release window</small>
-              </div>
-              <select id="hubDifficulty" aria-describedby="hubOdds">
-                <option value="easy">Easy</option>
-                <option value="medium" selected>Medium</option>
-                <option value="hard">Hard</option>
-              </select>
-            </div>
           </div>
           <div id="courtWindow">
             <canvas
@@ -142,11 +117,6 @@
                 <option value="elbow">Elbow jumper</option>
                 <option value="wing">Wing three</option>
                 <option value="dunk">Rim finishes</option>
-              </select>
-              <select id="practiceDifficulty" aria-label="Shootaround difficulty">
-                <option value="easy">Easy</option>
-                <option value="medium" selected>Medium</option>
-                <option value="hard">Hard</option>
               </select>
             </div>
             <div class="scoreWrap" id="matchScore">
@@ -282,10 +252,10 @@
       <section id="profileView" hidden aria-label="Player profile"></section>
       <section id="resultsView" class="results" hidden aria-label="Final score"></section>
     </main>
-    <dialog id="modal">
+    <dialog id="modal" aria-labelledby="sheetTitle">
       <div class="modalTop">
-        <span class="modalBrand"><img src="icon.svg" alt="" width="22" height="22" /> rimwake</span
-        ><button id="modalClose" class="util" aria-label="Close dialog">×</button>
+        <button id="modalBack" class="sheetBack" type="button" hidden>← Back</button>
+        <button id="modalClose" class="util" aria-label="Close dialog">×</button>
       </div>
       <div id="modalBody"></div>
     </dialog>

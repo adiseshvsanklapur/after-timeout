@@ -3,10 +3,11 @@
   color-scheme: dark;
   overflow-wrap: anywhere;
   margin: 0 auto;
-  max-width: 880px;
-  min-height: calc(100svh - 62px);
-  padding: clamp(20px, 4vw, 40px) max(clamp(16px, 4vw, 42px), env(safe-area-inset-right))
-    max(24px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 42px), env(safe-area-inset-left));
+  max-width: 800px;
+  min-height: 100svh;
+  padding: max(12px, env(safe-area-inset-top))
+    max(clamp(16px, 4vw, 40px), env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+    max(clamp(16px, 4vw, 40px), env(safe-area-inset-left));
 }
 .playerRoom :focus-visible {
   outline: 2px solid var(--career-blue);
@@ -261,13 +262,6 @@
   background: #1d3046;
   color: var(--career-blue);
 }
-.playerFoot {
-  margin-top: 20px;
-  border-top: 1px solid var(--career-line);
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
 .playerLink {
   border: 0;
   padding: 6px 0;
@@ -293,16 +287,17 @@
 }
 .playerForm {
   display: grid;
-  grid-template-areas: "name scout" "build scout" "mode mode" "submit submit";
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: 14px 20px;
+  grid-template-areas: "name" "build" "scout" "mode" "submit";
+  gap: 14px;
 }
 .playerForm > label {
   grid-area: name;
 }
 .playerForm fieldset {
   grid-area: build;
-  gap: 4px;
+  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
   align-content: start;
 }
 .playerForm .buildScout {
@@ -316,21 +311,31 @@
 }
 .buildChoice {
   border: 1px solid var(--career-line);
-  border-left: 3px solid var(--career-line);
+  border-radius: 7px;
   background: #122235;
 }
 .buildChoice:has(input:checked) {
-  border-left-color: var(--career-blue);
-  background: #213d56;
+  border-color: var(--career-blue);
+  background: #1b344a;
 }
 .buildScout {
-  display: grid;
-  place-items: center;
-  align-content: center;
+  border-block: 1px solid var(--career-line);
+}
+.buildScout summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 2px;
+  cursor: pointer;
+  color: var(--career-muted);
+  font: 650 0.88rem var(--display);
+}
+.buildScoutBody {
+  display: flex;
   gap: 20px;
-  padding: 16px;
-  background: linear-gradient(124deg, #1b3852, #0e1928);
-  border: 1px solid var(--career-line);
+  align-items: center;
+  padding: 8px 0 15px;
 }
 .buildScout .uniform {
   width: 78px;
@@ -341,6 +346,7 @@
 }
 .buildRatings {
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
   text-align: center;
@@ -357,7 +363,9 @@
   color: var(--career-blue);
 }
 .playerRoom .playerFixture {
-  background: linear-gradient(120deg, #244761 0, #142a40 48%, #162a42);
+  background: linear-gradient(114deg, #1b334a, #142539 68%);
+  border-color: #364e65;
+  border-radius: 12px;
 }
 .playerFixture::before {
   content: attr(data-club) / "";
@@ -379,6 +387,12 @@
   padding: 2px 7px;
   font: 700 1.05rem/1.15 var(--score);
   letter-spacing: 0.04em;
+}
+.appearanceHeading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
 }
 .appearanceScore {
   display: grid;
@@ -405,11 +419,6 @@
 .appearanceScore b {
   font: 700 1.56rem var(--score);
   font-variant-numeric: tabular-nums;
-}
-.playerMenuPane > .rankLine {
-  margin: 14px 0 0;
-  border-top: 1px solid var(--career-line);
-  padding: 10px 4px;
 }
 .playerProgress,
 .playerLocker {
@@ -449,26 +458,23 @@
 .combineCard h2 {
   text-transform: uppercase;
 }
-.playerFoot {
-  justify-content: flex-start;
-}
-.playerFoot .careerRestart {
-  margin-left: auto;
-}
 .playerRoom .careerStats {
   row-gap: 15px;
 }
-.playerForm + .playerLink {
-  margin-top: 10px;
+.bookLink {
+  margin-top: 15px;
+}
+.combineCard {
+  margin: 8px 0 0;
+}
+.combineCard[open] {
+  padding-bottom: 12px;
 }
 @media (max-width: 620px) {
   .playerForm {
     grid-template-areas: "name" "build" "scout" "mode" "submit";
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
-  }
-  .playerForm fieldset {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .buildChoice {
     min-width: 0;
@@ -487,9 +493,7 @@
     font-size: 0.7rem;
     line-height: 1.16;
   }
-  .buildScout {
-    grid-template-columns: auto minmax(0, 1fr);
-    padding: 7px 12px;
+  .buildScoutBody {
     gap: 10px;
   }
   .buildScout .uniform {
@@ -511,8 +515,8 @@
   .playerForm .playerAction {
     width: 100%;
   }
-  .playerFoot {
-    gap: 10px;
+  .playerFixture .playerAction {
+    width: 100%;
   }
   .playerRoom .careerStats {
     grid-template-columns: repeat(4, minmax(0, 1fr));

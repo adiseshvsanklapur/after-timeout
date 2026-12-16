@@ -85,24 +85,21 @@
   transform: translate(17%, -18%);
 }
 body:has(#profileView:not([hidden])) {
-  background: #0c1522;
+  background: #0b1521;
 }
 .rwProfileMenu {
-  box-sizing: border-box;
-  max-width: 880px;
+  max-width: 980px;
   margin: auto;
-  min-height: calc(100svh - 62px);
-  padding: clamp(18px, 4vw, 38px) max(clamp(16px, 4vw, 38px), env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 38px), env(safe-area-inset-left));
-  background: linear-gradient(150deg, #182b42, #0b1421 55%);
+  min-height: 100svh;
+  padding: max(8px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 40px), env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom)) max(clamp(16px, 4vw, 40px), env(safe-area-inset-left));
   color: var(--paper);
   color-scheme: dark;
 }
-.rwProfileMenu :focus-visible {
+.rwProfileMenu :is(button, input, summary):focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
-.rwProfileHeader,
 .rwProfileCardTop,
 .rwProfileMeter > div,
 .rwProfileNameForm > div {
@@ -112,37 +109,41 @@ body:has(#profileView:not([hidden])) {
   gap: 10px;
 }
 .rwProfileHeader {
-  margin-bottom: 18px;
+  margin: clamp(12px, 3vw, 24px) 0 clamp(18px, 3vw, 28px);
 }
 .rwProfileBack {
-  flex: none;
-  white-space: nowrap;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--on-dark-muted);
+  font: 650 0.84rem/1.2 var(--display);
+}
+.rwProfileBack:hover {
+  color: var(--accent);
 }
 .rwProfileHeader h1 {
   font:
-    italic 800 clamp(2.5rem, 7vw, 4.3rem) / 0.97 Broadcast,
+    italic 800 clamp(3rem, 8vw, 5.25rem) / 0.95 Broadcast,
     var(--score);
   text-transform: uppercase;
 }
-.rwProfileBack,
 .rwProfileSave,
-.rwProfileEquip,
-.rwProfileEarning summary {
+.rwProfileEquip {
   min-height: 44px;
   font-weight: 700;
   font-size: 0.85rem;
 }
-.rwProfileBack,
 .rwProfileSave {
-  border: 1px solid #425973;
-  border-radius: 3px;
-  color: var(--paper);
-  background: #172a40;
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  color: var(--ink);
+  background: var(--accent);
   padding: 0.5rem 0.8rem;
 }
 .rwProfileColumns {
   display: grid;
-  gap: clamp(19px, 3.5vw, 32px);
+  gap: clamp(22px, 4vw, 36px);
 }
 .rwProfileIdentity,
 .rwProfileInventory {
@@ -159,7 +160,7 @@ body:has(#profileView:not([hidden])) {
   min-height: 128px;
   padding: clamp(15px, 3vw, 22px);
   border: 1px solid #5b7b9a;
-  border-radius: 6px;
+  border-radius: 9px;
   background: #142a42;
 }
 .rwProfileCard::before {
@@ -255,15 +256,17 @@ body:has(#profileView:not([hidden])) {
   background: var(--accent);
 }
 .rwProfileNameForm {
-  margin-top: 20px;
+  padding-bottom: 12px;
 }
 .rwProfileNameForm label,
 .rwProfileCollection h2 {
   display: block;
   margin: 0 0 8px;
   font: 700 1.17rem/1.1 var(--score);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+}
+.rwProfileCollection h2 {
+  margin-bottom: 12px;
+  font-size: clamp(1.35rem, 3vw, 1.65rem);
 }
 .rwProfileNameForm input {
   min-width: 0;
@@ -271,10 +274,10 @@ body:has(#profileView:not([hidden])) {
   min-height: 44px;
   padding: 8px 10px;
   border: 1px solid #506780;
-  border-radius: 3px;
+  border-radius: 5px;
   background: #101f30;
   color: var(--paper);
-  font: inherit;
+  font: 1rem/1.3 var(--display);
 }
 .rwProfileNameForm small {
   display: block;
@@ -293,15 +296,17 @@ body:has(#profileView:not([hidden])) {
   min-height: 60px;
   padding: 8px;
   border: 1px solid #3b5068;
-  border-radius: 3px;
-  background: #14253a;
+  border-radius: 6px;
+  background: #122134;
   color: var(--paper);
   text-align: start;
 }
 .rwProfileChoice[aria-pressed="true"] {
   border-color: var(--accent);
   background: #203a52;
-  box-shadow: inset 2px 0 var(--accent);
+}
+.rwProfileChoice:hover {
+  border-color: #8caec5;
 }
 .rwProfileChoiceText {
   display: grid;
@@ -318,23 +323,48 @@ body:has(#profileView:not([hidden])) {
   width: 100%;
   margin-top: 8px;
   border: 1px solid var(--accent);
-  border-radius: 3px;
+  border-radius: 5px;
   background: var(--accent);
   color: var(--ink);
 }
-.rwProfileEquip:disabled {
-  opacity: 1;
-  background: #142439;
+.rwProfileLock:not(:empty) {
+  margin-top: 10px;
   color: var(--on-dark-muted);
-  border-color: #364b63;
+  font-size: 0.82rem;
 }
+.rwProfileEdit {
+  margin-top: 16px;
+  border-top: 1px solid #34485f;
+}
+.rwProfileEdit,
 .rwProfileEarning {
-  margin-top: 13px;
   border-bottom: 1px solid #34485f;
 }
-.rwProfileEarning summary {
-  padding-top: 12px;
+.rwProfileMenu summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  list-style: none;
+  color: var(--on-dark-muted);
+  font: 650 0.83rem/1.2 var(--display);
   cursor: pointer;
+}
+.rwProfileMenu summary::-webkit-details-marker {
+  display: none;
+}
+.rwProfileMenu summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.rwProfileMenu details[open] summary::after {
+  transform: rotate(225deg);
 }
 .rwProfileEarning p {
   margin: 0 0 14px;
@@ -348,9 +378,9 @@ body:has(#profileView:not([hidden])) {
   margin: 0;
 }
 .rwProfilePersistence {
-  margin-top: 13px;
+  margin-top: 18px;
 }
-@media (min-width: 650px) {
+@media (min-width: 720px) {
   .rwProfileColumns {
     grid-template-columns: 1.12fr 1fr;
   }

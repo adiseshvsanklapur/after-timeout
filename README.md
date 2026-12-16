@@ -40,15 +40,17 @@ Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a
 
 ## Game modes
 
+Home opens with **Quick game** for a new player. A saved Franchise takes the lead with its club and record. A saved Player career takes the lead when it is the only career. **Careers** opens both starting paths, **Challenges** holds Daily Five and Daily comeback, and **Shootaround** opens directly onto the court. **My profile** and **Settings** are in the top bar.
+
 | Mode | What carries over |
 | --- | --- |
 | **Player career** | Create a named guard, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play, Progress and Locker show your next appearance, growth and collection. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
 | **Shootaround** | In Open Court, dribble to a spot, pull up for a jumper or drive to the rim for a layup or dunk. The ball comes back to you after each attempt. Use the mode selector for close jumpers, elbows, wing threes or a rim-finishing station. Each session tracks makes and attempts. [Play Open Court](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=open) |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Challenge a friend** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
-| **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the two clubs and 45-, 60-, or 90-second quarters. Tied games go to overtime. |
+| **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the clubs, quarter length and difficulty. Tied games go to overtime. |
 | **Franchise** | In **Season**, play or resume the next fixture and see all five opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. The top four play for the title. A fixture in progress keeps its original difficulty when resumed. |
 
-**Start over** from the top bar of either career. Select a replacement club or create a new guard, then confirm the named save. Cancel or back out to keep your progress. Each mode has its own slot and the Signature book stays with the device.
+Open **Settings → Restart franchise** or **Settings → Restart player career** inside the career you want to replace. Select a replacement club or create a new guard, then confirm the named save. Cancel or back out to keep your progress. Each mode has its own slot and the Signature book stays with the device.
 
 The arcade rules include a 24-second shot clock, directional passing, drives, contests, blocks and rebounds. Inbounds are automatic.
 
@@ -62,7 +64,7 @@ The invite expires after five minutes. Both browsers connect directly using a We
 
 ## Phone and keyboard
 
-Play upright on a phone or use the centered portrait court on desktop. The movement stick belongs to one thumb. The ball grip and directional pass belong to the other. The release guide appears during the draw and the clock keeps running in matches. **Pause → Game settings** swaps thumb placement on phones. A compact landscape layout keeps full draw travel within reach. Jersey-number indicators mark offscreen teammates in portrait.
+Play upright on a phone or use the centered portrait court on desktop. The movement stick belongs to one thumb. The ball grip and directional pass belong to the other. The release guide appears during the draw and the clock keeps running in matches. **Pause → Settings** changes the shooting hand on phones. In Shootaround it also changes difficulty during the session. A compact landscape layout keeps full draw travel within reach. Jersey-number indicators mark offscreen teammates in portrait.
 
 | Desktop | Action |
 | --- | --- |

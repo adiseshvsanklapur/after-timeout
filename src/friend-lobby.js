@@ -35,7 +35,16 @@ function shareValue(field, button, isUrl) {
   };
 }
 
-export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage, onDrop }) {
+export function createFriendLobby({
+  dialog,
+  openChild,
+  goBack,
+  pickGame,
+  teams,
+  onStart,
+  onMessage,
+  onDrop,
+}) {
   let current = null,
     timer;
   function stop() {
@@ -48,12 +57,11 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
     stop();
     dialog(
       heading("Play a friend") +
-        "<p>Each player controls a club on their own screen. One hosts and the other joins.</p>" +
         '<div class="modeChoices"><button id="hostFriend"><b>Host a game</b><small>Send an invite</small></button>' +
         '<button id="joinFriend"><b>Join a game</b><small>Use a friend’s invite</small></button></div>',
     );
-    el("hostFriend").onclick = host;
-    el("joinFriend").onclick = () => join();
+    el("hostFriend").onclick = () => openChild(host);
+    el("joinFriend").onclick = () => openChild(join);
   }
   function failure(room, message) {
     if (current !== room) return;
@@ -67,7 +75,10 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
         '<p id="friendStatus" role="status"></p><div class="buttons"><button class="primary" id="retryFriend">Back to friend games</button></div>',
     );
     announce(message);
-    el("retryFriend").onclick = home;
+    el("retryFriend").onclick = () => {
+      if (!el("modalBack").hidden) goBack();
+      else home();
+    };
   }
   function begin(room) {
     clearTimeout(timer);

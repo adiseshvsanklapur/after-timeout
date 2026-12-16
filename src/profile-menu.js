@@ -19,14 +19,17 @@ export function profileBadge(doc, profile) {
 
 export function mountProfileMenu(
   root,
-  { store, onBack, backLabel = "Game menu", onChange = () => {} },
+  { store, onBack, backLabel = "Home", onChange = () => {} },
 ) {
   const doc = root.ownerDocument;
   const el = (tag, text, cls) => node(doc, tag, text, cls);
   const button = (title, action, cls) => menuButton(doc, title, action, cls);
   const shell = el("div", undefined, "rwProfileMenu");
+  const nav = el("nav", undefined, "rwProfileNav");
+  nav.setAttribute("aria-label", "Profile menu");
+  nav.append(button("← " + backLabel, onBack, "rwProfileBack"));
   const head = el("header", undefined, "rwProfileHeader");
-  head.append(el("h1", "Your locker"), button(backLabel, onBack, "rwProfileBack"));
+  head.append(el("h1", "My profile"));
   const card = el("section", undefined, "rwProfileCard");
   const cardTop = el("div", undefined, "rwProfileCardTop");
   const kitTitle = el("span");
@@ -79,8 +82,13 @@ export function mountProfileMenu(
     },
     "rwProfileEquip",
   );
-  collection.append(collectionTitle, choices, use);
+  const lock = el("p", undefined, "rwProfileLock");
+  lock.setAttribute("role", "status");
+  collection.append(collectionTitle, choices, lock, use);
 
+  const identitySettings = el("details", undefined, "rwProfileEdit");
+  const edit = el("summary", "Edit callsign");
+  identitySettings.append(edit);
   const form = el("form", undefined, "rwProfileNameForm");
   const label = el("label", "Callsign");
   label.htmlFor = "profileCallsign";
@@ -99,23 +107,29 @@ export function mountProfileMenu(
   input.addEventListener("input", () => {
     editing = true;
     input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!store.rename(input.value)) {
       notice.textContent = "Use a callsign of 1–20 characters, with a letter, number or symbol.";
       input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", notice.id);
       input.focus();
       return;
     }
     editing = false;
     input.removeAttribute("aria-invalid");
+    input.removeAttribute("aria-describedby");
     notice.textContent = "Callsign saved.";
     onChange();
     refresh();
+    identitySettings.open = false;
+    edit.focus();
   });
   nameLine.append(input, save);
   form.append(label, nameLine, el("small", "Shown with the scores you share."));
+  identitySettings.append(form);
   const earning = el("details", undefined, "rwProfileEarning");
   earning.append(
     el("summary", "How to earn XP"),
@@ -126,14 +140,15 @@ export function mountProfileMenu(
   );
   const persistence = el("p", undefined, "rwProfilePersistence");
   const notice = el("p", undefined, "rwProfileNotice");
+  notice.id = "profileNotice";
   notice.setAttribute("role", "status");
   const left = el("div", undefined, "rwProfileIdentity");
-  left.append(card, meterPanel, form);
+  left.append(card, meterPanel);
   const right = el("div", undefined, "rwProfileInventory");
-  right.append(collection, earning);
+  right.append(collection, identitySettings, notice, earning);
   const columns = el("div", undefined, "rwProfileColumns");
   columns.append(left, right);
-  shell.append(head, columns, notice, persistence);
+  shell.append(nav, head, columns, persistence);
   root.replaceChildren(shell);
   function refresh() {
     const data = store.read();
@@ -162,13 +177,11 @@ export function mountProfileMenu(
             ? "Unlocked"
             : COSMETICS[id].xp + " XP";
     }
-    use.disabled = selected === data.cosmetic || data.xp < kit.xp;
-    use.textContent =
-      selected === data.cosmetic
-        ? "Equipped"
-        : data.xp < kit.xp
-          ? kit.xp - data.xp + " XP to unlock " + kit.title
-          : "Equip " + kit.title;
+    const moveFocus = doc.activeElement === use;
+    use.hidden = use.disabled = selected === data.cosmetic || data.xp < kit.xp;
+    use.textContent = "Equip " + kit.title;
+    if (use.hidden && moveFocus) tiles.get(selected).tile.focus({ preventScroll: true });
+    lock.textContent = data.xp < kit.xp ? kit.xp - data.xp + " XP to unlock " + kit.title : "";
     persistence.textContent = data.sessionOnly
       ? "Storage is unavailable. Your profile lasts for this session."
       : "Profile saved on this device.";

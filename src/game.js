@@ -144,8 +144,11 @@ const difficultyOptions = () =>
 function setDifficulty(value) {
   difficulty = normalizeDifficulty(value);
   saveSetting("rimwake.difficulty", difficulty);
-  el("hubDifficulty").value = difficulty;
-  text(el("hubOdds"), releaseWindow[difficulty]);
+  document.dispatchEvent(
+    new CustomEvent("rimwake:settingschange", {
+      detail: { difficultyLabel: difficultyName(difficulty) },
+    }),
+  );
 }
 let career = loadFranchise(storage),
   sessionOnlySeed = null,
@@ -187,6 +190,7 @@ let rivalsResult = null;
 let rivalsNotice = "";
 let profileMenu = null;
 let participated = false;
+let homeEntry = null;
 const playerCareer = createPlayerCareer({
   storage,
   getDifficulty: () => difficulty,
@@ -195,9 +199,12 @@ const playerCareer = createPlayerCareer({
   onReturn: openPlayerCareer,
   onHome: hub,
   onBook: openBook,
+  onSettings: gameSettings,
 });
 const friendLobby = createFriendLobby({
   dialog,
+  openChild: childDialog,
+  goBack: backDialog,
   teams: TEAMS,
   pickGame: () => ({ ...preferredMatchup(), difficulty, seed: randomSeed() }),
   onStart(room, fixture) {
@@ -339,23 +346,60 @@ function sendGuestControls(input, now) {
 }
 function setSound() {
   audio.setEnabled(sound);
-  text(el("sound"), sound ? "Sound on" : "Sound off");
-  el("sound").setAttribute("aria-pressed", String(!!sound));
 }
 function unlock() {
   audio.unlock();
+}
+const dialogTrail = [];
+let dialogOpener = null;
+function childDialog(open) {
+  if (modal.open) {
+    const contents = document.createDocumentFragment();
+    const trigger = document.activeElement;
+    const scroll = modal.scrollTop;
+    contents.append(...el("modalBody").childNodes);
+    dialogTrail.push({ contents, trigger, scroll });
+  }
+  open();
 }
 function dialog(html, after) {
   audio.resetDribble();
   if (screen === "game" && friend) setLocalTimeout(true);
   inputs.clear();
   el("touchTrace").hidden = true;
-  el("modalBody").innerHTML = html;
+  if (!modal.open) dialogOpener = document.activeElement;
+  const body = el("modalBody");
+  body.innerHTML = html;
+  const title = body.querySelector("h2");
+  if (title) {
+    title.id = "sheetTitle";
+    title.tabIndex = -1;
+  }
+  el("modalBack").hidden = !dialogTrail.length;
   if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+  title?.focus({ preventScroll: true });
   after?.();
 }
+function backDialog() {
+  const previous = dialogTrail.pop();
+  if (!previous) return dismissDialog();
+  friendLobby.dismiss();
+  el("modalBody").replaceChildren(previous.contents);
+  el("modalBack").hidden = !dialogTrail.length;
+  modal.scrollTop = previous.scroll;
+  refreshPreferences();
+  if (previous.trigger?.isConnected) previous.trigger.focus({ preventScroll: true });
+  else el("sheetTitle")?.focus({ preventScroll: true });
+}
 function close() {
-  if (modal.open) modal.close();
+  if (modal.open) {
+    modal.close();
+    if (dialogOpener?.isConnected) dialogOpener.focus({ preventScroll: true });
+    dialogOpener = null;
+    el("modalBody").replaceChildren();
+  }
+  dialogTrail.length = 0;
   friendLobby.dismiss();
   if (screen === "game" && friend) setLocalTimeout(false);
   inputs.clear();
@@ -363,11 +407,36 @@ function close() {
   lastFrame = 0;
   requestDraw();
 }
+function replaceAddress(url) {
+  if (url.href === location.href) return;
+  try {
+    history.replaceState(null, "", url);
+  } catch {
+    /* Some downloaded file viewers keep a fixed address. */
+  }
+}
+function menuAddress(mode) {
+  const url = new URL(location.href);
+  url.search = url.hash = "";
+  if (mode) url.searchParams.set("mode", mode);
+  return url;
+}
+function dismissDialog() {
+  close();
+  if (screen === "hub") replaceAddress(menuAddress());
+}
 modal.addEventListener("cancel", (event) => {
   event.preventDefault();
-  close();
+  backDialog();
 });
-el("modalClose").addEventListener("click", close);
+modal.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) backDialog();
+});
+el("modalBack").addEventListener("click", backDialog);
+el("modalClose").addEventListener("click", dismissDialog);
 function updatePracticeControls() {
   const onCourt = screen === "game" && !!practice;
   const openCourt = onCourt && practice.spot === "open";
@@ -376,11 +445,20 @@ function updatePracticeControls() {
   el("playKeys").hidden = onCourt && !openCourt;
 }
 function showScreen(next) {
+  const previous = screen;
   screen = next;
+  const route = {
+    office: "franchise",
+    clubSelect: "franchise",
+    player: "player",
+    profile: "profile",
+  }[next];
+  if (route) replaceAddress(menuAddress(route));
   if (next !== "profile") profileMenu = null;
   lastCall = null;
   el("courtCall").hidden = true;
   document.body.classList.toggle("inGame", next === "game");
+  document.querySelector(".mast").hidden = next !== "hub";
   updatePracticeControls();
   el("arenaView").hidden = !["hub", "game"].includes(next);
   el("franchiseView").hidden = next !== "office" && next !== "clubSelect";
@@ -394,11 +472,21 @@ function showScreen(next) {
   for (const id of ["liveHud", "benchStrip", "touchControls"]) el(id).hidden = next !== "game";
   el("touchTrace").hidden = true;
   el("friendWait").hidden = true;
-  document
-    .querySelectorAll(".navLink")
-    .forEach((b) =>
-      b.classList.toggle("active", b.dataset.act === (next === "office" ? "franchise" : "hub")),
-    );
+  if (previous !== next && next !== "game") {
+    // Mode screens mount their heading synchronously after this change.
+    queueMicrotask(() => {
+      if (screen !== next || modal.open) return;
+      const homeFocus = homeEntry?.getClientRects().length
+        ? homeEntry
+        : document.querySelector("#hubModes .featuredMode");
+      const heading =
+        next === "hub" ? homeFocus : document.querySelector("main > section:not([hidden]) h1");
+      if (heading) {
+        if (heading.tagName === "H1") heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    });
+  }
   drawRequested = true;
   lastFrame = 0;
   accumulator = 0;
@@ -421,7 +509,8 @@ function optionList(selected, excluded = "") {
     )
     .join("");
 }
-function hub() {
+function hub(clearAddress = true) {
+  if (clearAddress) replaceAddress(menuAddress());
   stopFriend();
   close();
   tape = null;
@@ -431,46 +520,44 @@ function hub() {
   // Open on a developed possession with both sets of players in the frame.
   for (let i = 0; i < 330; i++) match.update(STEP, { auto: true });
   text(el("todayMatch"), config.home.name + " vs " + config.away.name);
-  updateHubDaily();
   updateHubCareers();
   updateHubProfile();
-  el("hubDifficulty").value = difficulty;
-  text(el("hubOdds"), releaseWindow[difficulty]);
   showScreen("hub");
 }
 function updateHubCareers() {
   career = newerCareer() ?? career;
-  text(
-    el("prospectCardText"),
-    playerCareer.readSummary() || "Take the combine. Earn your draft pick.",
-  );
+  const player = playerCareer.readSummary();
+  const menu = el("hubModes");
+  const choice = (mode) => menu.querySelector('[data-act="' + mode + '"]');
+  const primary = choice(career ? "franchise" : player ? "player" : "quick");
+  choice("careers").hidden = !!(career || player);
+  choice("franchise").hidden = choice("player").hidden = !(career || player);
+  // Keep keyboard and screen-reader order identical to the visible order.
+  const ordered = [
+    primary,
+    ...["quick", "franchise", "player", "careers", "challenges", "practice"]
+      .map(choice)
+      .filter((item) => item !== primary),
+  ];
+  for (const [index, item] of ordered.entries()) {
+    item.classList.toggle("featuredMode", item === primary);
+    if (menu.children[index] !== item) menu.insertBefore(item, menu.children[index]);
+  }
+  text(el("playerCardTitle"), player ? "Continue player career" : "Player career");
+  text(el("prospectCardText"), player || "Enter the combine and draft");
   const clubRecord = career && getStandings(career).find((row) => row.teamId === career.teamId);
   text(el("careerCardTitle"), career ? "Continue Franchise" : "Franchise");
   text(
     el("careerCardText"),
     career
       ? getTeam(career).name + " · " + clubRecord.wins + "–" + clubRecord.losses
-      : "Five games. Four playoff spots.",
+      : "Manage a club through the season",
   );
 }
 function updateHubProfile() {
   const player = profile.read();
   text(el("hubXp"), player.xp + " XP");
-  const own = rivals.rows(utcToday(), player).find((row) => row.id === player.id);
-  text(
-    el("rivalsCardText"),
-    own
-      ? "Your best · " + own.makes + "/5 · " + own.precision + " precision"
-      : "Five shots. Challenge your friends.",
-  );
-}
-function updateHubDaily() {
-  if (config?.type !== "attract") return;
-  const best = dailyBest(dailyRecords(), config.dateKey, difficulty);
-  const played = Number.isInteger(best?.home) && Number.isInteger(best?.away);
-  text(el("dailyButtonText"), played ? "Replay comeback" : "Daily comeback");
-  el("dailyBest").hidden = !played;
-  if (played) text(el("dailyBest"), "Your best · " + best.home + "–" + best.away);
+  el("hubXp").hidden = player.xp === 0;
 }
 function startGame(game) {
   if (game.type !== "friend") stopFriend();
@@ -515,10 +602,8 @@ function startGame(game) {
   showScreen("game");
   drawRequested = true;
   text(el("modeLabel"), config.label + " · " + difficultyName(config.difficulty));
-  el("practiceDifficulty").value = config.difficulty;
   el("practiceHud").hidden = !practice;
-  el("practiceSpot").hidden = el("practiceDifficulty").hidden =
-    game.type === "combine" || game.type === "rivals";
+  el("practiceSpot").hidden = game.type === "combine" || game.type === "rivals";
   text(
     el("practiceTitle"),
     game.type === "rivals"
@@ -644,11 +729,7 @@ function setRivalsAddress(day, followToday) {
     if (day !== utcToday())
       url.hash = new URL(rivals.link(day, profile.publicProfile(), location.href)).hash;
   }
-  try {
-    history.replaceState(null, "", url);
-  } catch {
-    /* Some file viewers disable navigation. */
-  }
+  replaceAddress(url);
 }
 function selectRivalsDay(day = utcToday(), followToday = day === utcToday()) {
   rivalsNotice = "";
@@ -672,12 +753,18 @@ function renderRivals() {
     shareUrl: () => rivals.link(day, profile.publicProfile(), location.href),
     onPlay: beginRivals,
     onHome: hub,
-    onProfile: () => openProfile(() => openRivals(day), "Daily Five"),
+    onProfile: () => {
+      const board = new URL(location.href);
+      openProfile(() => {
+        replaceAddress(board);
+        openRivals(day);
+      }, "Daily Five");
+    },
     onToday: () => selectRivalsDay(),
     onDate: (next) => selectRivalsDay(next),
   });
 }
-function openProfile(onBack = hub, backLabel = "Game menu") {
+function openProfile(onBack = hub, backLabel = "Home") {
   stopFriend();
   close();
   practice = null;
@@ -771,12 +858,10 @@ function openBook() {
           );
         })
         .join("") +
-      '</ul><button class="primary" data-act="resume">' +
-      (screen === "game" ? "Return to court" : "Done") +
-      "</button>",
+      '</ul><button class="primary" data-act="back">Done</button>',
   );
 }
-function beginPractice(spot = "open", mode = difficulty, position = null) {
+function beginPractice(spot = "open", mode = difficulty) {
   practice = {
     spot: Object.hasOwn(practiceSpots, spot) ? spot : "rim",
     makes: 0,
@@ -792,10 +877,7 @@ function beginPractice(spot = "open", mode = difficulty, position = null) {
     home,
     away,
     difficulty: mode,
-    practiceSpot:
-      practice.spot === "open" && position
-        ? { ...practiceSpots.open, x: position.x, z: position.z }
-        : practiceSpots[practice.spot],
+    practiceSpot: practiceSpots[practice.spot],
     seed: randomSeed(),
   });
 }
@@ -832,31 +914,82 @@ function quick(home, away, quarterSeconds) {
   if (!home) ({ home, away, quarterSeconds } = preferredMatchup());
   startGame({ type: "quick", label: "Exhibition", seed: randomSeed(), home, away, quarterSeconds });
 }
+function modeChoice(action, mode, label, detail) {
+  return (
+    '<a data-act="' +
+    action +
+    '" href="?mode=' +
+    mode +
+    '"><b>' +
+    escapeHtml(label) +
+    "</b><small>" +
+    escapeHtml(detail) +
+    "</small></a>"
+  );
+}
+function careersMenu() {
+  updateHubCareers();
+  dialog(
+    '<h2>Careers</h2><div class="modeChoices">' +
+      modeChoice(
+        "franchise",
+        "franchise",
+        el("careerCardTitle").textContent,
+        el("careerCardText").textContent,
+      ) +
+      modeChoice(
+        "player",
+        "player",
+        el("playerCardTitle").textContent,
+        el("prospectCardText").textContent,
+      ) +
+      "</div>",
+  );
+}
+function challengesMenu() {
+  const day = utcToday();
+  const player = profile.publicProfile();
+  const own = rivals.rows(day, player).find((row) => row.id === player.id);
+  const best = dailyBest(dailyRecords(), day, difficulty);
+  dialog(
+    '<h2>Challenges</h2><div class="modeChoices">' +
+      modeChoice(
+        "rivals",
+        "rivals",
+        "Daily Five",
+        own
+          ? "Your best · " + own.makes + "/5 · " + own.precision + " precision"
+          : "Five shots against your friends’ best",
+      ) +
+      modeChoice(
+        "playToday",
+        "comeback",
+        best ? "Replay comeback" : "Daily comeback",
+        best ? "Your best · " + best.home + "–" + best.away : "Down three with 45 seconds left",
+      ) +
+      "</div>",
+  );
+}
 function quickMenu() {
+  replaceAddress(menuAddress("quick"));
   dialog(
     "<h2>Quick game</h2>" +
       '<div class="modeChoices"><button data-act="solo"><b>Play solo</b><small>Against the CPU</small></button>' +
       '<button data-act="friend"><b>Play a friend</b><small>Live head-to-head</small></button></div>' +
-      '<label for="quickDifficulty">Difficulty</label><select id="quickDifficulty">' +
-      difficultyOptions() +
-      "</select>" +
       '<button class="smallLink setupLink" data-act="matchup">Matchup settings</button>',
-    () => {
-      el("quickDifficulty").onchange = (event) => {
-        setDifficulty(event.target.value);
-        updateHubDaily();
-      };
-    },
   );
 }
 function matchup() {
   const saved = preferredMatchup();
   dialog(
-    '<p class="smallCaps">Rimwake House League</p><h2>Set matchup</h2><label for="teamHome">Your club · Blue</label><select id="teamHome">' +
+    '<h2>Matchup settings</h2><label for="teamHome">Your club · Blue</label><select id="teamHome">' +
       optionList(saved.home.id) +
       '</select><label for="teamAway">Opponent · Chalk</label><select id="teamAway">' +
       optionList(saved.away.id, saved.home.id) +
-      '</select><label for="length">Quarter length</label><select id="length"><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option></select><div class="buttons"><button class="primary" id="tip">Save matchup</button></div>',
+      '</select><label for="length">Quarter length</label><select id="length"><option value="45">45 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option></select>' +
+      '<label for="quickDifficulty">Difficulty</label><select id="quickDifficulty">' +
+      difficultyOptions() +
+      '</select><div class="buttons"><button class="primary" id="tip">Save matchup</button></div>',
     () => {
       el("length").value = String(saved.quarterSeconds);
       el("teamHome").onchange = () => {
@@ -869,7 +1002,8 @@ function matchup() {
           away: el("teamAway").value,
           length: Number(el("length").value),
         });
-        quickMenu();
+        setDifficulty(el("quickDifficulty").value);
+        backDialog();
       };
     },
   );
@@ -937,8 +1071,10 @@ async function invite(dateKey, score, mode) {
   });
   if (result.status === "copied") notify("Challenge link copied.");
   if (result.status === "manual") {
-    dialog(
-      '<h2>Send this challenge</h2><p>Copy the link to invite a friend.</p><input id="inviteLink" aria-label="Challenge link" readonly>',
+    childDialog(() =>
+      dialog(
+        '<h2>Send this challenge</h2><p>Copy the link to invite a friend.</p><input id="inviteLink" aria-label="Challenge link" readonly>',
+      ),
     );
     const field = el("inviteLink");
     field.value = result.url;
@@ -992,6 +1128,7 @@ function chooseClub(previous) {
   close();
   showScreen("clubSelect");
   mountClubSelect(el("franchiseView"), {
+    onSettings: gameSettings,
     selectedId: previous?.teamId ?? dailyFixture(undefined, TEAMS).home.id,
     previous,
     onCancel: previous ? openOffice : hub,
@@ -1055,6 +1192,8 @@ function openOffice() {
     }
   }
   mountOffice(el("franchiseView"), {
+    onSettings: gameSettings,
+    getDifficultyLabel: () => difficultyName(difficulty),
     career,
     view: officeView,
     teamList: TEAMS,
@@ -1084,6 +1223,64 @@ function openOffice() {
     },
     onHome: hub,
   });
+}
+function gameSettings(onRestart, trigger) {
+  const onCourt = screen === "game";
+  const inPractice = onCourt && config.type === "practice";
+  const level = inPractice ? config.difficulty : difficulty;
+  const row = (act, title, id) =>
+    '<button type="button" class="settingRow" data-act="' +
+    act +
+    '"><span>' +
+    title +
+    '</span><strong id="' +
+    id +
+    '"></strong></button>';
+  dialog(
+    '<h2>Settings</h2><div class="sheetSettings">' +
+      (!onCourt || inPractice
+        ? '<label class="settingRow" for="hubDifficulty"><span>' +
+          (inPractice ? "Practice difficulty" : "Default difficulty") +
+          '<small id="hubOdds"></small></span><select id="hubDifficulty" aria-describedby="hubOdds">' +
+          Object.keys(DIFFICULTIES)
+            .map((key) => '<option value="' + key + '">' + difficultyName(key) + "</option>")
+            .join("") +
+          "</select></label>"
+        : "") +
+      row("sound", "Sound", "soundSetting") +
+      row("camera", "Camera", "cameraSetting") +
+      (coarse.matches ? row("thumbs", "Shooting hand", "thumbSetting") : "") +
+      '<button class="settingRow" data-act="controls">How to play <span aria-hidden="true">›</span></button>' +
+      '<button class="settingRow" data-act="fullscreen">Fullscreen</button>' +
+      (onRestart
+        ? '<button class="settingRow restartSetting" id="restartSave">Restart ' +
+          (screen === "office" ? "franchise" : "player career") +
+          "</button>"
+        : "") +
+      "</div>",
+    () => {
+      const select = el("hubDifficulty");
+      if (select) {
+        select.value = level;
+        text(el("hubOdds"), releaseWindow[level]);
+        select.onchange = () => {
+          setDifficulty(select.value);
+          text(el("hubOdds"), releaseWindow[difficulty]);
+          if (inPractice) {
+            config.difficulty = match.state.difficulty = difficulty;
+            text(el("modeLabel"), config.label + " · " + difficultyName(difficulty));
+          }
+        };
+      }
+      if (onRestart)
+        el("restartSave").onclick = () => {
+          close();
+          onRestart();
+        };
+    },
+  );
+  if (trigger) dialogOpener = trigger;
+  refreshPreferences();
 }
 function controls() {
   checkpoint();
@@ -1148,7 +1345,7 @@ function controls() {
   dialog(
     '<h2>How to play</h2><p>Follow the ring under your player. The camera looks toward the attacking basket.</p><dl class="controls">' +
       rows.map(([key, hint]) => "<dt><kbd>" + key + "</kbd></dt><dd>" + hint + "</dd>").join("") +
-      '</dl><div class="buttons"><button class="primary" data-act="resume">Got it</button></div>',
+      '</dl><div class="buttons"><button class="primary" data-act="back">Got it</button></div>',
   );
 }
 function pause() {
@@ -1206,13 +1403,16 @@ function pause() {
   dialog(
     '<p class="smallCaps">' +
       escapeHtml(config.label) +
-      " · " +
+      ' · <span id="pauseDifficulty">' +
       difficultyName(config.difficulty) +
-      "</p><h2>Timeout</h2><p>" +
+      "</span></p><h2>Timeout</h2><p>" +
       line +
       "</p>" +
       playerStatus +
-      '<div class="buttons"><button class="primary" data-act="resume">Resume →</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
+      '<div class="pauseMain"><button class="primary" data-act="resume">Resume game</button></div>' +
+      '<div class="sheetLinks"><button class="smallLink" data-act="settings">Settings</button>' +
+      '<button class="smallLink" data-act="book">Signature book</button>' +
+      '<button class="smallLink" data-act="quit">' +
       (["playerGame", "combine"].includes(config.type)
         ? "Leave appearance"
         : config.type === "rivals"
@@ -1222,24 +1422,21 @@ function pause() {
             : config.type === "career"
               ? "Save &amp; leave"
               : "Leave game") +
-      '</button></div><details class="preferences"><summary>Game settings</summary><div class="buttons"><button class="secondary" data-act="camera" id="cameraSetting"></button><button class="secondary" data-act="sound" id="soundSetting"></button>' +
-      (coarse.matches
-        ? '<button class="secondary" data-act="thumbs" id="thumbSetting"></button>'
-        : "") +
-      '<button class="secondary" data-act="fullscreen">Fullscreen</button></div></details>' +
-      '<button class="smallLink setupLink" data-act="book">Signature book</button>' +
+      "</button></div>" +
       chemDetails,
   );
   refreshPreferences();
 }
 function refreshPreferences() {
+  if (el("pauseDifficulty")) text(el("pauseDifficulty"), difficultyName(config.difficulty));
   el("touchControls").classList.toggle("leftHanded", leftHanded);
   el("liveHud").classList.toggle("leftHanded", leftHanded);
-  if (el("cameraSetting"))
-    text(el("cameraSetting"), "Camera · " + (camera === "high" ? "High" : "Follow"));
-  if (el("thumbSetting"))
-    text(el("thumbSetting"), "Shoot · " + (leftHanded ? "Left thumb" : "Right thumb"));
-  if (el("soundSetting")) text(el("soundSetting"), sound ? "Sound on" : "Sound off");
+  if (el("cameraSetting")) text(el("cameraSetting"), camera === "high" ? "High" : "Follow");
+  if (el("thumbSetting")) text(el("thumbSetting"), leftHanded ? "Left thumb" : "Right thumb");
+  if (el("soundSetting")) {
+    text(el("soundSetting"), sound ? "On" : "Off");
+    el("soundSetting").closest("button").setAttribute("aria-pressed", String(!!sound));
+  }
 }
 function leaveDialog(target = "hub") {
   const prospectMode = ["combine", "playerGame"].includes(config.type);
@@ -1433,7 +1630,6 @@ function drawHud(now = performance.now(), guide = currentShotGuide()) {
     );
     const inFlight = !s.ball.holder && s.phase !== "practiceResult";
     el("practiceSpot").disabled = inFlight;
-    el("practiceDifficulty").disabled = inFlight;
   }
   const call = el("screenCall"),
     stage = s.playCall?.stage ?? "ready";
@@ -1687,14 +1883,15 @@ function finish() {
         : "") +
     '<div class="buttons">' +
     primary +
-    '<button class="secondary" data-act="card">Save scorecard</button><button class="secondary" data-act="hub">Game menu</button></div></div></div>' +
+    '<button class="secondary" data-act="card">Save scorecard</button><button class="secondary" data-act="hub">Home</button></div></div></div>' +
+    '<details class="boxDisclosure"><summary>Box score</summary>' +
     (config.type === "daily"
       ? '<p class="statNote">Player stats cover the final 45 seconds and any overtime.</p>'
       : "") +
     '<div class="officeGrid">' +
     teamTable(config.home, 0) +
     teamTable(config.away, 1) +
-    "</div>";
+    "</div></details>";
   if (reward?.gained) {
     const line = document.createElement("div");
     line.className = "matchProfileReward";
@@ -1871,24 +2068,28 @@ const actions = {
   rivals: () => selectRivalsDay(),
   profile: () => openProfile(),
   player: openPlayerCareer,
-  book: openBook,
+  careers: careersMenu,
+  challenges: challengesMenu,
+  settings: () => childDialog(() => gameSettings()),
+  book: () => childDialog(openBook),
   practice: beginPractice,
   quick: quickMenu,
   solo: () => quick(),
   friend: () => {
     unlock();
-    friendLobby.home();
+    childDialog(friendLobby.home);
   },
   newFriend: () => {
     hub();
     friendLobby.home();
   },
-  matchup,
+  matchup: () => childDialog(matchup),
   daily: () => clutch(),
   playToday: () => beginDaily(dailyFixture(undefined, TEAMS)),
-  controls,
+  controls: () => childDialog(controls),
   pause,
   resume: close,
+  back: backDialog,
   camera: () => {
     camera = camera === "follow" ? "high" : "follow";
     saveSetting("rimwake.camera", camera);
@@ -1917,14 +2118,10 @@ const actions = {
       notify("Fullscreen is unavailable in this view.");
     }
   },
-  quit: () =>
-    config.type === "rivals"
-      ? leaveDialog("rivals")
-      : ["combine", "playerGame"].includes(config.type)
-        ? leaveDialog("player")
-        : practice
-          ? hub()
-          : leaveDialog(config.type === "career" ? "office" : "hub"),
+  quit: () => {
+    if (config.type === "practice") hub();
+    else childDialog(() => leaveDialog());
+  },
   rematch: () => {
     if (!finalState) return;
     const g = finalState.game;
@@ -1948,19 +2145,6 @@ const actions = {
     }
   },
 };
-el("hubDifficulty").addEventListener("change", (event) => {
-  setDifficulty(event.target.value);
-  updateHubDaily();
-});
-el("practiceDifficulty").addEventListener("change", (event) => {
-  if (config?.type !== "practice") return;
-  setDifficulty(event.target.value);
-  const position =
-    practice.spot === "open"
-      ? match.state.players.find((p) => p.id === match.state.practiceShooterId)
-      : null;
-  beginPractice(practice.spot, difficulty, position);
-});
 el("practiceSpot").addEventListener("change", () => {
   if (config?.type === "practice") {
     practice.feedback = "";
@@ -1989,9 +2173,31 @@ document.addEventListener("click", (event) => {
       return;
     event.preventDefault();
   }
-  if (b) actions[b.dataset.act]?.();
+  if (b) {
+    if (screen === "hub" && !modal.open && b.closest("#hubModes, .mast")) homeEntry = b;
+    actions[b.dataset.act]?.();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key !== "Escape" ||
+    event.defaultPrevented ||
+    event.repeat ||
+    event.isComposing ||
+    ["hub", "game"].includes(screen) ||
+    document.querySelector("dialog[open]") ||
+    event.target.closest?.("input, select, textarea")
+  )
+    return;
+  const room = document.querySelector("main > section:not([hidden])");
+  const back = room?.querySelector("nav button, .rwProfileBack, [data-act=hub]");
+  if (back) {
+    event.preventDefault();
+    back.click();
+  }
 });
 function refreshDatedMenus() {
+  if (modal.open) return;
   if (screen === "hub" && config?.dateKey !== utcToday()) hub();
   if (screen === "rivals" && el("rivalsView").dataset.renderDay !== utcToday()) {
     if (rivalsFollowToday && !readRivalsRound(rivalsDay)?.shots.length) selectRivalsDay();
@@ -2048,7 +2254,7 @@ window.addEventListener("storage", (event) => {
 });
 setSound();
 refreshPreferences();
-hub();
+hub(false);
 registerGameWorker();
 const route = new URL(location.href).searchParams;
 const linkedDate = route.get("clutch");

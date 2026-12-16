@@ -15,7 +15,7 @@ function courseMap(doc, course, grades) {
   const canvas = node(doc, "canvas", undefined, "rivalsMap");
   canvas.width = 480;
   canvas.height = 330;
-  // The adjacent ordered list supplies all the information on this map.
+  // Course details lists each numbered spot and its result for screen readers.
   canvas.setAttribute("aria-hidden", "true");
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
@@ -50,14 +50,14 @@ function courseMap(doc, course, grades) {
   ctx.moveTo(3, hoopY);
   ctx.arc(0, hoopY, 3, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.font = "bold 13px system-ui";
+  ctx.font = "bold 19px system-ui";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const [i, station] of course.entries()) {
     const x = station.practiceSpot.z * scale,
       y = courtY(station.practiceSpot.x);
     ctx.beginPath();
-    ctx.arc(x, y, 10, 0, 2 * Math.PI);
+    ctx.arc(x, y, 14, 0, 2 * Math.PI);
     ctx.fillStyle = grades[i]?.made === false ? "#152337" : "#82d4ff";
     ctx.fill();
     ctx.strokeStyle = "#a9c8dd";
@@ -73,18 +73,15 @@ function standings(doc, rows, myId) {
   const section = node(doc, "section", undefined, "rivalsStandings");
   const head = node(doc, "div", undefined, "rivalsSectionHead");
   head.append(node(doc, "h2", "Friends leaderboard"));
-  section.append(
-    head,
-    node(
-      doc,
-      "p",
-      "Your best round and scores friends share with you. Makes rank first, then precision.",
-      "rivalsNote",
-    ),
-  );
+  section.append(head);
   if (!rows.length) {
     section.append(
-      node(doc, "p", "Play the first round or invite a friend to set the mark.", "rivalsEmpty"),
+      node(
+        doc,
+        "p",
+        "Play a round to post the first score, then share it with a friend.",
+        "rivalsEmpty",
+      ),
     );
     return section;
   }
@@ -120,7 +117,7 @@ function standings(doc, rows, myId) {
     tr.insertCell().textContent = row.makes + "/5";
     tr.insertCell().textContent = row.precision;
   }
-  section.append(table);
+  section.append(table, node(doc, "p", "Ranked by makes, then precision.", "rivalsNote"));
   return section;
 }
 
@@ -161,6 +158,7 @@ async function sendBoard(doc, date, shareUrl, status, manual) {
   } catch {
     const label = node(doc, "label", "Copy board link");
     const field = node(doc, "input");
+    field.id = "rivalsBoardLink";
     field.type = "url";
     field.readOnly = true;
     field.value = url;
@@ -191,16 +189,28 @@ export function mountRivalsMenu(root, options) {
   const doc = root.ownerDocument;
   const el = (tag, content, cls) => node(doc, tag, content, cls);
   const button = (label, run, cls) => menuButton(doc, label, run, cls);
+  const sameDay = root.dataset.course === date;
+  const focusId = root.contains(doc.activeElement) ? doc.activeElement.id : "";
+  const openDetails = sameDay && root.querySelector(".rivalsRules")?.open;
+  const previousField = root.querySelector(".rivalsManual input");
+  const existingManual = sameDay && focusId && previousField?.closest(".rivalsManual");
+  const sharedStatus = sameDay && focusId ? root.querySelector(".rivalsStatus")?.textContent : "";
+  root.dataset.course = date;
   root.classList.add("rivalsRoom");
   const top = el("nav", undefined, "rivalsNav");
   top.setAttribute("aria-label", "Daily Five menu");
-  top.append(button("‹ Game menu", onHome), button("Player profile", onProfile));
+  const home = button("← Home", onHome);
+  home.id = "rivalsHome";
+  const locker = button("My profile", onProfile, "rivalsProfile");
+  locker.id = "rivalsProfile";
+  top.append(home, locker);
 
   const head = el("header", undefined, "rivalsHead");
   head.append(el("h1", "Daily Five"));
   const dates = [...new Set([today, date, ...days])].sort().reverse();
   if (dates.length > 1) {
     const filter = el("select");
+    filter.id = "rivalsDate";
     filter.setAttribute("aria-label", "Choose course date");
     for (const day of dates) {
       const option = el("option", (day === today ? "Today · " : "") + formatDay(day));
@@ -219,8 +229,13 @@ export function mountRivalsMenu(root, options) {
   const course = rivalsCourse(date);
   const grades = results?.shots?.map((s, i) => gradeRivalsShot(date, i, s)) ?? [];
   const panel = el("section", undefined, "rivalsCourse");
-  const title = el("h2", results ? "Your round" : "The course");
-  panel.append(title);
+  const intro = el("div", undefined, "rivalsCourseIntro");
+  const copy = el("div", undefined, "rivalsCourseCopy");
+  const title = el(
+    "h2",
+    results ? "Your round" : date === today ? "Today’s course" : "Archived course",
+  );
+  copy.append(title);
   if (results) {
     const report = el("div", undefined, "rivalsRound");
     const stat = (value, label) => {
@@ -243,9 +258,12 @@ export function mountRivalsMenu(root, options) {
           : "Personal best still #") + best.rank,
       );
     if (feedback.length) report.append(el("p", feedback.join(" · ")));
-    panel.append(report);
+    copy.append(report);
+  } else {
+    copy.append(el("p", "One shot from each of five spots.", "rivalsCourseCaption"));
   }
-  const stations = el("div", undefined, "rivalsStations");
+  intro.append(copy, courseMap(doc, course, grades));
+  panel.append(intro);
   const list = el("ol", undefined, "rivalsSequence");
   list.setAttribute("aria-label", "Five shooting spots in order");
   for (const [i, station] of course.entries()) {
@@ -264,29 +282,38 @@ export function mountRivalsMenu(root, options) {
     }
     list.append(item);
   }
-  stations.append(courseMap(doc, course, grades), list);
   const actions = el("div", undefined, "rivalsActions");
-  actions.append(
-    button(
-      progress
-        ? "Continue · Shot " + (progress + 1) + " of 5"
-        : rows.some((r) => r.id === profile.id) || results
-          ? "Play again"
-          : "Play five shots",
-      onPlay,
-      "rivalsPlay",
-    ),
+  const play = button(
+    progress
+      ? "Continue · Shot " + (progress + 1) + " of 5"
+      : rows.some((r) => r.id === profile.id) || results
+        ? "Play again"
+        : "Play five shots",
+    onPlay,
+    "rivalsPlay",
   );
+  play.id = "rivalsPlay";
   const status = el("p", undefined, "rivalsStatus");
   status.setAttribute("role", "status");
-  const manual = el("div", undefined, "rivalsManual");
-  actions.append(
-    button("Share board", () => sendBoard(doc, date, shareUrl, status, manual), "rivalsShare"),
+  if (sharedStatus) status.textContent = sharedStatus;
+  const manual = existingManual || el("div", undefined, "rivalsManual");
+  const share = button(
+    "Share board",
+    () => sendBoard(doc, date, shareUrl, status, manual),
+    "rivalsShare",
   );
+  share.id = "rivalsShare";
+  const postRound = results && !progress;
+  (postRound ? share : play).classList.add("rivalsPrimary");
+  actions.append(...(postRound ? [share, play] : [play, share]));
+  panel.append(actions, status, manual);
   const details = el("details", undefined, "rivalsRules");
-  const rules = el("summary", "Scoring & sharing");
+  details.open = Boolean(openDetails);
+  const rules = el("summary", results ? "Shot breakdown & rules" : "Course details & rules");
+  rules.id = "rivalsDetails";
   details.append(
     rules,
+    list,
     el(
       "p",
       "A new course opens at midnight UTC. Everyone gets the same five spots and shooter on Medium. A make earns up to 100 precision. Center your aim and release near the middle of the band on jumpers and layups. Fully extend a dunk. Equal scores share a rank.",
@@ -296,7 +323,6 @@ export function mountRivalsMenu(root, options) {
       "Share the board, then ask friends to send back their updated link. Each link carries up to eight personal bests.",
     ),
   );
-  panel.append(stations, actions, status, manual, details);
   const board = standings(doc, rows, profile.id);
   root.replaceChildren(top, head);
   const notices = notice ? [notice] : [];
@@ -314,7 +340,14 @@ export function mountRivalsMenu(root, options) {
     root.append(message);
   }
   const body = el("div", undefined, "rivalsBody");
-  body.append(panel, board);
+  const courseColumn = el("div", undefined, "rivalsCourseColumn");
+  courseColumn.append(panel, details);
+  body.append(courseColumn, board);
   root.append(body);
-  if (date !== today && onToday) root.append(button("Play today’s course", onToday, "rivalsToday"));
+  if (date !== today && onToday) {
+    const todayButton = button("Play today’s course", onToday, "rivalsToday");
+    todayButton.id = "rivalsToday";
+    root.append(todayButton);
+  }
+  if (focusId) doc.getElementById(focusId)?.focus({ preventScroll: true });
 }

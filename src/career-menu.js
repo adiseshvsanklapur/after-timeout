@@ -13,6 +13,47 @@ export function menuButton(doc, label, action, cls) {
   return button;
 }
 
+export function careerNav(root, { backLabel = "Home", onBack, onSettings, onRestart }) {
+  const doc = root.ownerDocument;
+  const nav = node(doc, "nav", undefined, "careerNav");
+  nav.setAttribute("aria-label", "Career navigation");
+  const back = menuButton(doc, backLabel, onBack, "careerBack");
+  const arrow = node(doc, "span", "←");
+  arrow.setAttribute("aria-hidden", "true");
+  back.prepend(arrow);
+  nav.append(back);
+  if (onSettings) {
+    const settings = menuButton(
+      doc,
+      "Settings",
+      () => onSettings(onRestart, settings),
+      "careerSettings",
+    );
+    settings.setAttribute("aria-haspopup", "dialog");
+    nav.append(settings);
+  }
+  return nav;
+}
+
+// Update the displayed preference in place, including while a prospect is being named.
+// Issued games and combines retain the difficulty stored with the save.
+if (typeof document !== "undefined") {
+  document.addEventListener("rimwake:settingschange", (event) => {
+    const label = event.detail?.difficultyLabel;
+    if (label) {
+      for (const mode of document.querySelectorAll("[data-career-difficulty]")) {
+        mode.textContent = label;
+      }
+    }
+  });
+}
+
+export function difficultyText(doc, label, fixed = false) {
+  const mode = node(doc, "span", label);
+  if (!fixed) mode.dataset.careerDifficulty = "";
+  return mode;
+}
+
 export function jersey(doc, club, number) {
   const kit = node(doc, "div", undefined, "uniform");
   kit.setAttribute("aria-hidden", "true");
