@@ -5,6 +5,7 @@ import {
   DIFFICULTIES,
   normalizeDifficulty,
   pullShotGuide,
+  aimShotGuide,
   shotMode,
   releaseCueFor,
   viewForSide,
@@ -405,9 +406,9 @@ test("an immediate flick and a deliberate pull both release cleanly while an ove
   const short = practicePull(6, 0, 0.59, 0, 2),
     long = practicePull(6, 0, 0.59, 0, 240);
   assert.deepEqual(short.guide, long.guide);
-  assert.equal(short.shot.release, "Clean release");
+  assert.equal(short.shot.release, "On target");
   assert.equal(long.shot.release, "Late release");
-  assert.equal(practicePull(6, 0, 0.59, 0, 32).shot.release, "Clean release");
+  assert.equal(practicePull(6, 0, 0.59, 0, 32).shot.release, "On target");
   const p = controlled(short.m);
   ticks(short.m, 90, { pullShot: { phase: "release", power: 0.59, aim: 0 } });
   assert.equal(p.fga, 1);
@@ -418,8 +419,8 @@ test("an immediate flick and a deliberate pull both release cleanly while an ove
 test("short and wide misses follow the preview, and a full straight stroke stays on line", () => {
   const cases = [
     [0.13, 0, "Short pull"],
-    [0.59, -0.88, "Left of line"],
-    [0.59, 0.88, "Right of line"],
+    [0.59, -0.88, "Left of rim"],
+    [0.59, 0.88, "Right of rim"],
   ];
   for (const [power, aim, label] of cases) {
     let attempt;
@@ -438,7 +439,7 @@ test("short and wide misses follow the preview, and a full straight stroke stays
   }
   const full = practicePull(6, 0, 1, 0, 3);
   assert.equal(full.guide.aligned, true);
-  assert.equal(full.shot.release, "Clean release");
+  assert.equal(full.shot.release, "On target");
 });
 
 test("pull release submitted between simulation ticks is consumed exactly once", () => {
@@ -651,8 +652,9 @@ test("away shot pressure, shot guide, score, stats and events appear in the gues
     p.z = -3;
   }
   const power = pullShotGuide(shooter).target;
+  const aimAtHoop = aimShotGuide(shooter, { power, aim: 0 }).idealAim;
   for (let i = 0; i < 32; i++)
-    m.update(1 / 60, i % 2 ? {} : aim, { pullShot: { phase: "aim", power, aim: 0 } });
+    m.update(1 / 60, i % 2 ? {} : aim, { pullShot: { phase: "aim", power, aim: aimAtHoop } });
   const guest = viewForSide(s, 1);
   assert.equal(guest.possession, 0);
   assert.equal(guest.controlled, s.ball.holder);
@@ -671,9 +673,9 @@ test("away shot pressure, shot guide, score, stats and events appear in the gues
   assert.ok(guest.shotPressure.remaining < guest.shotPressure.limit);
   assert.equal(guest.shotGuide.releaseX, -s.shotGuide.releaseX);
   assert.equal(guest.shotGuide.targetZ, -s.shotGuide.targetZ);
-  m.update(1 / 120, release, { pullShot: { phase: "release", power, aim: 0 } });
+  m.update(1 / 120, release, { pullShot: { phase: "release", power, aim: aimAtHoop } });
   m.update(1 / 120);
-  assert.equal(viewForSide(s, 1).shotFeedback.text, "Clean release");
+  assert.equal(viewForSide(s, 1).shotFeedback.text, "On target");
   assert.equal(s.shotFeedback, null);
   until(m, (s) => s.lastEvent.type === "score", 90);
   assert.deepEqual(s.score, [0, 2]);
@@ -758,7 +760,7 @@ test("open jumpers and dunks track each difficulty across swipe lengths, speeds,
           x: mode === "dunk" ? [10.4, 11.3, 12][i % 3] : [5.1, 5.6, 7, 9.5][i % 4],
           rating: [58, 71, 78, 83, 89][i % 5],
           power: [0.28, 0.38, 0.55, 0.8, 0.96, 1][i % 6],
-          aim: (mode === "dunk" ? 0.65 : 0.14) * ((i % 5) - 2),
+          aim: (mode === "dunk" ? 0.65 : 0.025) * ((i % 5) - 2),
           hold: Math.max(keyboard ? 1 : 0, [0, 2, 6, 12, 22, 34, 48][i % 7]),
           practice: i % 2 === 0,
           keyboard,
@@ -936,5 +938,69 @@ test("same-tick human contests use the same block rule at either basket", () => 
       away = blocks(1, range);
     assert.ok(home > 32 && home < 108 && away > 32 && away < 108);
     assert.ok(Math.abs(home - away) < 23);
+  }
+});
+
+test("a wing jumper can be steered through both sides of the rim before releasing the final line", () => {
+  const spot = { x: 5.5, z: 4.3 };
+  for (const z of [-spot.z, spot.z]) {
+    const m = fixture({ practiceSpot: { ...spot, z } });
+    const p = controlled(m);
+    const aim = (input) => {
+      ticks(m, 1, { pullShot: { phase: "aim", power: 0.52, aim: input } });
+      return m.state.shotGuide;
+    };
+    const neutral = aim(0);
+    assert.equal(Math.sign(neutral.targetZ), Math.sign(z));
+    assert.equal(neutral.aimGrade, "edge");
+    const target = neutral.idealAim;
+    const center = aim(target);
+    assert.equal(center.aimGrade, "center");
+    assert.deepEqual([center.targetX, center.targetZ], [12.4, 0]);
+    const slight = aim(target + 0.02);
+    assert.ok(slight.targetZ > center.targetZ && slight.targetZ < 0.13);
+    // The guide moves even while the line remains within central tolerance.
+    assert.equal(slight.aimGrade, "center");
+    const wide = aim(Math.sign(z));
+    assert.equal(wide.aimGrade, "wide");
+    ticks(m, 1, { pullShot: { phase: "release", power: 0.52, aim: target } });
+    assert.equal(m.state.lastEvent.aimGrade, "center", "pointerup carries the final correction");
+    assert.equal(m.state.lastEvent.aimError, 0);
+    const opponentView = aimShotGuide({ ...p, x: -p.x, z: -p.z, team: 1 }, { power: 0.52, aim: 0 });
+    assert.equal(opponentView.idealAim, neutral.idealAim);
+    assert.equal(opponentView.targetZ, -neutral.targetZ);
+  }
+});
+
+test("keyboard aim can adjust a stationary jumper and carries the same target into release", () => {
+  const m = fixture({ practiceSpot: { x: 5.5, z: 4.3 } });
+  const p = controlled(m);
+  ticks(m, 1, { shoot: true });
+  assert.equal(m.state.shotGuide.aimGrade, "edge");
+  ticks(m, 10, { shoot: true, z: -1 });
+  const preview = m.state.shotGuide;
+  assert.equal(preview.aimGrade, "center");
+  assert.equal(p.z, 4.3);
+  ticks(m, 2, { shoot: true });
+  assert.equal(m.state.shotGuide.aimError, preview.aimError);
+  ticks(m, 1);
+  assert.equal(m.state.lastEvent.method, "key");
+  assert.equal(m.state.lastEvent.aimGrade, "center");
+  assert.equal(m.state.lastEvent.aimError, preview.aimError);
+});
+
+test("visible aim alignment drives open jumper conversion across independent seeds", (t) => {
+  for (const [difficulty, target] of Object.entries(DIFFICULTIES)) {
+    const counts = [];
+    for (const aim of [0, 0.26, 0.82]) {
+      let makes = 0;
+      for (let seed = 1; seed <= 500; seed++)
+        makes += shootingTrial(seed, { difficulty, aim, practice: true, hold: 1 });
+      counts.push(makes);
+    }
+    t.diagnostic(difficulty + " open center, edge and wide makes per 500: " + counts.join(", "));
+    assert.ok(Math.abs(counts[0] / 500 - target) < 0.05);
+    assert.ok(counts[1] > 0 && counts[0] - counts[1] > 65);
+    assert.equal(counts[2], 0);
   }
 });

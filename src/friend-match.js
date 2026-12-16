@@ -1,5 +1,6 @@
 // The host owns the clock, basketball and both teams. The guest sends controls
 // and receives the view from its own end of the floor. No second simulation can drift.
+import { HIGHLIGHTS } from "./highlights.js";
 import { screenToCourt } from "./inputs.js";
 
 const edgeKeys = ["pass", "action", "switch", "screen", "steal", "contest"];
@@ -9,6 +10,7 @@ const number = (v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v)
 const integer = (v) => Number.isSafeInteger(v) && v >= 0 && v < 1e7;
 const shortText = (v) => typeof v === "string" && v.length < 180;
 const axis = (v) => number(v) && Math.abs(v) <= 1;
+const signature = (v) => v === undefined || (shortText(v) && Object.hasOwn(HIGHLIGHTS, v));
 const side = (v) => v === 0 || v === 1;
 const pair = (v, check) => Array.isArray(v) && v.length === 2 && v.every(check);
 const maybe = (v, check) => v === null || check(v);
@@ -322,7 +324,14 @@ export function applyCourt(s, m) {
     !maybe(m.shotPower, number) ||
     !maybe(
       m.shotGuide,
-      (g) => g && guideNumbers.every((k) => number(g[k])) && typeof g.aligned === "boolean",
+      (g) =>
+        g &&
+        guideNumbers.every((k) => number(g[k])) &&
+        typeof g.aligned === "boolean" &&
+        (g.aimGrade === undefined ||
+          (["center", "edge", "wide"].includes(g.aimGrade) &&
+            number(g.aimError) &&
+            axis(g.idealAim))),
     ) ||
     !maybe(
       m.shotPressure,
@@ -372,6 +381,8 @@ export function applyCourt(s, m) {
         shortText(e.type) &&
         shortText(e.text) &&
         number(e.time) &&
+        signature(e.highlight) &&
+        signature(e.celebration) &&
         maybe(e.playerId, known),
     )
   )

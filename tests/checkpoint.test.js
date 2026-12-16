@@ -10,6 +10,7 @@ import {
   restoreMatch,
   clearTape,
   CHECKPOINT_KEY,
+  DIFFICULTY_CHECKPOINT_KEY,
   SHOOTING_CHECKPOINT_KEY,
   PRESSURE_CHECKPOINT_KEY,
   CHEMISTRY_CHECKPOINT_KEY,
@@ -115,7 +116,7 @@ test("a v1 taped match resumes, accepts pull input, and restores the analog flig
   live.update(STEP, recordStep(tape, { pullShot: { phase: "release", power: 0.808, aim: -0.06 } }));
   assert.equal(live.state.lastEvent.type, "shot");
   assert.equal(live.state.lastEvent.power, 0.81);
-  assert.equal(tape.v, 6);
+  assert.equal(tape.v, 7);
   assert.equal(tape.difficultyFrom, old.tick);
   assert.equal(tape.chemistryFrom, old.tick);
   assert.deepEqual(tape.changes[0], old.changes[0]);
@@ -170,7 +171,7 @@ test("defensive edges upgrade a legacy tape and replay contest and steal distinc
     assert.equal(delivered.steal, !!inputs.steal);
     live.update(STEP, delivered);
   }
-  assert.equal(tape.v, 6);
+  assert.equal(tape.v, 7);
   assert.equal(tape.chemistryFrom, 0);
   assert.ok(tape.changes.some((row) => row[3] === 64));
   assert.ok(tape.changes.some((row) => row[3] === 128));
@@ -295,7 +296,7 @@ test("a v3 save with an extended shot gather resumes its exact ball and chemistr
   assert.equal(match.state.shotPressure, null);
   const input = { pullShot: { phase: "aim", power: 0.67, aim: 0 } };
   match.update(STEP, recordStep(tape, input));
-  assert.equal(tape.v, 6);
+  assert.equal(tape.v, 7);
   assert.equal(tape.chemistryFrom, 0);
   assert.equal(tape.pressureFrom, old.tick);
   assert.ok(match.state.shotPressure.remaining > 1.5);
@@ -306,7 +307,7 @@ test("a v3 save with an extended shot gather resumes its exact ball and chemistr
   assert.equal(saveTape(storage, { ...tape, pressureFrom: 0 }), false);
   // An older tab can still write to v3, but cannot rewind the upgraded match.
   values.set(CHEMISTRY_CHECKPOINT_KEY, JSON.stringify({ ...old, tick: old.tick + 10 }));
-  assert.equal(readTape(storage, fixture, career).v, 6);
+  assert.equal(readTape(storage, fixture, career).v, 7);
   clearTape(storage, fixture.id, career.revision);
   assert.equal(values.size, 0);
 });
@@ -437,6 +438,8 @@ test("a new tape retains its selected difficulty, explicit upward gathers and ke
   assert.deepEqual(replay.state, m.state);
   assert.equal(saveTape(storage, { ...tape, difficulty: "easy" }), false);
   for (const invalid of [
+    { aimFrom: -1 },
+    { aimFrom: tape.tick + 1 },
     { shootingFrom: 30 },
     { difficultyFrom: -1 },
     { difficultyFrom: tape.tick + 1 },
@@ -446,4 +449,63 @@ test("a new tape retains its selected difficulty, explicit upward gathers and ke
     raw = JSON.stringify({ ...tape, ...invalid });
     assert.equal(readTape(storage, fixture, career), null);
   }
+});
+
+test("v6 wing inputs replay their published outcome, then migrate to steerable aim", () => {
+  const career = createFranchise("backspin", 127);
+  const fixture = nextFixture(career);
+  const old = {
+    v: 6,
+    difficulty: "hard",
+    difficultyFrom: 0,
+    shootingFrom: 0,
+    pressureFrom: 0,
+    chemistryFrom: 0,
+    fixture: fixture.id,
+    revision: career.revision,
+    tick: 4500,
+    changes: [],
+  };
+  for (let t = 0; t < old.tick; t++) {
+    const beat = t % 220;
+    const row = [beat < 110 ? 100 : 0, 0, beat === 33 ? 2 : 0];
+    if (beat >= 111 && beat <= 148) row.push(beat === 148 ? 2 : 1, 62, 32);
+    if (row.join(",") !== old.changes.at(-1)?.slice(1).join(",")) old.changes.push([t, ...row]);
+  }
+  const values = new Map([[DIFFICULTY_CHECKPOINT_KEY, JSON.stringify(old)]]);
+  const storage = {
+    getItem: (key) => values.get(key),
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const tape = readTape(storage, fixture, career);
+  const m = createMatch(fixture);
+  restoreMatch(m, tape);
+  // Captured from 158ba2b, including its different off-axis shot outcomes.
+  assert.deepEqual(m.state.score, [5, 11]);
+  assert.equal(m.state.catchId, 34);
+  assert.deepEqual(m.state.ball, {
+    x: 5.044896140275717,
+    y: 0.40763715153414387,
+    z: 1.0424300505500048,
+    holder: "1:crosscut-2",
+  });
+  assert.deepEqual(
+    m.state.teamStats.map((t) => [t.fga, t.fgm]),
+    [
+      [8, 2],
+      [7, 4],
+    ],
+  );
+  for (let i = 0; i < 360; i++) m.update(STEP, recordStep(tape, { shoot: i % 97 < 22, z: 0.32 }));
+  assert.equal(tape.v, 7);
+  assert.equal(tape.aimFrom, old.tick);
+  assert.equal(tape.difficulty, "hard");
+  assert.equal(saveTape(storage, tape), true);
+  assert.equal(saveTape(storage, { ...tape, aimFrom: 1 }), false);
+  const restored = createMatch(fixture);
+  restoreMatch(restored, readTape(storage, fixture, career));
+  assert.deepEqual(restored.state, m.state);
+  clearTape(storage, fixture.id, career.revision);
+  assert.equal(values.size, 0);
 });

@@ -1,3 +1,4 @@
+import { madeCelebration, signatureBall, signatureDunk } from "./highlights.js";
 // The simulation advances in 60 Hz ticks independently of the rendering rate.
 // Court positions are in metres. The home rim on offense is at x = +12.4.
 const TICK = 1 / 60;
@@ -95,7 +96,9 @@ function projectPull(player, pull, dunk, assisted) {
     range = distance(player, hoop);
   const forwardX = range > 0.01 ? (hoop.x - player.x) / range : direction(player.team);
   const forwardZ = range > 0.01 ? -player.z / range : 0;
-  const side = player.team === 0 ? 0.15 : -0.15;
+  // Handedness stays with the athlete when the visitor's view rotates the
+  // court and swaps team indices. Its local preview starts at the same hand.
+  const side = 0.15 * (player.shootingSide ?? direction(player.team));
   const reach = range < 3.7 ? 0.37 : 0.2;
   const { target, tolerance, aimTolerance } = assisted ? SWIPE_GUIDE : distancePullGuide(player);
   const power = clamp(pull.power, 0, 1),
@@ -120,6 +123,37 @@ function projectPull(player, pull, dunk, assisted) {
     targetY: RIM_HEIGHT,
     targetZ: hoop.z + depthOffset * forwardZ + direction(player.team) * sideOffset,
     arcHeight: dunk ? 0.47 : (1.15 + range * 0.14) * clamp(1 + depthError * 0.55, 0.65, 1.2),
+  };
+}
+
+// The neutral throw follows the player's lane. Wings need a small inward
+// correction. Rim-height metres are shared by the reticle and the scoring roll.
+const INNER_LINE = 0.13;
+const OUTER_LINE = 0.57;
+export function aimShotGuide(player, pull) {
+  const guide = projectPull(player, { power: pull.power, aim: 0 }, false, true);
+  const aim = clamp(pull.aim, -1, 1);
+  const hoop = rim(player.team);
+  const range = distance(player, hoop);
+  const facing = direction(player.team);
+  const idealAim = (-0.54 * facing * player.z) / Math.max(1, range);
+  const lateralTravel = 0.93 + 0.055 * Math.min(range, 12);
+  const aimError = (aim - idealAim) * lateralTravel;
+  // A very shallow preview can also fall short. Once the stroke arms,
+  // the input supplies the minimum power needed to reach hoop height.
+  const targetZ = guide.targetZ + facing * aimError;
+  const missDistance = Math.hypot(guide.targetX - hoop.x, targetZ);
+  const aimGrade =
+    missDistance <= INNER_LINE ? "center" : missDistance < OUTER_LINE ? "edge" : "wide";
+  return {
+    ...guide,
+    aim,
+    idealAim,
+    aimError,
+    targetZ,
+    aimGrade,
+    aimTolerance: INNER_LINE / lateralTravel,
+    aligned: aimGrade === "center",
   };
 }
 
@@ -222,6 +256,7 @@ export function createMatch({
   start = {},
   practiceSpot,
   multiplayer = false,
+  lockedPlayerId = null,
   difficulty = "medium",
 } = {}) {
   const random = randomGenerator(seed);
@@ -235,6 +270,7 @@ export function createMatch({
   const practice =
     !!practiceSpot && Number.isFinite(practiceSpot.x) && Number.isFinite(practiceSpot.z);
   const byId = new Map(players.map((p) => [p.id, p]));
+  const prospect = !multiplayer && !practice && sides[0].find((p) => p.id === lockedPlayerId);
   const score = [
     Math.max(0, Math.floor(start.homeScore || 0)),
     Math.max(0, Math.floor(start.awayScore || 0)),
@@ -252,6 +288,7 @@ export function createMatch({
     phase: "live",
     possession: 0,
     controlled: sides[0][0].id,
+    ...(prospect ? { lockedPlayerId: prospect.id } : {}),
     awayControlled: sides[1][0].id,
     ball: { x: 0, y: 1.05, z: 0, holder: null },
     bounceAt: null,
@@ -285,9 +322,11 @@ export function createMatch({
   let chargeTime = 0;
   let heldCharge = null;
   let pointerCharge = false;
+  let keyboardAim = 0;
   let gatherMode = null;
   let modernShooting = true;
   let assistedShooting = true;
+  let directionalShooting = true;
   // Only one player can gather the ball, but each controller owns its own edges.
   const humanTeams = multiplayer ? [0, 1] : [0];
   const inputs = humanTeams.map(() => ({
@@ -321,7 +360,7 @@ export function createMatch({
 
   const selection = (team) => (team === 0 ? state.controlled : state.awayControlled);
   function select(team, id) {
-    if (team === 0) state.controlled = id;
+    if (team === 0) state.controlled = prospect ? prospect.id : id;
     else state.awayControlled = id;
   }
   const playFor = (team) => (team === 0 ? state.playCall : state.awayPlayCall);
@@ -491,6 +530,7 @@ export function createMatch({
     chargeTime = 0;
     gatherMode = null;
     pointerCharge = false;
+    keyboardAim = 0;
     state.releaseCue = null;
     state.shotPower = null;
     state.shotGuide = null;
@@ -661,8 +701,7 @@ export function createMatch({
     return best;
   }
 
-  function pass(holder, xDir = 0, zDir = 0) {
-    const mate = pickReceiver(holder, xDir, zDir);
+  function pass(holder, xDir = 0, zDir = 0, mate = pickReceiver(holder, xDir, zDir)) {
     if (!mate) return;
     if (
       pick?.handler === holder &&
@@ -701,7 +740,12 @@ export function createMatch({
     const talent = (layup ? p.finish : p.shoot) / 100;
     const releaseError = Math.abs(release - IDEAL_RELEASE);
     const assisted = assistedShooting && !ai;
-    const guide = pull && !finishInput ? projectPull(p, pull, dunk, assisted) : null;
+    const directed = directionalShooting && !ai && !dunk;
+    const guide = directed
+      ? aimShotGuide(p, pull ?? { power: SWIPE_GUIDE.target, aim: keyboardAim })
+      : pull && !finishInput
+        ? projectPull(p, pull, dunk, assisted)
+        : null;
     const quality = guide ? pullQuality(guide, assisted) : null;
     let green = guide
       ? quality.error <= 0.68 && gap > (pressureEnabled ? 1.8 : 1.35) && range < 10.0
@@ -726,6 +770,8 @@ export function createMatch({
             ? "tomahawk"
             : "power"
         : null;
+    const highlightEligible = directionalShooting && !ai;
+    const onCatch = lastPass?.to === p && state.elapsed - lastPass.time <= 1.2;
     let probability =
       (dunk ? 0.86 : layup ? 0.77 : value === 3 ? 0.55 : 0.65) + (talent - 0.73) * 0.68;
     probability += (form - 0.58) * 0.52 - tightness * (layup ? 0.25 : 0.3);
@@ -735,14 +781,16 @@ export function createMatch({
       // Off-axis dunks select a finish; only jumpers use lateral accuracy.
       const strokeError = dunk
         ? Math.max(0, SWIPE_GUIDE.target - reachPower) / SWIPE_GUIDE.target
-        : (quality?.error ?? 0);
+        : directed
+          ? 0
+          : (quality?.error ?? 0);
       probability =
         DIFFICULTIES[state.difficulty] +
         (talent - 0.76) * 0.23 -
         0.36 * strokeError -
         0.15 * (1 - timing) -
         0.29 * tightness;
-      green = strokeError === 0 && cue.phase === "set";
+      green = (directed ? guide.aligned : strokeError === 0) && cue.phase === "set";
     } else if (modernShooting) {
       const accuracy = guide ? 1 - clamp(quality.error / 1.85, 0, 1) : ai ? form : 1;
       if (dunk) {
@@ -775,14 +823,29 @@ export function createMatch({
       gap < 1.26 &&
       random() < (dunk ? 0.51 : 0.67);
     const ceiling = assisted ? 0.96 : modernShooting && value === 3 ? 0.72 : 0.96;
+    const missDistance = directed ? Math.hypot(guide.targetX - target.x, guide.targetZ) : 0;
+    // Even on Easy, a trajectory outside the catchable rim area misses. At
+    // the lip of the rim the chance fades smoothly to zero. Near center the
+    // shooter's difficulty, spacing and confidence set the remaining odds.
+    const onLine = 1 - clamp((missDistance - INNER_LINE) / (OUTER_LINE - INNER_LINE), 0, 1);
     const made =
       !blocked &&
       (assisted || !guide || quality.error < 1.85) &&
-      ((!modernShooting && green) || random() < clamp(probability, 0.025, ceiling));
+      ((!modernShooting && green) || random() < clamp(probability, 0.025, ceiling) * onLine);
     let targetX = target.x,
       targetZ = 0;
-    if (!made) {
+    if (directed && made) {
+      // An edge make catches the near side of the rim and drops through the net.
+      const scale = Math.min(1, 0.09 / Math.max(0.001, missDistance));
+      targetX += (guide.targetX - target.x) * scale;
+      targetZ = guide.targetZ * scale;
+    } else if (directed && missDistance > INNER_LINE) {
+      const scale = Math.max(1, 0.255 / missDistance);
+      targetX += (guide.targetX - target.x) * scale;
+      targetZ = guide.targetZ * scale;
+    } else if (!made) {
       if (
+        !directed &&
         guide &&
         !guide.aligned &&
         (!assisted || Math.hypot(guide.targetX - target.x, guide.targetZ) > 0.3)
@@ -794,6 +857,22 @@ export function createMatch({
         targetZ = (random() < 0.5 ? -1 : 1) * (0.27 + random() * 0.3);
       }
     }
+    const catchAndShoot =
+      highlightEligible && value === 3 && onCatch && (guide ? guide.aimGrade === "center" : green);
+    const highlight = !highlightEligible
+      ? null
+      : dunkStyle
+        ? signatureDunk(
+            dunkStyle,
+            reachPower,
+            finishInput?.aim ?? 0,
+            p.burst > 0,
+            onCatch,
+            practice,
+          )
+        : catchAndShoot
+          ? "lookAway"
+          : null;
     const duration = dunkStyle ? 0.34 : dunk ? 0.32 : clamp(0.45 + range * 0.056, 0.48, 1.22);
     p.heading = Math.atan2(-p.z, target.x - p.x);
     const dunkAnim = { power: "dunkPower", tomahawk: "dunkTomahawk", reverse: "dunkReverse" };
@@ -817,6 +896,12 @@ export function createMatch({
       guide ? guide.arcHeight : dunkStyle ? 0.32 : dunk ? 0.47 : 1.15 + range * 0.14,
       {
         made,
+        ...(highlightEligible
+          ? {
+              highlight,
+              inTraffic: gap < 1,
+            }
+          : {}),
         points: value,
         dunk,
         ...(dunkStyle
@@ -847,9 +932,19 @@ export function createMatch({
             : cue.phase === "set"
               ? "Strong takeoff"
               : releaseTimingLabel(cue)
-          : quality && !guide.aligned
-            ? quality.label
-            : releaseTimingLabel(cue)
+          : directed
+            ? guide.aimGrade === "center"
+              ? cue.phase === "late"
+                ? "Late release"
+                : "On target"
+              : guide.power < guide.target
+                ? "Short pull"
+                : guide.aimError < 0
+                  ? "Left of rim"
+                  : "Right of rim"
+            : quality && !guide.aligned
+              ? quality.label
+              : releaseTimingLabel(cue)
         : guide
           ? green
             ? "Clean release"
@@ -875,8 +970,10 @@ export function createMatch({
       {
         points: value,
         release: label,
+        ...(highlight ? { highlight } : {}),
         ...(dunkStyle ? { method: "dunk", dunk: true, dunkStyle } : {}),
-        ...(guide ? { method: "pull", aim: guide.aim, power: guide.power } : {}),
+        ...(guide ? { method: pull ? "pull" : "key", aim: guide.aim, power: guide.power } : {}),
+        ...(directed ? { aimGrade: guide.aimGrade, aimError: guide.aimError } : {}),
       },
     );
   }
@@ -899,6 +996,16 @@ export function createMatch({
         stat(f.assister, "assists");
         changeChemistry(p.team, 4, "Assisted basket");
       }
+      const celebration =
+        f.highlight !== undefined
+          ? madeCelebration({
+              points: f.points,
+              dunk: f.dunk,
+              inTraffic: f.inTraffic,
+              closing: !practice && state.quarter >= periodCount && state.seconds <= 8,
+              priorMargin: score[p.team] - f.points - score[1 - p.team],
+            })
+          : null;
       event(
         "score",
         surn(p) +
@@ -907,7 +1014,13 @@ export function createMatch({
           f.points,
         p.team,
         p,
-        { points: f.points, dunk: f.dunk, ...(f.dunkStyle ? { dunkStyle: f.dunkStyle } : {}) },
+        {
+          points: f.points,
+          dunk: f.dunk,
+          ...(f.dunkStyle ? { dunkStyle: f.dunkStyle } : {}),
+          ...(f.highlight ? { highlight: f.highlight } : {}),
+          ...(celebration ? { celebration } : {}),
+        },
       );
       if (practice) {
         netDrop = 0.83;
@@ -1048,6 +1161,8 @@ export function createMatch({
       if (f.dunkStyle === "reverse") state.ball.y -= 0.18 * sweep;
       if (f.dunkStyle === "tomahawk") state.ball.y += 0.21 * sweep;
     }
+    if (f.dunkStyle && f.highlight)
+      Object.assign(state.ball, signatureBall(f.highlight, t, f.from, f));
     if (t < 1) return;
     if (f.kind === "shot") finishShot(f);
     else if (f.kind === "loose") rebound(f);
@@ -1210,7 +1325,12 @@ export function createMatch({
       input.pullOwner === p.id && (!pressureEnabled || input.pullCatch === state.catchId);
     const x = clamp(Number(controls.x) || 0, -1, 1),
       z = clamp(Number(controls.z) || 0, -1, 1);
-    if (holder === p && state.ball.holder === p.id && controls.action && p.cooldown <= 0) {
+    if (
+      ((holder === p && state.ball.holder === p.id) ||
+        (p === prospect && state.possession === 0)) &&
+      controls.action &&
+      p.cooldown <= 0
+    ) {
       p.burst = 0.45;
       p.cooldown = 0.95;
     } else if (!modernShooting && p.team !== state.possession) humanDefense(p, controls);
@@ -1230,12 +1350,14 @@ export function createMatch({
         state.shotGuide =
           gatherMode === "dunk"
             ? null
-            : projectPull(
-                p,
-                controls.pullShot,
-                distance(p, rim(p.team)) < 1.72 && (defensiveSpace(p) > 0.87 || p.burst > 0.1),
-                assistedShooting,
-              );
+            : directionalShooting
+              ? aimShotGuide(p, controls.pullShot)
+              : projectPull(
+                  p,
+                  controls.pullShot,
+                  distance(p, rim(p.team)) < 1.72 && (defensiveSpace(p) > 0.87 || p.burst > 0.1),
+                  assistedShooting,
+                );
       } else if (controls.pullShot?.phase === "release" && ownsPull && pullMatchesMode) {
         shoot(p, IDEAL_RELEASE, false, controls.pullShot);
         return;
@@ -1249,9 +1371,14 @@ export function createMatch({
         chargeTime = 0;
         gatherMode = modernShooting ? shotMode(p) : "jump";
         pointerCharge = false;
+        keyboardAim = 0;
       }
       if (!controls.pullShot && heldCharge === p.id) {
         if (controls.shoot) {
+          if (directionalShooting && gatherMode === "jump") {
+            keyboardAim = clamp(keyboardAim + z * direction(p.team) * 1.6 * TICK, -1, 1);
+            state.shotGuide = aimShotGuide(p, { power: SWIPE_GUIDE.target, aim: keyboardAim });
+          }
           if (!modernShooting) {
             chargeTime += TICK;
             state.shotPower =
@@ -1271,7 +1398,7 @@ export function createMatch({
       if (modernShooting && heldCharge === p.id) {
         // Plant for the finish. Residual dribble velocity must not turn a
         // correctly selected dunk into a long-distance teleport at release.
-        if (gatherMode === "dunk") p.vx = p.vz = 0;
+        if (gatherMode === "dunk" || (directionalShooting && !pointerCharge)) p.vx = p.vz = 0;
         chargeTime += TICK;
         state.releaseCue = assistedShooting
           ? releaseCueFor(p, gatherMode, chargeTime)
@@ -1302,7 +1429,11 @@ export function createMatch({
     }
     if (practice) {
       movement(p, 0, 0, 0);
-    } else if (heldCharge === p.id && gatherMode === "dunk") movement(p, 0, 0, 0);
+    } else if (
+      heldCharge === p.id &&
+      (gatherMode === "dunk" || (directionalShooting && !pointerCharge))
+    )
+      movement(p, 0, 0, 0);
     else if (p.burst > 0 && Math.hypot(x, z) < 0.2) movement(p, direction(p.team), 0, speed);
     else movement(p, x, z, speed);
   }
@@ -1353,6 +1484,7 @@ export function createMatch({
     modernShooting =
       !homeInput.legacyShooting && !homeInput.legacyPressure && !homeInput.legacyPhysics;
     assistedShooting = modernShooting && !homeInput.legacyDifficulty;
+    directionalShooting = assistedShooting && !homeInput.legacyAim;
     if (!assistedShooting && state.elapsed === 0) updateBall();
     chemistryEnabled = !practice && !homeInput.legacyPhysics;
     pressureEnabled =
@@ -1408,7 +1540,11 @@ export function createMatch({
         input.pullCatch = state.catchId;
       } else if (!c.pullShot) {
         input.pullOwner = null;
-        if ((state.shotGuide || pointerCharge) && state.possession === team) cancelCharge();
+        if (pointerCharge && state.possession === team) cancelCharge();
+      }
+      if (prospect && team === 0 && c.pass && !c.auto && state.possession === 0) {
+        const handler = byId.get(state.ball.holder);
+        if (handler && handler !== prospect) pass(handler, 0, 0, prospect);
       }
       if (c.switch && state.possession !== team && !c.auto) switchDefender(team);
       if (c.screen && !c.auto && !practice) requestPick(team);

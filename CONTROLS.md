@@ -1,6 +1,20 @@
 # Rimwake · Shooting and portrait controls
 
-## One-motion shooting, version 0.7
+## Steerable shooting, version 0.8
+
+Pull down to gather. Slide your thumb right to send the projected shot left. Slide left to send it right. The dotted arc ends in a crosshair at hoop height. Its position changes throughout the drag. Center the mint diamond over the orange rim and lift. Slide your thumb back to its starting point to cancel. Shot depth is assisted so you can concentrate on direction. On a keyboard, hold K or Space and use left/right to steer the crosshair directly.
+
+At the rim, an upward swipe switches to a dunk. A full straight finish immediately after a catch can produce a spin. Catch at the rim, tap Drive, and fully extend a diagonal swipe to attempt a 360 Eastbay. Special finishes share ordinary dunk scoring and block rules. Check the signature book in Player career or during a timeout for more clues.
+
+| Open jumper sample | Center | Rim edge | Wide |
+| --- | ---: | ---: | ---: |
+| Easy | 442 / 500 | 233 / 500 | 0 / 500 |
+| Medium | 373 / 500 | 191 / 500 | 0 / 500 |
+| Hard | 248 / 500 | 118 / 500 | 0 / 500 |
+
+Each column uses the same seeds within its difficulty. The changed input is the release line. Defenders, ratings, range, overholds and fresh-catch chemistry can affect live attempts. Existing franchise tapes replay their original shooting rules through the last saved tick.
+
+## Earlier one-motion shooting, version 0.7
 
 | Area | Design and checks |
 | --- | --- |

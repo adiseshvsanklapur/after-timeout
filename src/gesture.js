@@ -31,7 +31,7 @@ export function measurePull(originX, originY, x, y, travel, kind = "jump") {
     // arming distance as the minimum divisor while the finger is still.
     aim: dunk
       ? clamp((x - originX) / Math.max(threshold, dy), -1, 1)
-      : clamp((originX - x) / (distance * 0.7), -1, 1),
+      : clamp((originX - x) / Math.max(24, Math.min(distance, dy) * 0.82), -1, 1),
     armed: dy >= threshold,
   };
 }

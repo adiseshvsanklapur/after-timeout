@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { aimShotGuide, createMatch, viewForSide } from "../src/engine.js";
 import { createCourtCamera, projectShotGuide, trackPossession } from "../src/arena.js";
 
 test("the downcourt lens keeps the dribbler and attacking rim in frame on either end", () => {
@@ -87,6 +88,36 @@ test("draw guide follows the shooting-hand parabola and ends at the indicated ri
   }
 });
 
+test("the prospect stays on screen during a long off-ball cut and on defense", () => {
+  const prospect = { id: "guard", x: -6, z: -5 };
+  const carrier = { id: "carrier", x: 8, z: 6 };
+  const state = {
+    players: [prospect, carrier],
+    controlled: prospect.id,
+    lockedPlayerId: prospect.id,
+    possession: 0,
+    phase: "live",
+    ball: { holder: carrier.id, x: carrier.x, z: carrier.z },
+    lastEvent: { type: "pass" },
+  };
+  let track = null;
+  for (const possession of [0, 1]) {
+    state.possession = possession;
+    const direction = possession === 0 ? 1 : -1;
+    for (let frame = 0; frame < 90; frame++) {
+      prospect.x += direction * 0.09;
+      prospect.z += direction * 0.05;
+      track = trackPossession(state, track, 1 / 60);
+      const project = createCourtCamera(320, 568, track, track.direction);
+      const feet = project(prospect.x, 0, prospect.z);
+      const head = project(prospect.x, 1.8, prospect.z);
+      for (const p of [head, feet]) {
+        assert.ok(p.x > 0 && p.x < 320 && p.y > 0 && p.y < 568);
+      }
+    }
+  }
+});
+
 test("the camera keeps the actual scoring rim through the net drop on both local views", () => {
   for (const team of [0, 1]) {
     const direction = team === 0 ? 1 : -1;
@@ -104,5 +135,32 @@ test("the camera keeps the actual scoring rim through the net drop on both local
     assert.ok(Math.abs(landing.x - shooter.x) < 0.15);
     state.phase = "live";
     assert.equal(trackPossession(state, landing, 1 / 60).direction, -direction);
+  }
+});
+
+test("guest touch preview originates at the authoritative shooting hand on the rotated court", () => {
+  const match = createMatch({ multiplayer: true });
+  const state = match.state;
+  const shooter = state.players.find((p) => p.team === 1);
+  shooter.x = -6;
+  shooter.z = 4.2;
+  const pull = { power: 0.6, aim: 0.3 };
+  state.shotGuide = aimShotGuide(shooter, pull);
+  const guest = viewForSide(state, 1);
+  const mirrored = guest.players.find((p) => p.id === shooter.id);
+  const predicted = aimShotGuide(mirrored, pull);
+  const authoritative = guest.shotGuide;
+  for (const [w, h] of [
+    [320, 568],
+    [390, 844],
+    [1280, 800],
+  ]) {
+    const camera = createCourtCamera(w, h, mirrored);
+    const clientArc = projectShotGuide(camera, predicted);
+    const hostArc = projectShotGuide(camera, authoritative);
+    assert.equal(clientArc.length, hostArc.length);
+    clientArc.forEach((sample, i) => {
+      assert.ok(Math.hypot(sample.x - hostArc[i].x, sample.y - hostArc[i].y) < 0.001);
+    });
   }
 });

@@ -1,0 +1,158 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createMatch } from "../src/engine.js";
+import { TEAMS } from "../src/franchise.js";
+import {
+  PLAYER_CAREER_KEY,
+  PROSPECT_ID,
+  STATIONS,
+  createProspectStore,
+  decodeProspect,
+  draftPick,
+  enterDraft,
+  equipPlate,
+  finishAppearance,
+  issueAppearance,
+  newProspect,
+  nextAppearance,
+  nextDrill,
+  rankOf,
+  scoreDrill,
+} from "../src/player-career.js";
+
+const prospect = () =>
+  newProspect({ name: "  Corey   West  ", build: "guard", difficulty: "hard", seed: 17 });
+function finishCombine(makes = 9) {
+  let p = prospect();
+  for (let i = 0; i < 9; i++) p = scoreDrill(p, nextDrill(p).id, i < makes);
+  return p;
+}
+function memory() {
+  const map = new Map();
+  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) };
+}
+test("combine issues exactly nine seeded real shot opportunities and resumes at the next one", () => {
+  let p = prospect();
+  assert.equal(p.name, "Corey West");
+  assert.equal(draftPick(p), null);
+  assert.equal(enterDraft(p), null);
+  for (let i = 0; i < 9; i++) {
+    const run = nextDrill(p),
+      sim = createMatch(run);
+    assert.equal(run.ordinal, i + 1);
+    assert.equal(run.spot, STATIONS[Math.floor(i / 3)].spot);
+    assert.equal(run.difficulty, "hard");
+    assert.deepEqual(run, nextDrill(decodeProspect(JSON.stringify(p))));
+    const handler = sim.state.players.find((player) => player.id === sim.state.ball.holder);
+    assert.equal(handler.id, PROSPECT_ID);
+    assert.equal(handler.name, p.name);
+    assert.deepEqual([handler.x, handler.z], [run.practiceSpot.x, run.practiceSpot.z]);
+    assert.equal(scoreDrill(p, run.id, 1), null);
+    p = scoreDrill(p, run.id, i > 2);
+    assert.equal(scoreDrill(p, run.id, true), null);
+  }
+  assert.equal(nextDrill(p), null);
+  assert.equal(draftPick(p).pick, 3);
+  assert.equal(enterDraft(p).equipped, "range");
+});
+
+test("draft position follows results, all scores earn a club, and every game uses a unique opponent in a five-game cycle", () => {
+  const picks = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((makes) => draftPick(finishCombine(makes)).pick);
+  assert.equal(picks[0], 6);
+  assert.equal(picks.at(-1), 1);
+  const signed = enterDraft(finishCombine(0));
+  assert.ok(signed);
+  assert.equal(enterDraft(signed), null);
+  const opponents = new Set();
+  for (let i = 0; i < 5; i++) {
+    const g = nextAppearance({ ...signed, games: i }, "easy");
+    assert.notEqual(g.away.id, g.home.id);
+    opponents.add(g.away.id);
+    assert.equal(g.home.players[0].name, signed.name);
+    assert.notDeepEqual(g.home.players[0], TEAMS.find((team) => team.id === g.home.id).players[0]);
+    assert.equal(g.start.seconds, 45);
+  }
+  assert.equal(opponents.size, 5);
+});
+
+test("only a completed issued appearance credits the prospect's line once, even on a replay", () => {
+  const p = issueAppearance(enterDraft(finishCombine(5)), "easy");
+  const fixture = nextAppearance(p, "hard");
+  assert.equal(fixture.difficulty, "easy");
+  assert.equal(issueAppearance(p, "medium"), null);
+  const sim = createMatch(fixture);
+  assert.equal(sim.state.controlled, PROSPECT_ID);
+  assert.equal(finishAppearance(p, fixture.id, sim.state), null);
+  const avatar = sim.state.players.find((pl) => pl.id === PROSPECT_ID);
+  Object.assign(avatar, { points: 6, assists: 2, blocks: 1, steals: 1 });
+  sim.state.players[1].points = 44;
+  sim.state.phase = "final";
+  sim.state.score = [82, 79];
+  assert.equal(finishAppearance(p, fixture.id, { ...sim.state, seed: 0 }), null);
+  const { next, result } = finishAppearance(p, fixture.id, sim.state);
+  assert.deepEqual([next.games, next.wins, next.totals.points, next.totals.assists], [1, 1, 6, 2]);
+  assert.equal(result.xp, 20);
+  assert.equal(result.goalMet, true);
+  assert.equal(result.rank, "Rotation player");
+  assert.equal(result.promoted, true);
+  const upgraded = nextAppearance(next, "hard");
+  assert.equal(upgraded.home.players[0].defense, fixture.home.players[0].defense + 2);
+  assert.equal(upgraded.difficulty, "hard");
+  assert.equal(finishAppearance(next, fixture.id, sim.state), null);
+  assert.deepEqual(next.plates, ["passer", "stopper", "closer"]);
+  assert.deepEqual(result.earnedNameplates, ["Floor General", "Locksmith", "Closer"]);
+  assert.equal(equipPlate(next, "range"), null);
+  assert.equal(equipPlate(next, "closer").equipped, "closer");
+  assert.deepEqual(decodeProspect(JSON.stringify(next)), next);
+  assert.equal(rankOf(next).next.name, "Starter");
+});
+
+test("an idle finish does not earn XP, and a late bloomer can earn the shooting nameplate after draft night", () => {
+  const p = issueAppearance(enterDraft(finishCombine(0)), "medium"),
+    game = nextAppearance(p);
+  const state = createMatch(game).state;
+  state.phase = "final";
+  state.score = [74, 76];
+  assert.equal(finishAppearance(p, game.id, state).result.xp, 0);
+  const player = state.players.find((player) => player.id === PROSPECT_ID);
+  Object.assign(player, { points: 9, threes: 3, fga: 4, fgm: 3 });
+  state.score = [83, 84];
+  assert.deepEqual(finishAppearance(p, game.id, state).next.plates, ["range"]);
+});
+
+test("unavailable storage keeps a career in session; other tabs cannot replace a committed rep", () => {
+  const storage = memory(),
+    one = createProspectStore(storage),
+    two = createProspectStore(storage);
+  assert.ok(one.commit(null, prospect()));
+  const prev = one.read(),
+    same = two.read();
+  const run = nextDrill(prev);
+  assert.ok(one.commit(prev, scoreDrill(prev, run.id, true)));
+  assert.equal(two.commit(same, scoreDrill(same, run.id, false)), false);
+  assert.deepEqual(two.read().shots, [true]);
+  assert.equal(two.commit(null, prospect()), false);
+  const denied = createProspectStore({
+    getItem() {
+      return null;
+    },
+    setItem() {
+      throw Error("unavailable");
+    },
+  });
+  assert.ok(denied.commit(null, prospect()));
+  assert.equal(denied.sessionOnly, true);
+  const before = denied.read();
+  assert.ok(denied.commit(before, scoreDrill(before, nextDrill(before).id, false)));
+  assert.deepEqual(denied.read().shots, [false]);
+  for (const invalid of [
+    false,
+    { v: 1, name: "Sam" },
+    { ...prospect(), shots: Array(10).fill(true) },
+    { ...prospect(), drafted: true },
+    { ...prospect(), gameMode: "hard" },
+  ]) {
+    storage.setItem(PLAYER_CAREER_KEY, JSON.stringify(invalid));
+    assert.equal(one.read(), null);
+  }
+});

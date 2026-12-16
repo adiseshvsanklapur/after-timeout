@@ -1,6 +1,30 @@
 # Rimwake · Product and release plan
 
-Version 0.4 introduces the Rimwake House League and team chemistry. Its design and verification are in the [league revamp plan](LEAGUE.md). Version 0.3 introduced the [portrait controls](CONTROLS.md). The plan below records the original brand and camera release.
+## Version 0.8 · Aim, draft and signature plays
+
+### Build order and acceptance criteria
+
+| Step | Player experience | Release check |
+| --- | --- | --- |
+| 1. Aim the jumper | Pull the grip back. Slide sideways to move a crosshair over the fixed orange rim. Shots from a wing need an inward correction. Learn the direction from the dotted flight path and the result of the release. | Hold one stroke, move from wide to centered, and release. Test the last finger position, the other attacking end, a keyboard nudge, a touchscreen near its edge, and a peer with a delayed snapshot. Compare makes at the center, edge and outside the rim on matching seeds. |
+| 2. Play the combine | Name a guard and choose a shooter, slasher or two-way build. Take three elbow jumpers, three wing threes and three rim finishes. The two wings alternate. Nine resolved attempts produce a draft pick and a club offer. | Reload between reps, miss every shot, and make every shot. Both extremes must reach draft night. Duplicate results cannot advance the next rep. |
+| 3. Earn minutes | Sign the offer and play the final 45 seconds of a game as the same player on offense and defense. A teammate runs the offense when they receive the ball. Call for the pass or cut into space. | Play through a pass, a return catch, a defensive possession and the horn. Credit the prospect’s own box score, award a rotating objective, and carry the new rank and ratings into the next appearance. |
+| 4. Discover signature plays | Make opportunities for a special finish. An immediate catch at the rim opens a 360. Chaining a catch, a Drive and a full diagonal swipe opens a 360 Eastbay. A clean catch-and-shoot three can turn into a look-away. The signature book reveals hints and records made plays. | Inspect the hand transfer and rotation on a small court. A signature attempt can miss or be blocked. No celebration gives away the result before the bucket. A clutch scoring pose survives the final horn. |
+| 5. Keep each visit meaningful | Show the next opponent, the specific goal, progress toward promotion and four wearable nameplates. Completing a rank raises actual player ratings. A collected signature remains discoverable across modes, and a missed combine reward has an in-season route. | Reopen the game after a draft and after a promotion. Check a second tab and unavailable storage. Exercise live two-player, the downloadable build and the cached web app. |
+
+### What to learn from players next
+
+The first-session question is whether someone who misses from the wing can correct the next shot without a spoken explanation. Watch a first-time player take three attempts and explain the miss in their own words. Then watch whether they finish the ninth combine rep, understand their draft pick, and voluntarily play the next appearance. A one-week opt-in follow-up can distinguish returning to improve a rank, chase a signature, or beat a friend. These are playtest questions. No retention lift or player count has been measured.
+
+Three candidates for a later release depend on what people choose to replay:
+
+- **Rematch a highlight.** Save the seed and controls from a signature possession, then let a friend try the same catch and finish. Prioritize this if testers already try to show someone their move.
+- **Scout rematch.** Bring back the guard drafted immediately before your player as a recurring opponent with a readable tendency. Prioritize this if players remember their draft position but the next match feels interchangeable.
+- **Call the glass.** Hide a bank-shot challenge at one marked practice angle. The ball would have to strike a chosen spot on the backboard before scoring. Build a physical bank trajectory and visible rebound before adding it to the collection.
+
+## Earlier release plans
+
+Version 0.4 introduced the Rimwake House League and team chemistry. Its design and verification are in the [league revamp plan](LEAGUE.md). Version 0.3 introduced the [portrait controls](CONTROLS.md). The plan below records the original brand and camera release.
 
 ## Product decision
 

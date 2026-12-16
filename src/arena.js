@@ -1,5 +1,6 @@
 import { createCourtTexture } from "./court.js";
 import { BALL_RADIUS } from "./engine.js";
+import { recentScore, signatureTurn } from "./highlights.js";
 import { TEAMS } from "./franchise.js";
 import { RIMWAKE, drawWake } from "./mark.js";
 
@@ -121,11 +122,15 @@ export function createCourtCamera(width, height, focus, direction = 1, high = fa
   return project;
 }
 
-export function trackPossession(state, previous, seconds, steady = false) {
+export function trackPossession(state, previous, seconds, steady = false, time = state.elapsed) {
   // Possession changes as soon as the basket counts. The inbound begins a
   // moment later, after the ball and the dunker's feet have come down.
-  const atScoredRim = state.phase === "inbound" && state.lastEvent?.type === "score";
-  const attack = atScoredRim ? state.lastEvent.team : state.possession;
+  const basket =
+    state.phase === "inbound" && state.lastEvent?.type === "score"
+      ? state.lastEvent
+      : recentScore(state, time);
+  const atScoredRim = !!basket;
+  const attack = basket ? basket.team : state.possession;
   const direction = attack === 1 ? -1 : 1;
   const players = state.players || [];
   const holder = players.find((p) => p.id === state.ball?.holder);
@@ -133,7 +138,7 @@ export function trackPossession(state, previous, seconds, steady = false) {
   const ball = state.ball || holder || selected || { x: 0, z: 0 };
   let x = holder?.x ?? ball.x,
     z = holder?.z ?? ball.z;
-  if (!holder && previous && previous.direction === direction) {
+  if (!holder && (basket || (previous && previous.direction === direction))) {
     // Keep the shooter and basket in the same shot as the ball flies. Passes
     // are allowed to lead the tracking point into the receiver's space.
     if (
@@ -142,12 +147,24 @@ export function trackPossession(state, previous, seconds, steady = false) {
       state.lastEvent?.type === "miss" ||
       state.phase !== "live"
     ) {
-      const shooter = players.find((p) => p.id === state.lastEvent?.playerId);
-      x = (shooter?.x ?? previous.x) * 0.77 + ball.x * 0.23;
-      z = (shooter?.z ?? previous.z) * 0.77 + ball.z * 0.23;
+      const shooter = players.find((p) => p.id === (basket ?? state.lastEvent)?.playerId);
+      x = (shooter?.x ?? previous?.x ?? ball.x) * 0.77 + ball.x * 0.23;
+      z = (shooter?.z ?? previous?.z ?? ball.z) * 0.77 + ball.z * 0.23;
     }
   }
-  if (!atScoredRim && state.possession === 1 && selected) {
+  const shotInFlight = !holder && state.lastEvent?.type === "shot";
+  if (
+    state.lockedPlayerId &&
+    selected &&
+    state.phase === "live" &&
+    holder !== selected &&
+    !shotInFlight
+  ) {
+    // A pass in player career transfers the ball, but the user's feet still
+    // need to stay in view while cutting or guarding a different assignment.
+    x = selected.x + clamp(x - selected.x, -2, 2) * 0.25;
+    z = selected.z + clamp(z - selected.z, -2, 2) * 0.25;
+  } else if (!atScoredRim && state.possession === 1 && selected) {
     x += clamp(selected.x - x, -4, 4) * 0.22;
     z += clamp(selected.z - z, -4, 4) * 0.22;
   }
@@ -401,12 +418,32 @@ function hoop(ctx, P, d, ripple = 0, flex = 0) {
   // Backboard frame and its short connector stay visible against the crowd.
   segment(ctx, P(bx, 3.06, 0), P(d * 12.62, 3.06, 0), "#f77539", Math.max(1.2, s * 0.065));
 }
-function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
+function athlete(
+  ctx,
+  P,
+  p,
+  kit,
+  ball,
+  time,
+  power,
+  dunkInFlight,
+  signature,
+  celebration,
+  scoreAge,
+  reducedMotion,
+) {
   const key = hash(p.id),
     sk = skinTones[key % skinTones.length],
     face = tint(sk, 0.1),
     shade = tint(sk, -0.24);
-  const jump = clamp(Number(p.jump) || 0, 0, 1.05);
+  const jump =
+    clamp(Number(p.jump) || 0, 0, 1.05) * (celebration ? 1 - clamp(scoreAge / 0.28, 0, 1) : 1);
+  const sleeping = celebration === "nightNight",
+    awayLook = celebration === "lookAway" || (signature === "lookAway" && scoreAge >= 0.16),
+    stomping = celebration === "stomp";
+  const landed = reducedMotion ? 1 : clamp(scoreAge / 0.28, 0, 1);
+  const stompLift =
+    stomping && !reducedMotion ? Math.sin(Math.PI * clamp(scoreAge / 0.27, 0, 1)) : 0;
   const gathering = ball?.holder === p.id && typeof power === "number";
   const direction = gathering
     ? Math.atan2(-p.z, (p.team === 0 ? 12.4 : -12.4) - p.x)
@@ -425,7 +462,21 @@ function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
   // The reverse turns the player's back to the basket as their hand reaches
   // under and behind it. The camera keeps its normal downcourt orientation.
   const turn = clamp(progress / 0.56, 0, 1);
-  const heading = reverse ? direction + shootingSide * Math.PI * turn * (2 - turn) : direction;
+  const eastbay = signature === "eastbay" || signature === "spinEastbay";
+  const flightTime = clamp(progress * 2, 0, 1);
+  let heading = direction;
+  if (celebration || awayLook) {
+    // Turn to the sideline when the ball goes through. The shoulder, number
+    // and face rotate together so the gesture also reads from behind.
+    heading +=
+      shootingSide *
+      (awayLook ? 2.45 : sleeping ? 1.83 : 1.08) *
+      (awayLook && !celebration && !reducedMotion ? clamp((scoreAge - 0.16) / 0.34, 0, 1) : landed);
+  } else if (signature) {
+    heading += reducedMotion
+      ? shootingSide * 0.7
+      : signatureTurn(flightTime, shootingSide, signature);
+  } else if (reverse) heading += shootingSide * Math.PI * turn * (2 - turn);
   const wx = Math.cos(heading),
     wz = Math.sin(heading);
   // Convert to the lens basis for front/back kit details and profile shading.
@@ -434,11 +485,13 @@ function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
   const move = clamp(Number(p.moving) || 0, 0, 10);
   const phase = Number.isFinite(p.phase) ? p.phase : time * (5 + move * 0.95) + (key % 19);
   const stride = clamp(move / 4.4, 0, 1) * Math.sin(phase) * (gathering ? 0.28 : 1);
-  const crouch = gathering
-    ? 0.09 + 0.15 * Math.sin(power * Math.PI)
-    : p.anim === "shoot"
-      ? 0.055 + 0.075 * progress
-      : 0.07;
+  const crouch = stomping
+    ? 0.11 + 0.15 * landed
+    : gathering
+      ? 0.09 + 0.15 * Math.sin(power * Math.PI)
+      : p.anim === "shoot"
+        ? 0.055 + 0.075 * progress
+        : 0.07;
   const h = 0.96 + (key % 13) / 100;
   const point = (forward, side, up) =>
     P(
@@ -491,17 +544,37 @@ function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
           ? lift
           : 0;
       const trail = (tomahawk || reverse) && side !== shootingSide ? lift * 0.8 : 0;
-      const step = stride * side + kneeLift * 0.82 - trail;
+      if (eastbay && side === shootingSide && !celebration) {
+        const tuck = Math.sin(Math.PI * clamp(flightTime / 0.91, 0, 1));
+        return {
+          side,
+          hip: point(0, side * 0.135, 0.96),
+          knee: point(0.1 + 0.46 * tuck, side * (0.15 + 0.22 * tuck), 0.54 + 0.6 * tuck),
+          ankle: point(-0.04 + 0.22 * tuck, side * (0.17 + 0.39 * tuck), 0.135 + 0.66 * tuck),
+          toe: point(0.13 + 0.26 * tuck, side * (0.17 + 0.4 * tuck), 0.125 + 0.64 * tuck),
+        };
+      }
+      const step = celebration ? 0 : stride * side + kneeLift * 0.82 - trail;
+      const spread = stomping ? 0.13 * landed : 0;
+      const stamp = stomping && side === shootingSide ? stompLift * 0.42 : 0;
       return {
         side,
         hip: point(0, side * 0.135, 0.96),
         knee: point(
           0.1 + step * 0.3,
-          side * 0.15,
-          0.54 + Math.max(0, step) * 0.09 + kneeLift * 0.21,
+          side * (0.15 + spread),
+          0.54 + Math.max(0, step) * 0.09 + (celebration ? stamp : kneeLift * 0.21),
         ),
-        ankle: point(-0.04 + step * 0.5, side * 0.17, 0.135 + Math.max(0, -step) * 0.25),
-        toe: point(0.13 + step * 0.5, side * 0.17, 0.125 + Math.max(0, -step) * 0.25),
+        ankle: point(
+          -0.04 + step * 0.5,
+          side * (0.17 + spread),
+          0.135 + Math.max(0, -step) * 0.25 + stamp,
+        ),
+        toe: point(
+          0.13 + step * 0.5,
+          side * (0.17 + spread),
+          0.125 + Math.max(0, -step) * 0.25 + stamp,
+        ),
       };
     })
     .sort((a, b) => b.ankle.depth - a.ankle.depth);
@@ -544,6 +617,21 @@ function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
           ball.y + (strong ? -0.07 : 0.012),
           ball.z + wx * side * 0.09,
         );
+      } else if (sleeping) {
+        // Both palms stack under a tilted cheek.
+        elbow = point(0.2 + (strong ? 0.02 : 0.12), side * 0.36, 1.3);
+        hand = point(
+          0.13 + (strong ? 0 : 0.045),
+          shootingSide * (strong ? 0.25 : 0.21),
+          strong ? 1.7 : 1.64,
+        );
+      } else if (awayLook) {
+        elbow = point(strong ? 0.19 : -0.08, side * 0.36, strong ? 1.53 : 1.2);
+        hand = point(strong ? 0.37 : -0.13, side * 0.46, strong ? 1.86 : 1.06);
+      } else if (stomping) {
+        const flare = 0.14 * landed;
+        elbow = point(-0.11, side * (0.33 + flare), 1.18);
+        hand = point(0.12, side * (0.33 + flare), 0.92 + 0.1 * stompLift);
       } else if (p.anim === "shoot") {
         const finish = 1 - clamp((progress - 0.5) / 0.5, 0, 1);
         elbow = point(0.21, side * (strong ? 0.17 : 0.26), 1.36 + finish * (strong ? 0.49 : 0.21));
@@ -553,10 +641,14 @@ function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
           1.42 + finish * (strong ? 0.7 : 0.32),
         );
       } else if (slamming) {
-        const followsBall = powerDunk || strong;
+        const followsBall = eastbay
+          ? strong
+            ? flightTime < 0.43
+            : flightTime >= 0.4
+          : powerDunk || strong;
         if (followsBall) {
           const backswing = tomahawk ? Math.sin(Math.PI * clamp(progress / 0.55, 0, 1)) : 0;
-          const reach = reverse ? -0.41 : 0.43;
+          const reach = reverse && !eastbay ? -0.41 : 0.43;
           elbow = point(
             reach * 0.4 - backswing * 0.36,
             side * (powerDunk ? 0.31 : 0.38),
@@ -567,6 +659,10 @@ function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
             side * (powerDunk ? 0.12 : 0.25),
             1.47 + lift * 0.72,
           );
+          if (eastbay) {
+            const low = 1 - clamp((flightTime - 0.42) / 0.47, 0, 1);
+            elbow = point(0.2, side * 0.37, 1.63 - low * 0.58);
+          }
           if (dunkInFlight) {
             // Both wrists go around the ball on a power finish; a one-handed
             // finish keeps its palm behind the ball until it crosses the iron.
@@ -694,7 +790,7 @@ function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
   arm(arms[1]);
   const neck = point(0.082, 0, 1.63);
   limb(collar, neck, 0.13, 0.129, shade);
-  const head = point(0.08, 0, 1.77),
+  const head = point(0.08, sleeping ? 0.16 * shootingSide : 0, sleeping ? 1.72 : 1.77),
     hr = s * 0.137;
   ellipse(ctx, head.x, head.y, hr * (0.9 + 0.09 * view), hr * 1.28, shade, cs * 0.06);
   ellipse(ctx, head.x + cs * hr * 0.155, head.y - hr * 0.04, hr * 0.85, hr * 1.12, sk, cs * 0.05);
@@ -808,7 +904,7 @@ function showBall(ctx, P, ball) {
 }
 
 // Draw a sample of the same parabola the engine uses. The open ring marks
-// the predicted crossing at hoop height; the rim and players can occlude it.
+// the predicted crossing at hoop height. It is drawn over the fixed orange rim.
 export function projectShotGuide(P, guide) {
   const points = [];
   // Start clear of the shooter's hands; leave space around the endpoint.
@@ -828,7 +924,7 @@ function drawShotGuide(ctx, P, guide) {
   if (guide.power < 0.045) return;
   const points = projectShotGuide(P, guide);
   const end = points.pop();
-  const ink = guide.aligned ? RIMWAKE.mint : RIMWAKE.paper;
+  const ink = guide.aimGrade === "wide" ? "#ffd19c" : guide.aligned ? RIMWAKE.mint : RIMWAKE.paper;
   ctx.save();
   let last = null;
   for (const p of points) {
@@ -839,18 +935,36 @@ function drawShotGuide(ctx, P, guide) {
     last = p;
   }
   if (end.depth > 1) {
-    const rx = clamp(end.scale * 0.32, 5.5, 15);
-    const ry = Math.max(3.4, rx * 0.5);
+    // A movable crosshair marks the actual crossing. Its open center
+    // leaves the fixed orange hoop visible even on a low-DPR phone.
+    const size = clamp(end.scale * 0.36, 9, 15);
+    const x = end.x,
+      y = end.y;
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
-    // Two open brackets leave the orange rim visible; a joined ring shows
-    // that both direction and distance are within the shot's range.
-    if (guide.aligned) {
-      ctx.ellipse(end.x, end.y, rx, ry, 0, 0, TAU);
+    if (guide.aimGrade === "wide") {
+      const d = size * 0.64;
+      ctx.moveTo(x - d, y - d);
+      ctx.lineTo(x - d * 0.36, y - d * 0.36);
+      ctx.moveTo(x + d, y - d);
+      ctx.lineTo(x + d * 0.36, y - d * 0.36);
+      ctx.moveTo(x - d, y + d);
+      ctx.lineTo(x - d * 0.36, y + d * 0.36);
+      ctx.moveTo(x + d, y + d);
+      ctx.lineTo(x + d * 0.36, y + d * 0.36);
+    } else if (guide.aligned) {
+      ctx.moveTo(x, y - size * 0.7);
+      ctx.lineTo(x + size, y);
+      ctx.lineTo(x, y + size * 0.7);
+      ctx.lineTo(x - size, y);
+      ctx.closePath();
     } else {
-      ctx.ellipse(end.x, end.y, rx, ry, 0, -1.05, 1.05);
-      ctx.moveTo(end.x + Math.cos(Math.PI - 1.05) * rx, end.y + Math.sin(Math.PI - 1.05) * ry);
-      ctx.ellipse(end.x, end.y, rx, ry, 0, Math.PI - 1.05, Math.PI + 1.05);
+      for (const sign of [-1, 1]) {
+        ctx.moveTo(x + sign * size * 0.55, y - size * 0.53);
+        ctx.lineTo(x + sign * size, y);
+        ctx.lineTo(x + sign * size * 0.55, y + size * 0.53);
+      }
     }
     ctx.lineWidth = 3.7;
     ctx.strokeStyle = "rgba(18,33,28,.78)";
@@ -1013,6 +1127,7 @@ export function createArena(canvas) {
       camera = "follow",
       attract = false,
       reducedMotion = false,
+      shotGuide = state.shotGuide,
     } = options;
     const low = quality === "low";
     const dpr = Math.min(low ? 1 : 1.5, Math.max(1, window.devicePixelRatio || 1));
@@ -1022,7 +1137,7 @@ export function createArena(canvas) {
       canvas.width = w;
       canvas.height = h;
     }
-    const time = Number.isFinite(state.elapsed) ? state.elapsed : (options.time ?? 0);
+    const time = options.time ?? state.elapsed ?? 0;
     // A phone or peer can skip the exact physics tick at the bottom of the bounce.
     // Give the ball and the handler's hand that contact pose on the audible frame.
     const ball = options.floorContact ? { ...state.ball, y: BALL_RADIUS } : state.ball;
@@ -1032,6 +1147,7 @@ export function createArena(canvas) {
       lastState === state ? previous : null,
       time - lastTime,
       high || reducedMotion,
+      time,
     );
     previous = focus;
     lastState = state;
@@ -1071,21 +1187,16 @@ export function createArena(canvas) {
       ellipse(ctx, pos.x, pos.y, s * 0.25 * lightness, s * 0.073 * lightness, "rgba(35,35,27,.24)");
     }
     const selected = players.find((o) => o.p.id === state.controlled)?.p;
-    if (selected) selection(ctx, P, selected, state.shotGuide ? null : state.shotPower, attract);
-    if (
-      state.shotGuide &&
-      !attract &&
-      state.phase === "live" &&
-      state.ball?.holder === state.controlled
-    ) {
-      drawShotGuide(ctx, P, state.shotGuide);
-    }
-    const scored = state.lastEvent?.type === "score" ? state.lastEvent : null;
+    if (selected) selection(ctx, P, selected, shotGuide ? null : state.shotPower, attract);
+    const scored = recentScore(state, time);
     const age = scored ? time - scored.time : 1;
     const ripple = age >= 0 && age < 0.85 ? Math.sin(age * 26) * Math.exp(-age * 4.3) : 0;
     const flex = scored?.dunk && !reducedMotion ? ripple * 0.17 : 0;
     const dunker =
       state.lastEvent?.type === "shot" && state.lastEvent.dunk ? state.lastEvent.playerId : null;
+    const shot = state.lastEvent?.type === "shot" ? state.lastEvent : null;
+    const beat = scored ?? shot;
+    const signature = beat?.highlight;
     const entities = players.map(({ p, pos }) => ({ depth: pos.depth, p }));
     entities.push({ depth: P(dir * 12.74, 0, 0).depth, hoop: true });
     if (state.ball) {
@@ -1113,9 +1224,23 @@ export function createArena(canvas) {
           time,
           state.shotPower,
           entity.p.id === dunker,
+          entity.p.id === beat?.playerId ? signature : null,
+          entity.p.id === scored?.playerId
+            ? (scored.celebration ?? (signature === "lookAway" ? signature : null))
+            : null,
+          shot ? time - shot.time : age,
+          reducedMotion,
         );
       else if (entity.hoop) hoop(ctx, P, dir, ripple, flex);
       else showBall(ctx, P, ball);
+    }
+    if (
+      shotGuide &&
+      !attract &&
+      state.phase === "live" &&
+      state.ball?.holder === state.controlled
+    ) {
+      drawShotGuide(ctx, P, shotGuide);
     }
     if (!attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
     const call = state.playCall;

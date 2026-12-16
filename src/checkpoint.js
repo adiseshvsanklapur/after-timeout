@@ -4,7 +4,8 @@ import { canonicalFixtureId } from "./league-ids.js";
 import { normalizeDifficulty } from "./engine.js";
 
 export const STEP = 1 / 60;
-export const CHECKPOINT_KEY = "rimwake.match.v6";
+export const CHECKPOINT_KEY = "rimwake.match.v7";
+export const DIFFICULTY_CHECKPOINT_KEY = "rimwake.match.v6";
 export const SHOOTING_CHECKPOINT_KEY = "rimwake.match.v5";
 export const PRESSURE_CHECKPOINT_KEY = "rimwake.match.v4";
 export const CHEMISTRY_CHECKPOINT_KEY = "rimwake.match.v3";
@@ -24,7 +25,8 @@ const flags = [
 
 export function newTape(fixture, career) {
   return {
-    v: 6,
+    v: 7,
+    aimFrom: 0,
     difficulty: normalizeDifficulty(fixture.difficulty),
     difficultyFrom: 0,
     shootingFrom: 0,
@@ -40,6 +42,7 @@ const chemistryStart = (tape) => (tape.v >= 3 ? tape.chemistryFrom : Infinity);
 const pressureStart = (tape) => (tape.v >= 4 ? tape.pressureFrom : Infinity);
 const shootingStart = (tape) => (tape.v >= 5 ? tape.shootingFrom : Infinity);
 const difficultyStart = (tape) => (tape.v >= 6 ? tape.difficultyFrom : Infinity);
+const aimStart = (tape) => (tape.v >= 7 ? tape.aimFrom : Infinity);
 function encode(input) {
   const quantize = (n) => Math.round(100 * Math.max(-1, Math.min(1, Number(n) || 0)));
   const sample = [
@@ -95,6 +98,10 @@ export function recordStep(tape, input) {
     tape.difficulty = "medium";
     tape.v = 6;
   }
+  if (tape.v === 6) {
+    tape.aimFrom = tape.tick;
+    tape.v = 7;
+  }
   const sample = encode(input);
   const last = tape.changes.at(-1);
   if (
@@ -110,6 +117,7 @@ export function recordStep(tape, input) {
 export function readTape(storage, fixture, career) {
   return (
     readFrom(CHECKPOINT_KEY) ??
+    readFrom(DIFFICULTY_CHECKPOINT_KEY) ??
     readFrom(SHOOTING_CHECKPOINT_KEY) ??
     readFrom(PRESSURE_CHECKPOINT_KEY) ??
     readFrom(CHEMISTRY_CHECKPOINT_KEY) ??
@@ -122,7 +130,7 @@ export function readTape(storage, fixture, career) {
       const tape = JSON.parse(storage.getItem(key));
       if (
         !tape ||
-        ![1, 2, 3, 4, 5, 6].includes(tape.v) ||
+        ![1, 2, 3, 4, 5, 6, 7].includes(tape.v) ||
         typeof tape.fixture !== "string" ||
         canonicalFixtureId(tape.fixture) !== canonicalFixtureId(fixture.id) ||
         tape.revision !== career.revision ||
@@ -146,6 +154,10 @@ export function readTape(storage, fixture, career) {
             !Number.isInteger(tape.difficultyFrom) ||
             tape.difficultyFrom < tape.shootingFrom ||
             tape.difficultyFrom > tape.tick)) ||
+        (tape.v >= 7 &&
+          (!Number.isInteger(tape.aimFrom) ||
+            tape.aimFrom < tape.difficultyFrom ||
+            tape.aimFrom > tape.tick)) ||
         !Array.isArray(tape.changes) ||
         !tape.changes.length ||
         tape.changes.length > tape.tick
@@ -193,7 +205,13 @@ export function canExtend(saved, tape) {
   if (saved.tick > tape.tick) return false;
   // A change of physics inside the shared prefix is a different game even
   // when every recorded input is the same.
-  for (const boundary of [chemistryStart, pressureStart, shootingStart, difficultyStart]) {
+  for (const boundary of [
+    chemistryStart,
+    pressureStart,
+    shootingStart,
+    difficultyStart,
+    aimStart,
+  ]) {
     if (Math.min(boundary(saved), saved.tick) !== Math.min(boundary(tape), saved.tick))
       return false;
   }
@@ -222,6 +240,7 @@ export function saveTape(storage, tape) {
 export function clearTape(storage, fixtureId, revision) {
   for (const key of [
     CHECKPOINT_KEY,
+    DIFFICULTY_CHECKPOINT_KEY,
     SHOOTING_CHECKPOINT_KEY,
     PRESSURE_CHECKPOINT_KEY,
     CHEMISTRY_CHECKPOINT_KEY,
@@ -245,6 +264,7 @@ export function restoreMatch(match, tape) {
   const firstPressureTick = pressureStart(tape);
   const firstShootingTick = shootingStart(tape);
   const firstDifficultyTick = difficultyStart(tape);
+  const firstAimTick = aimStart(tape);
   match.state.difficulty = normalizeDifficulty(tape.v >= 6 ? tape.difficulty : null);
   let next = 0,
     input = {};
@@ -256,13 +276,14 @@ export function restoreMatch(match, tape) {
     }
     match.update(
       STEP,
-      t < firstDifficultyTick
+      t < firstAimTick
         ? {
             ...input,
             legacyPhysics: t < firstChemistryTick,
             legacyPressure: t < firstPressureTick,
             legacyShooting: t < firstShootingTick,
-            legacyDifficulty: true,
+            legacyDifficulty: t < firstDifficultyTick,
+            legacyAim: true,
           }
         : input,
     );

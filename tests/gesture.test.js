@@ -62,6 +62,7 @@ function controls() {
     getPossession: () => context.possession,
     getShooterId: () => context.owner,
     getShotMode: () => context.shotMode,
+    canCallPass: () => context.canCallPass === true,
   });
   const send = (surface, type, target, id, x, y, pointerType = "touch") =>
     surface.send(type, { target, button: 0, pointerId: id, clientX: x, clientY: y, pointerType });
@@ -396,4 +397,18 @@ test("a short diagonal dunk and a long almost-straight dunk keep their intended 
     );
   }
   h.inputs.destroy();
+});
+
+test("off-ball pass calls belong to the player career, and release never sends a second pass", () => {
+  const c = controls();
+  c.context.owner = null;
+  c.down(c.pass, 1, 210, 450);
+  c.up(c.pass, 1, 210, 450);
+  assert.equal(c.inputs.poll().pass, false);
+  c.context.canCallPass = true;
+  c.down(c.pass, 2, 210, 450);
+  assert.equal(c.inputs.poll().pass, true);
+  c.up(c.pass, 2, 210, 450);
+  assert.equal(c.inputs.poll().pass, false);
+  c.inputs.destroy();
 });

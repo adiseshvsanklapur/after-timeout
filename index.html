@@ -6,13 +6,13 @@
     <meta name="theme-color" content="#111a1b" />
     <meta
       name="description"
-      content="Play head-to-head basketball with a friend, manage a Rimwake franchise, or take the final possession in the daily comeback."
+      content="Aim a wing three, earn a draft pick and play the closing 45 seconds as your own guard. Play a friend, run a franchise or take the daily comeback."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Rimwake · House League Basketball" />
     <meta
       property="og:description"
-      content="Six Rimwake clubs. One fourth-quarter comeback. Move the ball, build team chemistry and give a friend your score to beat."
+      content="Nine shots at the combine decide who drafts you. Take the floor for your club and earn signature plays, from a look-away three to a 360 Eastbay."
     />
     <meta
       property="og:image"
@@ -29,6 +29,7 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="game.css" />
     <link rel="stylesheet" href="franchise.css" />
+    <link rel="stylesheet" href="combine.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -54,7 +55,16 @@
               <h1>House <em>League</em></h1>
             </div>
             <nav id="hubModes" class="modeMenu" aria-label="Play modes">
-              <a class="modeMain featuredMode" data-act="quick" href="?mode=quick">
+              <a class="modeMain featuredMode" data-act="player" href="?mode=player">
+                <span
+                  ><b>Player career</b
+                  ><small id="prospectCardText"
+                    >Take the combine. Earn your draft pick.</small
+                  ></span
+                >
+                <span class="modeArrow" aria-hidden="true">→</span>
+              </a>
+              <a class="modeMain" data-act="quick" href="?mode=quick">
                 <span><b>Quick game</b><small>Solo or head-to-head</small></span>
                 <span class="modeArrow" aria-hidden="true">→</span>
               </a>
@@ -98,7 +108,7 @@
             <canvas
               id="arena"
               tabindex="-1"
-              aria-label="Basketball court. Move with the stick or arrow keys. Pull down and release for a jumper. Swipe up and release at the rim to dunk."
+              aria-label="Basketball court. Move with the stick or arrow keys. Drag back and steer the shot target onto the rim. Lift to shoot. Swipe up and release at the rim to dunk."
             ></canvas>
             <div id="arenaCredit">
               <span class="previewLabel">Today's matchup</span>
@@ -108,7 +118,8 @@
           <div id="liveHud" hidden>
             <div class="practiceHud" id="practiceHud" hidden>
               <div class="practiceTop">
-                <span>Shootaround</span><b id="practiceLine" aria-live="polite">0 / 0 made</b>
+                <span id="practiceTitle">Shootaround</span
+                ><b id="practiceLine" aria-live="polite">0 / 0 made</b>
               </div>
               <select id="practiceSpot" aria-label="Shooting spot">
                 <option value="rim">Close jumper</option>
@@ -237,6 +248,7 @@
         hidden
         aria-label="Franchise office"
       ></section>
+      <section id="playerView" hidden aria-label="Player career"></section>
       <section id="resultsView" class="results" hidden aria-label="Final score"></section>
     </main>
     <dialog id="modal">

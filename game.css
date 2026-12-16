@@ -352,7 +352,7 @@ a {
 @media (max-width: 700px) and (orientation: portrait), (max-width: 530px) {
   #stage:not(.playing) {
     display: block;
-    --menu-preview-height: clamp(128px, calc(100svh - 386px), 378px);
+    --menu-preview-height: clamp(100px, calc(100svh - 451px), 345px);
   }
   .cover {
     width: auto;
@@ -452,6 +452,20 @@ a {
     margin-top: 6px;
   }
 }
+@media (max-height: 400px) and (min-width: 531px) and (orientation: landscape) {
+  .cover {
+    width: clamp(310px, 55vw, 410px);
+  }
+  .modeMenu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 8px;
+    background: linear-gradient(90deg, var(--ink) 45%, #111a1be6);
+  }
+  .featuredMode {
+    grid-column: 1 / -1;
+  }
+}
+
 .primary,
 .secondary,
 .utilityButton,
@@ -1766,4 +1780,34 @@ dl.controls dd {
   .practiceTop {
     padding: 0 4px;
   }
+}
+
+.signatureList {
+  list-style: none;
+  margin: 10px 0 16px;
+  padding: 0;
+}
+.signatureList li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--hud-rule);
+}
+.signatureList .signatureMark {
+  color: var(--mint);
+  font: 700 1.4rem var(--score);
+}
+.signatureList b,
+.signatureList small {
+  display: block;
+}
+.signatureList small {
+  color: var(--on-dark-muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+.playerLine {
+  font: 700 1.4rem var(--score);
 }

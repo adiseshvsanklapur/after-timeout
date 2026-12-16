@@ -1,8 +1,8 @@
 # Rimwake
 
-Down three. Forty-five seconds. You have the ball. Play five-on-five in the Rimwake House League, then give a friend the same comeback and a score to beat.
+Create a guard, shoot your way into the draft, and play the last 45 seconds for your club. Rimwake also has live five-on-five against a friend, franchise seasons and a daily comeback.
 
-**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the dunk drill](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
+**[Play Rimwake](https://adiseshvsanklapur.github.io/after-timeout/)** · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the dunk drill](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
 
 ![Backspin completes three passes and an assisted basket against Slipstream, raising team chemistry from 0 to 28](media/gameplay.webp)
 
@@ -16,20 +16,25 @@ At **100 chemistry**, a pass can travel **12% faster**. An open shot released wi
 
 ## One possession
 
-Start with a wing three in **Shootaround**. Pull the ball grip down and lift in one motion. The shooter supplies the distance. A roughly straight stroke lines up the jumper. Return your thumb to its starting point and lift to cancel.
+Start with a wing three in **Shootaround**. Pull back from the ball grip and move your thumb sideways. The dotted arc and crosshair show where the ball is headed. Pull right to move the crosshair left, and left to move it right. A mint diamond over the orange rim means the shot is centered. Lift to release. The shooter supplies the distance. Return your thumb to its starting point and lift to cancel.
 
 Within **2.15 metres** of the basket, the grip changes to **Dunk ↑**. A short upward swipe finishes with two hands, a long straight swipe throws a tomahawk, and a diagonal upward swipe goes for a reverse. Each has its own animation and call. A made three gets **BANG!**, a made two gets **CASH!**. If sound is on, each dribble thud uses the same floor contact as the visible ball.
 
-Choose **Easy**, **Medium** or **Hard** from the game menu or Quick Game. The targets are about **90%, 75% and 50%** on an ordinary open look. The ball handler’s rating, defense, chemistry and range affect the result. All three modes use the same gesture. Holding the ball in a gather gives the defense about **1.6–2.1 seconds** to take it. Shootaround lets you change difficulty and starts a fresh count for the new setting.
+Choose **Easy**, **Medium** or **Hard** from the game menu or Quick Game. The targets are about **90%, 75% and 50%** on a centered, open look. A rim-edge release lowers the odds and a clearly wide shot misses. The ball handler’s rating, defense, chemistry and range affect the result. All three modes use the same gesture. Holding the ball in a gather gives the defense about **1.6–2.1 seconds** to take it. Shootaround lets you change difficulty and starts a fresh count for the new setting.
 
 Tap Pass to find an available teammate, or flick from Pass toward a teammate while driving in a different direction. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
 
 Call **Screen** once per quarter. Watch the marked teammate plant. If the defender follows you, release the stick and pass as the screener rolls to the basket. If the defender stays home, keep the ball and turn the corner.
 
+### Signature book
+
+Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a night-night three or a power stomp. The book gives a clue for each play and records the first make. In the dunk drill, try a full 45° upward swipe for an Eastbay. A live catch at the rim opens more options. A centered catch-and-shoot three can trigger a look-away even if the shot misses.
+
 ## Game modes
 
 | Mode | What carries over |
 | --- | --- |
+| **Player career** | Create a named guard, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Your own points, assists, rebounds and defensive plays count toward XP, ranks, rating upgrades and nameplates. Each finished rep and appearance saves on this device. |
 | **Shootaround** | Choose a close jumper, elbow jumper, wing three or dunk drill. Every attempt uses the live shooting rules and the session keeps a make/attempt count. |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Challenge a friend** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the two clubs and 45-, 60-, or 90-second quarters. Tied games go to overtime. |
@@ -51,10 +56,10 @@ Play upright on a phone or use the centered portrait court on desktop. The movem
 
 | Desktop | Action |
 | --- | --- |
-| Mouse / pen | Pull down for a jumper or swipe up at the rim, then lift. Start on the ball grip or court. |
+| Mouse / pen | Pull down and steer opposite your intended shot direction, or swipe up at the rim, then lift. Start on the ball grip or court. |
 | WASD / arrows | Move relative to the camera and aim passes |
 | J | Pass or switch defender |
-| K / Space | Tap to shoot or dunk. At the rim, add Shift for a tomahawk or lateral movement for a reverse. Tap to contest on defense. |
+| K / Space | Hold and steer the shot with left/right, then release. At the rim, add Shift for a tomahawk or lateral movement for a reverse. Tap to contest on defense. |
 | L / Shift | Drive or steal with L. Hold Shift to sprint. |
 | Q | Call a high pick-and-roll |
 | P / Esc | Pause |
@@ -86,6 +91,6 @@ node --test
 - The league is a deterministic round robin followed by seeded playoffs. Club development changes ratings used on the court. See [franchise.js](src/franchise.js).
 - The browser generates dated fixtures, result images and challenges. On supported devices the share button opens the native sheet, with clipboard and manual-link fallbacks. The service worker caches the scoped game shell and leaves other sites and projects alone. See [invite.js](src/invite.js) and [sw.js](sw.js).
 
-The [league plan](LEAGUE.md) covers the clubs, chemistry rules, save migration and release checks. The [controls plan](CONTROLS.md) covers the pull-back shot design. The [product plan](GAME_PLAN.md) records the camera, original artwork and friend challenges.
+The [league plan](LEAGUE.md) covers the clubs, chemistry rules, save migration and release checks. The [controls plan](CONTROLS.md) covers the pull-back shot design. The [product plan](GAME_PLAN.md) documents the new career, signature-play triggers, release checks and next playtest.
 
 Court art, uniforms, product marks and synthesized court sounds are original to the game. Barlow Condensed is distributed under the [SIL Open Font License](fonts/OFL.txt).

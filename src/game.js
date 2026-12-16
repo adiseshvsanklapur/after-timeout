@@ -1,5 +1,7 @@
 import {
   createMatch,
+  aimShotGuide,
+  pullShotGuide,
   DIFFICULTIES,
   normalizeDifficulty,
   releaseCueFor,
@@ -29,6 +31,9 @@ import {
   FRANCHISE_SAVE_KEY,
   LEGACY_FRANCHISE_SAVE_KEY,
 } from "./franchise.js";
+import { HIGHLIGHTS } from "./highlights.js";
+import { createSignatureBook } from "./signature-book.js";
+import { createPlayerCareer } from "./combine.js";
 import { mountOffice } from "./office.js";
 import { createInputs, screenToCourt } from "./inputs.js";
 import { createAudio } from "./audio.js";
@@ -52,6 +57,7 @@ import {
   clearTape,
   canExtend,
   CHECKPOINT_KEY,
+  DIFFICULTY_CHECKPOINT_KEY,
   SHOOTING_CHECKPOINT_KEY,
   PRESSURE_CHECKPOINT_KEY,
   CHEMISTRY_CHECKPOINT_KEY,
@@ -149,12 +155,23 @@ let toastTimer = 0,
   practice = null;
 let friend = null;
 let lastCall = null;
+let finalPoseStart = null;
 let cancelRestoredGather = false;
 const dunkCalls = new Map([
   ["power", "TWO HANDS!"],
   ["tomahawk", "HAMMER!"],
   ["reverse", "REVERSE!"],
 ]);
+const book = createSignatureBook(storage);
+const playerCareer = createPlayerCareer({
+  storage,
+  getDifficulty: () => difficulty,
+  onDrill: beginCombine,
+  onGame: (fixture) => startGame({ ...fixture, type: "playerGame" }),
+  onReturn: openPlayerCareer,
+  onHome: hub,
+  onBook: openBook,
+});
 const friendLobby = createFriendLobby({
   dialog,
   teams: TEAMS,
@@ -188,6 +205,12 @@ const inputs = createInputs({
   touchRoot: el("touchControls"),
   shotSurface: el("arena"),
   getShooterId: shooterKey,
+  canCallPass: () =>
+    config?.type === "playerGame" &&
+    match?.state.phase === "live" &&
+    match.state.possession === 0 &&
+    !!match.state.ball.holder &&
+    match.state.ball.holder !== match.state.controlled,
   getShotMode: () => {
     const s = match?.state;
     const player = s?.players.find((p) => p.id === s.controlled);
@@ -253,11 +276,8 @@ function receiveFriend(room, message) {
   } else if (room.side === 0 && message.t === "input" && !room.remotePaused && !room.localPaused) {
     room.remoteControls.push(message, performance.now());
   } else if (room.side === 1 && message.t === "court" && applyCourt(match.state, message)) {
-    if (match.state.phase === "final") {
-      close();
-      consumeEvents();
-      finish();
-    } else requestDraw();
+    if (match.state.phase === "final" && modal.open) close();
+    requestDraw();
   }
 }
 function sendCourt(now) {
@@ -323,6 +343,7 @@ function showScreen(next) {
   document.body.classList.toggle("inPractice", next === "game" && !!practice);
   el("arenaView").hidden = !["hub", "game"].includes(next);
   el("franchiseView").hidden = next !== "office";
+  el("playerView").hidden = next !== "player";
   el("resultsView").hidden = next !== "results";
   el("stage").classList.toggle("playing", next === "game");
   el("cover").hidden = next !== "hub";
@@ -368,6 +389,10 @@ function hub() {
   for (let i = 0; i < 330; i++) match.update(STEP, { auto: true });
   text(el("todayMatch"), config.home.name + " vs " + config.away.name);
   updateHubDaily();
+  text(
+    el("prospectCardText"),
+    playerCareer.readSummary() || "Take the combine. Earn your draft pick.",
+  );
   text(el("careerCardTitle"), career ? "Continue " + getTeam(career).name : "Franchise");
   text(
     el("careerCardText"),
@@ -403,7 +428,8 @@ function startGame(game) {
     config = { ...config, home: game.away, away: game.home };
   }
   matchNumber++;
-  if (game.type !== "practice") practice = null;
+  finalPoseStart = null;
+  if (!["practice", "combine"].includes(game.type)) practice = null;
   tape = null;
   finalState = null;
   cancelRestoredGather = false;
@@ -418,13 +444,19 @@ function startGame(game) {
   }
   lastEvent = match.state.lastEvent?.id ?? 0;
   audio.resetDribble();
-  feedbackText = practice ? practiceTip() : "Pull down and lift to shoot.";
+  feedbackText = practice
+    ? practiceTip()
+    : game.type === "playerGame"
+      ? "You control your prospect. Call for the ball with Pass."
+      : "Pull back. Steer the crosshair onto the rim.";
   feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
   drawRequested = true;
   text(el("modeLabel"), config.label + " · " + difficultyName(config.difficulty));
   el("practiceDifficulty").value = config.difficulty;
   el("practiceHud").hidden = !practice;
+  el("practiceSpot").hidden = el("practiceDifficulty").hidden = game.type === "combine";
+  text(el("practiceTitle"), game.type === "combine" ? "Draft combine" : "Shootaround");
   el("matchScore").hidden = !!practice;
   el("screenCall").hidden = !!practice;
   el("playKeys").hidden = !!practice;
@@ -442,12 +474,52 @@ function startGame(game) {
   el("arena").focus({ preventScroll: true });
 }
 function practiceTip() {
-  if (practice.spot !== "dunk") return "Pull down and lift to shoot.";
+  if (practice.spot !== "dunk") return "Pull back. Steer the crosshair onto the rim, then lift.";
   return [
     "Swipe up and lift for a two-hand dunk.",
     "For a tomahawk, swipe straight up to full reach.",
     "For a reverse, swipe up on a diagonal.",
   ][practice.attempts % 3];
+}
+function openPlayerCareer() {
+  stopFriend();
+  close();
+  practice = null;
+  tape = null;
+  showScreen("player");
+  playerCareer.show(el("playerView"));
+}
+function beginCombine(run) {
+  practice = { spot: run.spot, makes: 0, attempts: 0, resetAt: null, feedback: "" };
+  startGame({ ...run, type: "combine" });
+}
+function openBook() {
+  const moves = Object.entries(HIGHLIGHTS);
+  const total = moves.filter(([id]) => book.has(id)).length;
+  dialog(
+    '<p class="smallCaps">House League · ' +
+      total +
+      " / " +
+      moves.length +
+      ' discovered</p><h2>Signature book</h2><p>Land a signature play to collect it on this device.</p><ul class="signatureList">' +
+      moves
+        .map(([id, move]) => {
+          const earned = book.has(id);
+          return (
+            '<li><span class="signatureMark" aria-hidden="true">' +
+            (earned ? "✓" : "◇") +
+            "</span><div><b>" +
+            escapeHtml(earned ? move.name : "Undiscovered") +
+            "</b><small>" +
+            escapeHtml(move.hint) +
+            "</small></div></li>"
+          );
+        })
+        .join("") +
+      '</ul><button class="primary" data-act="resume">' +
+      (screen === "game" ? "Return to court" : "Done") +
+      "</button>",
+  );
 }
 function beginPractice(spot = "rim", mode = difficulty) {
   practice = {
@@ -762,10 +834,13 @@ function controls() {
   checkpoint();
   const touch = coarse.matches;
   const rows = [
-    ["Pull ↓", "Pull down a little and lift in one motion. Your shooter handles the distance."],
+    [
+      "Pull ↓",
+      "Drag the ball grip back. While holding, steer the crosshair over the hoop, then lift. Range adjusts to your position.",
+    ],
     [
       "Aim",
-      "A roughly straight pull lines up the jumper. Pulling far sideways sends the shot wide.",
+      "Slide your thumb right to move the target left, or left to move it right. A mint target marks the center. A wide release follows your aim.",
     ],
     ["Cancel", "Bring your thumb back to its starting point and lift to keep the ball."],
     [
@@ -792,7 +867,7 @@ function controls() {
     rows.push(
       [
         "Keyboard",
-        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Tap K or Space to shoot. At the rim add Shift for a tomahawk or a side direction for a reverse.",
+        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Hold K or Space, steer with left or right, then release to shoot. At the rim add Shift for a tomahawk or a side direction for a reverse.",
       ],
       ["Mouse", "Drag back from the court or ball grip. P or Esc pauses."],
     );
@@ -814,6 +889,24 @@ function pause() {
       match.state.score[1] +
       " " +
       escapeHtml(config.away.fullName);
+  const prospect =
+    config.type === "playerGame"
+      ? match.state.players.find((p) => p.id === config.lockedPlayerId)
+      : null;
+  const playerStatus = prospect
+    ? "<p><b>" +
+      escapeHtml(prospect.name) +
+      (config.nameplate ? " · " + escapeHtml(config.nameplate) : "") +
+      "</b><br>" +
+      prospect.points +
+      " PTS · " +
+      prospect.assists +
+      " AST · " +
+      prospect.rebounds +
+      " REB<br>" +
+      escapeHtml(config.goal) +
+      " for +3 XP.</p>"
+    : "";
   const chemistry = match.state.chemistry;
   const chemDetails = chemistry
     ? '<details class="preferences"><summary>Team chemistry</summary>' +
@@ -840,17 +933,22 @@ function pause() {
       difficultyName(config.difficulty) +
       "</p><h2>Timeout</h2><p>" +
       line +
-      '</p><div class="buttons"><button class="primary" data-act="resume">Resume →</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
-      (practice
-        ? "Finish practice"
-        : config.type === "career"
-          ? "Save &amp; leave"
-          : "Leave game") +
+      "</p>" +
+      playerStatus +
+      '<div class="buttons"><button class="primary" data-act="resume">Resume →</button><button class="secondary" data-act="controls">Controls</button><button class="secondary" data-act="quit">' +
+      (["playerGame", "combine"].includes(config.type)
+        ? "Leave appearance"
+        : practice
+          ? "Finish practice"
+          : config.type === "career"
+            ? "Save &amp; leave"
+            : "Leave game") +
       '</button></div><details class="preferences"><summary>Game settings</summary><div class="buttons"><button class="secondary" data-act="camera" id="cameraSetting"></button><button class="secondary" data-act="sound" id="soundSetting"></button>' +
       (coarse.matches
         ? '<button class="secondary" data-act="thumbs" id="thumbSetting"></button>'
         : "") +
       '<button class="secondary" data-act="fullscreen">Fullscreen</button></div></details>' +
+      '<button class="smallLink setupLink" data-act="book">Signature book</button>' +
       chemDetails,
   );
   refreshPreferences();
@@ -864,31 +962,37 @@ function refreshPreferences() {
   if (el("soundSetting")) text(el("soundSetting"), sound ? "Sound on" : "Sound off");
 }
 function leaveDialog(target = "hub") {
+  const prospectMode = ["combine", "playerGame"].includes(config.type);
   const careerMode = config.type === "career";
   const saved = checkpoint();
   dialog(
     "<h2>Leave the floor?</h2><p>" +
-      (careerMode
-        ? saved
-          ? "Your franchise game is saved at the current possession."
-          : "This possession could not be saved. The office will show your latest available game."
-        : friend
-          ? "Leaving ends this game for both players."
-          : "This exhibition or challenge will end without a recorded result.") +
+      (prospectMode
+        ? config.type === "combine"
+          ? "Your finished attempts are recorded. Return to the combine to take the next one."
+          : "This appearance will restart from tipoff. Your completed games and draft progress are saved."
+        : careerMode
+          ? saved
+            ? "Your franchise game is saved at the current possession."
+            : "This possession could not be saved. The office will show your latest available game."
+          : friend
+            ? "Leaving ends this game for both players."
+            : "This exhibition or challenge will end without a recorded result.") +
       '</p><div class="buttons"><button class="primary" data-act="resume">Keep playing</button><button class="secondary" id="confirmLeave">' +
-      (careerMode ? "Return to office" : "Leave game") +
+      (prospectMode ? "Player career" : careerMode ? "Return to office" : "Leave game") +
       "</button></div>",
     () => {
       el("confirmLeave").onclick = () => {
         stopFriend();
         showScreen("hub");
-        if (careerMode || target === "office") office();
+        if (prospectMode || target === "player") openPlayerCareer();
+        else if (careerMode || target === "office") office();
         else hub();
       };
     },
   );
 }
-function paintTrace() {
+function paintTrace(guide) {
   const trace = el("touchTrace");
   const pull = inputs.getPullGesture();
   const pass = inputs.getPassGesture();
@@ -903,7 +1007,7 @@ function paintTrace() {
   trace.hidden = false;
   const dunk = pull?.kind === "dunk";
   trace.dataset.kind = dunk ? "dunk" : pull ? "shot" : "pass";
-  trace.dataset.aligned = String(!!pull?.armed);
+  trace.dataset.aligned = String(!!pull?.armed && (dunk || !!guide?.aligned));
   trace.style.transform = "translate(" + g.originX + "px," + g.originY + "px)";
   trace.style.setProperty("--drag-x", dx + "px");
   trace.style.setProperty("--drag-y", dy + "px");
@@ -931,7 +1035,28 @@ function drawChemistry(state) {
     text(nodes.delta, recent ? (change.delta > 0 ? "+" : "−") + Math.abs(change.delta) : "");
   }
 }
-function drawHud(now = performance.now()) {
+function currentShotGuide() {
+  const s = match.state;
+  const pull = inputs.getPullGesture();
+  if (friend?.side === 1 && pull?.kind === "jump" && shooterKey()) {
+    const p = s.players.find((player) => player.id === s.controlled);
+    return aimShotGuide(p, {
+      power: pull.armed ? Math.max(pullShotGuide().target, pull.power) : pull.power,
+      aim: pull.aim,
+    });
+  }
+  return s.shotGuide;
+}
+function shotMeterLabel(late, ready, dunk, guide, pull) {
+  if (late) return "Lift now";
+  if (!ready) return dunk ? "Swipe ↑" : "Pull ↓";
+  if (dunk) return "Lift to dunk";
+  if (!guide?.aimGrade) return "Lift to shoot";
+  if (guide.aimGrade === "center") return "On target · Lift";
+  if (pull) return guide.aimError > 0 ? "Pull right →" : "← Pull left";
+  return guide.aimError > 0 ? "Aim left ←" : "Aim right →";
+}
+function drawHud(now = performance.now(), guide = currentShotGuide()) {
   const s = match.state,
     p = s.players.find((p) => p.id === s.controlled);
   const sec = Math.max(0, Math.ceil(s.seconds - 1e-7));
@@ -953,31 +1078,47 @@ function drawHud(now = performance.now()) {
   }
   const mode = cue?.mode ?? (p && offense ? shotMode(p) : "jump");
   const dunk = offense && mode === "dunk";
-  text(el("passHint"), offense ? "Pass" : "Switch");
+  const playerLocked = config.type === "playerGame";
+  const offBall = playerLocked && offense && s.ball.holder !== s.controlled;
+  const passLabel = offBall ? "Call pass" : offense ? "Pass" : "Switch";
+  text(el("passHint"), playerLocked && !offense ? "Guard your man" : passLabel);
   text(
     el("shootHint"),
-    offense ? (dunk ? "Swipe up · dunk" : "Pull down · shoot") : "Tap grip to contest",
+    offense ? (dunk ? "Swipe up · dunk" : "Drag back · aim") : "Tap grip to contest",
   );
-  text(el("driveHint"), offense ? "Drive" : "Steal");
-  text(el("passControl"), offense ? "Pass" : "Switch");
-  const passTitle = offense ? "Tap to pass or flick toward a teammate" : "Switch defender";
+  text(el("driveHint"), offBall ? "Cut" : offense ? "Drive" : "Steal");
+  text(el("passControl"), passLabel);
+  el("passControl").hidden = playerLocked && !offense;
+  const passTitle = offBall
+    ? "Call for the ball"
+    : offense
+      ? "Tap to pass or flick toward a teammate"
+      : "Switch defender";
   if (el("passControl").title !== passTitle) el("passControl").title = passTitle;
-  text(el("driveControl"), offense ? "Drive" : "Steal");
+  text(el("driveControl"), offBall ? "Cut" : offense ? "Drive" : "Steal");
   const pressured = offense && s.shotPressure?.warning === true;
-  text(el("gripLabel"), pressured ? "Release" : dunk ? "Dunk ↑" : offense ? "Pull ↓" : "Contest");
+  text(
+    el("gripLabel"),
+    pressured ? "Release" : offBall ? "Off ball" : dunk ? "Dunk ↑" : offense ? "Aim ↓" : "Contest",
+  );
   const grip = el("shotGrip");
   const gripLabel = dunk
     ? "Swipe up and lift to dunk"
     : offense
-      ? "Pull down and lift to shoot"
+      ? "Pull back, steer the target onto the hoop and lift to shoot"
       : "Contest shot";
   if (grip.getAttribute("aria-label") !== gripLabel) grip.setAttribute("aria-label", gripLabel);
   grip.disabled = offense && !shooterKey();
   el("touchControls").dataset.defense = String(!offense);
   el("touchControls").dataset.finish = mode;
-  paintTrace();
+  paintTrace(guide);
   if (practice) {
-    text(el("practiceLine"), practice.makes + " / " + practice.attempts + " made");
+    text(
+      el("practiceLine"),
+      config.type === "combine"
+        ? config.label + " · " + config.ordinal + "/" + config.total
+        : practice.makes + " / " + practice.attempts + " made",
+    );
     const inFlight = !s.ball.holder && s.phase !== "practiceResult";
     el("practiceSpot").disabled = inFlight;
     el("practiceDifficulty").disabled = inFlight;
@@ -996,19 +1137,8 @@ function drawHud(now = performance.now()) {
     const pull = inputs.getPullGesture();
     const ready = !pull || pull.armed;
     const late = pressured || cue.phase === "late";
-    meter.dataset.phase = late ? "late" : ready ? "set" : "start";
-    text(
-      el("meterLabel"),
-      late
-        ? "Lift now"
-        : !ready
-          ? dunk
-            ? "Swipe ↑"
-            : "Pull ↓"
-          : dunk
-            ? "Lift to dunk"
-            : "Lift to shoot",
-    );
+    meter.dataset.phase = late ? "late" : ready && (!guide || guide.aligned) ? "set" : "start";
+    text(el("meterLabel"), shotMeterLabel(late, ready, dunk, guide, pull));
   }
   el("courtCall").hidden = !lastCall || s.elapsed - lastCall.time >= 1.0;
   const feedback = s.shotFeedback?.text ?? (s.elapsed < feedbackUntil ? feedbackText : "");
@@ -1020,14 +1150,25 @@ function drawHud(now = performance.now()) {
 }
 function scoringCall(event) {
   const team = event.team === 1 ? config.away : config.home;
-  const phrase = event.dunk
-    ? (dunkCalls.get(event.dunkStyle) ?? "SLAM!")
-    : event.points === 3
-      ? "BANG!"
-      : "CASH!";
+  const signature = [event.celebration, event.highlight].find(
+    (id) => typeof id === "string" && Object.hasOwn(HIGHLIGHTS, id),
+  );
+  const earned = book.record(event, config.lockedPlayerId);
+  const phrase = signature
+    ? HIGHLIGHTS[signature].call
+    : event.dunk
+      ? (dunkCalls.get(event.dunkStyle) ?? "SLAM!")
+      : event.points === 3
+        ? "BANG!"
+        : "CASH!";
   lastCall = { phrase, team: event.team, time: event.time };
   text(el("callPhrase"), phrase);
-  text(el("callCredit"), team.name + " · +" + event.points);
+  text(
+    el("callCredit"),
+    earned.length
+      ? "Added to signature book · +" + event.points
+      : team.name + " · +" + event.points,
+  );
   el("courtCall").dataset.team = event.team === 1 ? "away" : "home";
 }
 function consumeEvents() {
@@ -1044,6 +1185,8 @@ function consumeEvents() {
         }
         if (event.type === "score" || event.type === "miss" || event.type === "block") {
           if (event.type === "score") practice.makes++;
+          if (config.type === "combine")
+            playerCareer.recordDrill(config.id, event.type === "score");
           const result =
             event.type === "score" ? "Made" : event.type === "block" ? "Blocked" : "Missed";
           practice.feedback = practice.feedback ? result + " · " + practice.feedback : result;
@@ -1075,6 +1218,7 @@ function finish() {
   const s = match.state;
   finalState = { state: s, game: config };
   const won = s.score[0] > s.score[1];
+  const appearance = config.type === "playerGame" ? playerCareer.recordGame(config.id, s) : null;
   if (config.type === "career") {
     const newer = newerCareer();
     const otherProgress = readTape(storage, config, career);
@@ -1141,13 +1285,13 @@ function finish() {
         : "Your friend’s margin was " + margin + " better."
     : "";
   const primary =
-    config.type === "daily"
-      ? '<button class="primary" data-act="shareDaily">Challenge a friend ↗</button><button class="secondary" data-act="rematch">Play again</button>'
-      : config.type === "career"
-        ? '<button class="primary" data-act="franchise">Front office</button>'
-        : config.type === "friend"
-          ? '<button class="primary" data-act="newFriend">New friend game</button>'
-          : '<button class="primary" data-act="rematch">Play again</button>';
+    {
+      playerGame: '<button class="primary" data-act="player">Player career →</button>',
+      daily:
+        '<button class="primary" data-act="shareDaily">Challenge a friend ↗</button><button class="secondary" data-act="rematch">Play again</button>',
+      career: '<button class="primary" data-act="franchise">Front office</button>',
+      friend: '<button class="primary" data-act="newFriend">New friend game</button>',
+    }[config.type] ?? '<button class="primary" data-act="rematch">Play again</button>';
   el("resultsView").innerHTML =
     '<div class="screenHead"><div><p class="eyebrow">' +
     escapeHtml(config.label) +
@@ -1175,6 +1319,26 @@ function finish() {
         config.target[1] +
         ".</p>"
       : "") +
+    (appearance
+      ? '<p class="playerLine">' +
+        appearance.points +
+        " PTS · " +
+        appearance.assists +
+        " AST · " +
+        appearance.rebounds +
+        " REB</p><p>" +
+        (appearance.promoted ? "Promoted to " : "") +
+        escapeHtml(appearance.rank) +
+        " · +" +
+        appearance.xp +
+        " XP" +
+        ((appearance.earnedNameplates ?? []).length
+          ? " · Earned " + appearance.earnedNameplates.map(escapeHtml).join(" / ")
+          : "") +
+        "</p>"
+      : config.type === "playerGame"
+        ? "<p>Open Player career for the latest recorded appearance.</p>"
+        : "") +
     '<div class="buttons">' +
     primary +
     '<button class="secondary" data-act="card">Save scorecard</button><button class="secondary" data-act="hub">Game menu</button></div></div></div>' +
@@ -1185,6 +1349,35 @@ function finish() {
     teamTable(config.home, 0) +
     teamTable(config.away, 1) +
     "</div>";
+}
+function showFinalPose(now) {
+  const s = match.state;
+  if (finalPoseStart === null) {
+    const score = s.events.findLast(
+      (event) => event.type === "score" && s.elapsed - event.time < 0.18,
+    );
+    if (!score?.celebration && !score?.highlight) {
+      finish();
+      return;
+    }
+    finalPoseStart = now;
+  }
+  const elapsed = (now - finalPoseStart) / 1000;
+  if (elapsed >= 0.9) {
+    finish();
+    return;
+  }
+  const time = s.elapsed + elapsed;
+  drawHud(now);
+  arena.render(s, {
+    home: config.home,
+    away: config.away,
+    time,
+    camera,
+    reducedMotion: motion.matches,
+    quality: coarse.matches ? "low" : "high",
+  });
+  requestDraw();
 }
 function requestDraw() {
   if (framePending || document.hidden || modal.open || !["game", "hub"].includes(screen)) return;
@@ -1197,7 +1390,11 @@ function frame(now) {
   lastFrame = now;
   if (!match || document.hidden || modal.open || !["hub", "game"].includes(screen)) return;
   const playing = screen === "game";
-  if (playing && friend?.remotePaused) return;
+  if (playing && friend?.remotePaused && match.state.phase !== "final") return;
+  if (playing && finalPoseStart !== null) {
+    showFinalPose(now);
+    return;
+  }
   if (!playing && motion.matches && !drawRequested) return;
   accumulator += dt;
   if (accumulator >= STEP) {
@@ -1255,7 +1452,14 @@ function frame(now) {
   }
   if (playing) {
     consumeEvents();
-    if (practice?.resetAt != null && match.state.elapsed >= practice.resetAt) respot(practice.spot);
+    if (practice?.resetAt != null && match.state.elapsed >= practice.resetAt) {
+      if (config.type === "combine") {
+        practice.resetAt = null;
+        playerCareer.continueDrill();
+        return;
+      }
+      respot(practice.spot);
+    }
   }
   if (friend?.side === 0 && (match.state.phase === "final" || now - friend.lastSnapshot >= 32)) {
     if (!sendCourt(now) && match.state.phase === "final") {
@@ -1264,13 +1468,15 @@ function frame(now) {
     }
   }
   if (match.state.phase === "final") {
-    if (playing) finish();
+    if (playing) showFinalPose(now);
     else hub();
     return;
   }
   if (drawRequested || now - lastDraw >= (coarse.matches || !playing ? 32 : 14)) {
-    if (playing) drawHud(now);
+    const guide = playing ? currentShotGuide() : null;
+    if (playing) drawHud(now, guide);
     arena.render(match.state, {
+      shotGuide: guide,
       home: config.home,
       away: config.away,
       time: match.state.elapsed,
@@ -1288,6 +1494,8 @@ function frame(now) {
 const actions = {
   hub: () => (screen === "game" ? leaveDialog() : hub()),
   franchise: office,
+  player: openPlayerCareer,
+  book: openBook,
   practice: beginPractice,
   quick: quickMenu,
   solo: () => quick(),
@@ -1333,7 +1541,12 @@ const actions = {
       notify("Fullscreen is unavailable in this view.");
     }
   },
-  quit: () => (practice ? hub() : leaveDialog(config.type === "career" ? "office" : "hub")),
+  quit: () =>
+    ["combine", "playerGame"].includes(config.type)
+      ? leaveDialog("player")
+      : practice
+        ? hub()
+        : leaveDialog(config.type === "career" ? "office" : "hub"),
   rematch: () => {
     if (!finalState) return;
     const g = finalState.game;
@@ -1362,12 +1575,12 @@ el("hubDifficulty").addEventListener("change", (event) => {
   updateHubDaily();
 });
 el("practiceDifficulty").addEventListener("change", (event) => {
-  if (!practice) return;
+  if (config?.type !== "practice") return;
   setDifficulty(event.target.value);
   beginPractice(practice.spot);
 });
 el("practiceSpot").addEventListener("change", () => {
-  if (practice) {
+  if (config?.type === "practice") {
     practice.feedback = "";
     respot(el("practiceSpot").value);
     el("arena").focus({ preventScroll: true });
@@ -1418,6 +1631,7 @@ window.addEventListener("storage", (event) => {
       FRANCHISE_SAVE_KEY,
       LEGACY_FRANCHISE_SAVE_KEY,
       CHECKPOINT_KEY,
+      DIFFICULTY_CHECKPOINT_KEY,
       SHOOTING_CHECKPOINT_KEY,
       PRESSURE_CHECKPOINT_KEY,
       CHEMISTRY_CHECKPOINT_KEY,
@@ -1441,6 +1655,7 @@ if (location.hash.startsWith("#friend=")) {
     text(el("friendStatus"), "This invite is incomplete. Paste the full link from the host.");
 } else if (linkedDate) clutch(linkedDate === "today" ? undefined : linkedDate, true);
 else if (route.get("mode") === "quick") quickMenu();
+else if (["player", "combine"].includes(route.get("mode"))) openPlayerCareer();
 else if (route.get("mode") === "franchise") office();
 else if (route.get("mode") === "comeback") actions.playToday();
 else if (route.get("mode") === "shootaround")

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Rimwake",
   "short_name": "Rimwake",
-  "description": "Five-on-five basketball in the Rimwake House League. Build team chemistry in franchise seasons and daily comebacks.",
+  "description": "Five-on-five basketball in the Rimwake House League. Aim your shot, earn a draft pick and play your way up the rotation.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
@@ -25,6 +25,7 @@
     }
   ],
   "shortcuts": [
+    { "name": "Player career", "url": "./?mode=player" },
     { "name": "Today's comeback", "short_name": "Daily comeback", "url": "./?clutch=today" },
     { "name": "Shootaround", "url": "./?mode=shootaround" }
   ]

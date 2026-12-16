@@ -55,6 +55,7 @@ export function createInputs({
   getPossession,
   getShooterId = () => (getPossession() === 0 ? "home" : null),
   getShotMode = () => "jump",
+  canCallPass = () => false,
 }) {
   const document = touchRoot.ownerDocument;
   const win = document.defaultView;
@@ -197,7 +198,14 @@ export function createInputs({
         beginShot(e, button);
       } else if (action === "pass" && getPossession() === 0) {
         const owner = getShooterId();
-        if (owner == null || passing) return;
+        if (owner == null) {
+          if (canCallPass()) {
+            capture(e, button);
+            edges.pass = true;
+          }
+          return;
+        }
+        if (passing) return;
         if (drawing) drop(drawing.id);
         capture(e, button);
         passing = {
