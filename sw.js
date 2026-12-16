@@ -2,7 +2,7 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "05d2368a29ad0ae8";
+const RELEASE = "60d50e66da4d7ce3";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
@@ -95,22 +95,53 @@ const FILES = [
   "src/install.js",
   "src/invite.js",
 ];
-const shell = new Set(FILES.map((path) => new URL(path, SCOPE).href));
 const entry = new URL("index.html", SCOPE).href;
+// Both hosts serve the game at the scope URL. Cloudflare redirects index.html
+// there, and a redirect-followed response cannot satisfy a browser navigation.
+const shell = new Map(FILES.map((path, i) => [
+  path === "index.html" ? SCOPE : new URL(path, SCOPE).href,
+  INTEGRITIES[i],
+]));
+
+function shellRequest(url) {
+  return new Request(url, {
+    cache: "reload",
+    integrity: shell.get(url),
+    redirect: url === SCOPE ? "error" : "follow",
+  });
+}
+
+// An open match can keep the old worker active. Repair its already-verified
+// HTML in place so returning tabs can open before the new worker activates.
+async function repairRedirectedEntries() {
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(CACHE_PREFIX) || name === CACHE_NAME) continue;
+    const previous = await caches.open(name);
+    const page = await previous.match(entry);
+    if (!page?.ok || !page.redirected || page.url !== SCOPE) continue;
+    const headers = new Headers(page.headers);
+    // Fetch has already decoded the body we are storing.
+    headers.delete("Content-Encoding");
+    headers.delete("Content-Length");
+    await previous.put(entry, new Response(page.body, {
+      status: page.status,
+      statusText: page.statusText,
+      headers,
+    }));
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const store = await caches.open(CACHE_NAME);
-      await store.addAll(
-        [...shell].map(
-          (url, index) =>
-            new Request(url, {
-              cache: "reload",
-              integrity: INTEGRITIES[index],
-            }),
-        ),
-      );
+      await store.addAll([...shell.keys()].map(shellRequest));
+      try {
+        await repairRedirectedEntries();
+      } catch {
+        // The new shell is complete even if an older cache cannot be rewritten.
+        // Normal activation replaces that cache once its tabs close.
+      }
     })(),
   );
 });
@@ -136,21 +167,15 @@ self.addEventListener("fetch", (event) => {
   url.search = "";
   // One cached entry serves the home screen and every dated friend invite.
   // A missing route, cross-origin request, or unrelated same-origin app goes to the network.
-  const key =
-    request.mode === "navigate" && (url.href === SCOPE || url.href === entry)
-      ? entry
-      : shell.has(url.href)
-        ? url.href
-        : null;
-  if (!key) return;
+  const key = url.href === entry ? SCOPE : url.href;
+  if (!shell.has(key)) return;
   event.respondWith(
     (async () => {
       const store = await caches.open(CACHE_NAME);
       const cached = await store.match(key);
       if (cached) return cached;
       // An evicted cache entry may only be repaired with this release's bytes.
-      const index = [...shell].indexOf(key);
-      return fetch(new Request(key, { cache: "reload", integrity: INTEGRITIES[index] }));
+      return fetch(shellRequest(key));
     })(),
   );
 });

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import vm from "node:vm";
 import { offlineRelease } from "../scripts/offline-release.js";
 import { checkLocalBundle } from "../scripts/build-local.js";
@@ -30,7 +31,7 @@ test("opening index.html from disk loads a current classic game script", async (
   assert.ok(await checkLocalBundle(), "Rebuild the local game with npm run build:local.");
 });
 
-function worker() {
+function worker(fetcher = () => { throw Error("offline"); }) {
   const handlers = new Map(),
     stores = new Map();
   let claimed = 0;
@@ -56,6 +57,9 @@ function worker() {
         async match(key) {
           return entries.get(key);
         },
+        async put(key, response) {
+          entries.set(key, response);
+        },
       };
     },
     async keys() {
@@ -70,9 +74,9 @@ function worker() {
     caches,
     URL,
     Request,
-    fetch() {
-      throw Error("offline");
-    },
+    Response,
+    Headers,
+    fetch: fetcher,
   });
   const lifecycle = (name) =>
     new Promise((resolve, reject) =>
@@ -117,7 +121,8 @@ test("the offline bundle covers all static module imports, local styles, fonts a
   }
   for (const icon of manifest.icons) assert.ok(entries.has(new URL(icon.src, scope).href));
   // Also catch a typo or a renamed preloaded module preventing atomic installation.
-  for (const url of entries.keys()) await readFile(new URL(url.slice(scope.length), root));
+  for (const url of entries.keys())
+    await readFile(new URL(url.slice(scope.length) || "index.html", root));
 });
 
 test("shared offline navigations open the shell; external and unrelated requests pass through", async () => {
@@ -125,13 +130,57 @@ test("shared offline navigations open the shell; external and unrelated requests
   await w.lifecycle("install");
   assert.equal(
     (await w.request(scope + "?clutch=2026-12-15&beat=80-79", "navigate")).url,
-    scope + "index.html",
+    scope,
   );
   assert.equal((await w.request(scope + "src/engine.js")).url, scope + "src/engine.js");
   assert.equal(w.request(scope + "no-such-route", "navigate"), undefined);
   assert.equal(w.request("https://other.test/after-timeout/src/engine.js"), undefined);
   assert.equal(w.request("https://site.test/another-project/", "navigate"), undefined);
   assert.equal(w.request(scope + "src/engine.js", "cors", "POST"), undefined);
+});
+
+test("precache and eviction recovery fetch the canonical navigation entry without following redirects", async () => {
+  const html = await readFile(new URL("index.html", root));
+  const integrity = "sha256-" + createHash("sha256").update(html).digest("base64");
+  const w = worker((request) => request);
+  await w.lifecycle("install");
+  const entries = [...w.stores.values()][0];
+  const precached = entries.get(scope);
+  assert.equal(precached.integrity, integrity);
+  assert.equal(precached.redirect, "error");
+  assert.equal(entries.has(scope + "index.html"), false);
+  assert.equal(await w.request(scope + "index.html?mode=quick", "navigate"), precached);
+  entries.delete(scope);
+  const repaired = await w.request(scope + "?mode=quick", "navigate");
+  assert.equal(repaired.url, scope);
+  assert.equal(repaired.integrity, integrity);
+  assert.equal(repaired.redirect, "error");
+});
+
+test("install repairs the previous worker's redirected HTML while old game tabs are open", async () => {
+  const w = worker();
+  const key = scope + "index.html";
+  const old = await w.caches.open("rimwake-shell:" + scope + ":old");
+  const sibling = await w.caches.open("rimwake-shell:https://other.test/:old");
+  // Cache.addAll stores the fetched response, including the final URL and redirect flag.
+  const redirected = new Response("<h1>Previous release</h1>", {
+    headers: { "Content-Type": "text/html", "Content-Encoding": "br", "Content-Length": "99" },
+  });
+  Object.defineProperties(redirected, { redirected: { value: true }, url: { value: scope } });
+  await old.put(key, redirected);
+  await sibling.put(key, redirected);
+  const script = new Response("previous game script");
+  await old.put(scope + "src/game.js", script);
+  await w.lifecycle("install");
+  const repaired = await old.match(key);
+  assert.equal(repaired.redirected, false);
+  assert.equal(repaired.headers.get("Content-Type"), "text/html");
+  assert.equal(repaired.headers.has("Content-Encoding"), false);
+  assert.equal(repaired.headers.has("Content-Length"), false);
+  assert.equal(await repaired.text(), "<h1>Previous release</h1>");
+  assert.equal(await old.match(scope + "src/game.js"), script);
+  assert.equal(await sibling.match(key), redirected);
+  assert.equal(w.claimed(), 0);
 });
 
 test("activation cleans obsolete releases only within this game and deployment scope", async () => {
