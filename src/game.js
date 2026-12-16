@@ -1,4 +1,4 @@
-import { createMatch, pullShotGuide, viewForSide } from "./engine.js";
+import { createMatch, pullShotGuide, releaseCueFor, shotMode, viewForSide } from "./engine.js";
 import { createFriendLobby } from "./friend-lobby.js";
 import { readFriendOffer } from "./friend-link.js";
 import {
@@ -38,6 +38,7 @@ import {
   clearTape,
   canExtend,
   CHECKPOINT_KEY,
+  PRESSURE_CHECKPOINT_KEY,
   CHEMISTRY_CHECKPOINT_KEY,
   LEGACY_CHECKPOINT_KEY,
   STEP,
@@ -59,6 +60,7 @@ const practiceSpots = {
   rim: { x: 10.25, z: 0.65 },
   elbow: { x: 8.0, z: -2.45 },
   wing: { x: 5.7, z: 4.3 },
+  dunk: { x: 11.05, z: 0.25 },
 };
 let storage;
 try {
@@ -108,6 +110,13 @@ let toastTimer = 0,
   matchNumber = 0,
   practice = null;
 let friend = null;
+let lastCall = null;
+let cancelRestoredGather = false;
+const dunkCalls = new Map([
+  ["power", "TWO HANDS!"],
+  ["tomahawk", "HAMMER!"],
+  ["reverse", "REVERSE!"],
+]);
 const friendLobby = createFriendLobby({
   dialog,
   teams: TEAMS,
@@ -141,6 +150,11 @@ const inputs = createInputs({
   touchRoot: el("touchControls"),
   shotSurface: el("arena"),
   getShooterId: shooterKey,
+  getShotMode: () => {
+    const s = match?.state;
+    const player = s?.players.find((p) => p.id === s.controlled);
+    return player ? shotMode(player) : "jump";
+  },
   isActive: () => screen === "game" && !modal.open && !document.hidden && !friend?.remotePaused,
   onPause: () => pause(),
   getPossession: () => match?.state.possession ?? 0,
@@ -172,6 +186,8 @@ function setLocalTimeout(value) {
   if (!room || !!room.localPaused === value) return;
   room.localPaused = value;
   room.remoteControls.clear();
+  room.guestGather = null;
+  if (value) room.cancelRemote = true;
   room.guestSender?.clear();
   clearTimeout(room.pauseRetry);
   function send() {
@@ -186,6 +202,8 @@ function receiveFriend(room, message) {
   if (message.t === "pause" && typeof message.value === "boolean") {
     room.remotePaused = message.value;
     room.remoteControls.clear();
+    room.guestGather = null;
+    if (message.value) room.cancelRemote = true;
     room.guestSender?.clear();
     inputs.clear();
     screenRequested = false;
@@ -214,6 +232,17 @@ function sendCourt(now) {
   return sent;
 }
 function sendGuestControls(input, now) {
+  const owner = shooterKey();
+  if (owner && !input.cancelShot && (input.pullShot?.phase === "aim" || input.shoot)) {
+    if (friend.guestGather?.owner !== owner) {
+      const player = match.state.players.find((p) => p.id === match.state.controlled);
+      friend.guestGather = {
+        owner,
+        mode: input.pullShot ? (input.pullShot.kind ?? "jump") : shotMode(player),
+        start: now,
+      };
+    }
+  } else friend.guestGather = null;
   friend.guestSender.update(input, match.state, now);
 }
 function setSound() {
@@ -248,6 +277,8 @@ modal.addEventListener("cancel", (event) => {
 el("modalClose").addEventListener("click", close);
 function showScreen(next) {
   screen = next;
+  lastCall = null;
+  el("courtCall").hidden = true;
   document.body.classList.toggle("inGame", next === "game");
   document.body.classList.toggle("inPractice", next === "game" && !!practice);
   el("arenaView").hidden = !["hub", "game"].includes(next);
@@ -324,14 +355,20 @@ function startGame(game) {
   if (game.type !== "practice") practice = null;
   tape = null;
   finalState = null;
+  cancelRestoredGather = false;
   if (game.type === "career") {
     const saved = readTape(storage, game, career);
     tape = saved ?? newTape(game, career);
-    if (saved) restoreMatch(match, saved);
+    if (saved) {
+      restoreMatch(match, saved);
+      // The original finger or key no longer owns this resumed possession.
+      // Record its cancellation in the first new tick so future resumes replay it.
+      cancelRestoredGather = match.state.shotPower != null;
+    }
   }
   lastEvent = match.state.lastEvent?.id ?? 0;
   lastBounce = match.state.elapsed;
-  feedbackText = "Drag the ball down to the notch, then lift.";
+  feedbackText = practice ? practiceTip() : "Pull to the notch. Lift in the mint band.";
   feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
   drawRequested = true;
@@ -353,8 +390,22 @@ function startGame(game) {
   drawHud();
   el("arena").focus({ preventScroll: true });
 }
-function beginPractice() {
-  practice = { spot: "rim", makes: 0, attempts: 0, resetAt: null, feedback: "" };
+function practiceTip() {
+  if (practice.spot !== "dunk") return "Pull to the notch. Lift in the mint band.";
+  return [
+    "Swipe up and lift in the band for a two-hand dunk.",
+    "For a tomahawk, swipe straight up to full reach.",
+    "For a reverse, swipe up on a diagonal.",
+  ][practice.attempts % 3];
+}
+function beginPractice(spot = "rim") {
+  practice = {
+    spot: Object.hasOwn(practiceSpots, spot) ? spot : "rim",
+    makes: 0,
+    attempts: 0,
+    resetAt: null,
+    feedback: "",
+  };
   el("practiceSpot").value = practice.spot;
   const { home, away } = dailyFixture(undefined, TEAMS);
   startGame({
@@ -376,8 +427,10 @@ function respot(spot) {
   matchNumber++;
   lastEvent = match.state.lastEvent?.id ?? 0;
   lastBounce = match.state.elapsed;
-  feedbackText = practice.feedback || "Drag the ball down to the notch, then lift.";
-  feedbackUntil = match.state.elapsed + 3;
+  lastCall = null;
+  el("courtCall").hidden = true;
+  feedbackText = practiceTip();
+  feedbackUntil = match.state.elapsed + 4;
   drawRequested = true;
   drawHud();
 }
@@ -618,7 +671,7 @@ function controls() {
   const rows = [
     [
       "Pull ↓",
-      "Start on the ball grip. Drag down to the notch, then lift. A deeper shot needs a longer pull.",
+      "Drag down to the notch for distance. As the release marker crosses the mint band, lift. Deep shots have a shorter release window.",
     ],
     [
       "Aim",
@@ -626,8 +679,12 @@ function controls() {
     ],
     ["Cancel", "Bring your thumb back to its starting point and lift to keep the ball."],
     [
+      "Dunk ↑",
+      "When the grip reads Dunk ↑, swipe up and lift in the band. A controlled straight swipe gives a two-hand finish. For a tomahawk, reach full extension. Swipe diagonally for a reverse.",
+    ],
+    [
       "Pressure",
-      "In a match, release when you see ‘Release now’. A close defender can strip a long gather. Take your time in Shootaround.",
+      "‘Release now’ means the defense is about to force a turnover. The best timing is earlier, in the mint band. In Shootaround you can hold without losing the ball.",
     ],
     [
       "Pass",
@@ -645,7 +702,7 @@ function controls() {
     rows.push(
       [
         "Keyboard",
-        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Hold K or Space for a timed shot.",
+        "WASD or arrows move. J passes or switches, L drives or challenges, Shift sprints, Q calls a screen. Hold K or Space and release in the band. At the rim add Shift for a tomahawk or a side direction for a reverse.",
       ],
       ["Mouse", "Drag back from the court or ball grip. P or Esc pauses."],
     );
@@ -752,8 +809,9 @@ function paintTrace(profile) {
   const dx = g.x - g.originX,
     dy = g.y - g.originY;
   trace.hidden = false;
-  trace.dataset.kind = pull ? "shot" : "pass";
-  trace.dataset.aligned = String(!!match.state.shotGuide?.aligned);
+  const dunk = pull?.kind === "dunk";
+  trace.dataset.kind = dunk ? "dunk" : pull ? "shot" : "pass";
+  trace.dataset.aligned = String(dunk ? pull.power >= 0.65 : !!match.state.shotGuide?.aligned);
   trace.style.transform = "translate(" + g.originX + "px," + g.originY + "px)";
   trace.style.setProperty("--drag-x", dx + "px");
   trace.style.setProperty("--drag-y", dy + "px");
@@ -761,7 +819,10 @@ function paintTrace(profile) {
   trace.style.setProperty("--line-rotation", -Math.atan2(dx, dy) + "rad");
   if (pull) {
     trace.style.setProperty("--travel", g.travel + "px");
-    trace.style.setProperty("--target-y", (profile?.target ?? 0.6) * g.travel + "px");
+    trace.style.setProperty(
+      "--target-y",
+      (dunk ? -0.85 : (profile?.target ?? 0.6)) * g.travel + "px",
+    );
   }
 }
 const chemMeters = ["home", "away"].map((side) => ({
@@ -785,7 +846,7 @@ function drawChemistry(state) {
     text(nodes.delta, recent ? (change.delta > 0 ? "+" : "−") + Math.abs(change.delta) : "");
   }
 }
-function drawHud() {
+function drawHud(now = performance.now()) {
   const s = match.state,
     p = s.players.find((p) => p.id === s.controlled);
   const sec = Math.max(0, Math.ceil(s.seconds - 1e-7));
@@ -797,23 +858,41 @@ function drawHud() {
   drawChemistry(s);
   text(el("athleteName"), p ? "#" + p.number + " " + p.name : "—");
   const offense = s.possession === 0;
+  let cue = offense ? s.releaseCue : null;
+  if (friend?.side === 1) {
+    const gather = friend.guestGather;
+    cue =
+      gather && gather.owner === shooterKey() && p
+        ? releaseCueFor(p, gather.mode, Math.max(0, (now - gather.start) / 1000))
+        : null;
+  }
+  const mode = cue?.mode ?? (p && offense ? shotMode(p) : "jump");
+  const dunk = offense && mode === "dunk";
   text(el("passHint"), offense ? "Pass" : "Switch");
-  text(el("shootHint"), offense ? "Drag back & release" : "Tap grip to contest");
+  text(
+    el("shootHint"),
+    offense ? (dunk ? "Swipe up · dunk" : "Pull down · shoot") : "Tap grip to contest",
+  );
   text(el("driveHint"), offense ? "Drive" : "Steal");
   text(el("passControl"), offense ? "Pass" : "Switch");
   const passTitle = offense ? "Tap to pass or flick toward a teammate" : "Switch defender";
   if (el("passControl").title !== passTitle) el("passControl").title = passTitle;
   text(el("driveControl"), offense ? "Drive" : "Steal");
   const pressured = offense && s.shotPressure?.warning === true;
-  text(el("gripLabel"), pressured ? "Release" : offense ? "Pull ↓" : "Contest");
+  text(el("gripLabel"), pressured ? "Release" : dunk ? "Dunk ↑" : offense ? "Pull ↓" : "Contest");
   const grip = el("shotGrip");
-  const gripLabel = offense ? "Pull down and release to shoot" : "Contest shot";
+  const gripLabel = dunk
+    ? "Swipe up and release in the band to dunk"
+    : offense
+      ? "Pull down and release in the band to shoot"
+      : "Contest shot";
   if (grip.getAttribute("aria-label") !== gripLabel) grip.setAttribute("aria-label", gripLabel);
   grip.disabled = offense && !shooterKey();
   el("touchControls").dataset.defense = String(!offense);
+  el("touchControls").dataset.finish = mode;
   const profile = p && offense ? pullShotGuide(p) : null;
   if (profile) {
-    const pct = (profile.target * 100).toFixed(1) + "%";
+    const pct = (dunk ? 85 : profile.target * 100).toFixed(1) + "%";
     const style = el("touchControls").style;
     if (style.getPropertyValue("--target-pct") !== pct) style.setProperty("--target-pct", pct);
   }
@@ -830,12 +909,45 @@ function drawHud() {
     el("screenLabel"),
     { setting: "Setting", screen: "Set", roll: "Rolling", used: "Used" }[stage] ?? "Screen",
   );
-  el("meter").hidden = !offense || s.shotPower === null || !!s.shotGuide;
-  if (s.shotPower !== null)
-    el("meter").querySelector(".rail b").style.left = s.shotPower * 100 + "%";
+  const meter = el("meter");
+  meter.hidden = !cue;
+  if (cue) {
+    meter.dataset.phase = cue.phase;
+    text(
+      el("meterLabel"),
+      cue.phase === "set"
+        ? dunk
+          ? "Finish!"
+          : "Lift!"
+        : cue.phase === "late"
+          ? "Late"
+          : dunk
+            ? "Takeoff"
+            : "Rise",
+    );
+    el("releaseMarker").style.left = (100 * cue.progress).toFixed(1) + "%";
+    el("releaseBand").style.left = (100 * cue.start).toFixed(1) + "%";
+    el("releaseBand").style.width = (100 * (cue.end - cue.start)).toFixed(1) + "%";
+  }
+  el("courtCall").hidden = !lastCall || s.elapsed - lastCall.time >= 1.0;
   const feedback = s.shotFeedback?.text ?? (s.elapsed < feedbackUntil ? feedbackText : "");
   el("feedback").classList.toggle("underPressure", pressured);
-  text(el("feedback"), pressured ? "Release now" : s.shotGuide && offense ? "" : feedback);
+  text(
+    el("feedback"),
+    pressured ? "Release now" : cue ? "" : practice?.resetAt != null ? practice.feedback : feedback,
+  );
+}
+function scoringCall(event) {
+  const team = event.team === 1 ? config.away : config.home;
+  const phrase = event.dunk
+    ? (dunkCalls.get(event.dunkStyle) ?? "SLAM!")
+    : event.points === 3
+      ? "BANG!"
+      : "CASH!";
+  lastCall = { phrase, team: event.team, time: event.time };
+  text(el("callPhrase"), phrase);
+  text(el("callCredit"), team.name + " · +" + event.points);
+  el("courtCall").dataset.team = event.team === 1 ? "away" : "home";
 }
 function consumeEvents() {
   const s = match.state;
@@ -843,16 +955,18 @@ function consumeEvents() {
     for (const event of s.events) {
       if (event.id <= lastEvent) continue;
       audio.event(event);
+      if (event.type === "score") scoringCall(event);
       if (practice) {
         if (event.type === "shot") {
           practice.attempts++;
           practice.feedback = event.release ?? "";
         }
-        if (event.type === "score" || event.type === "miss") {
+        if (event.type === "score" || event.type === "miss" || event.type === "block") {
           if (event.type === "score") practice.makes++;
-          const result = event.type === "score" ? "Made" : "Missed";
+          const result =
+            event.type === "score" ? "Made" : event.type === "block" ? "Blocked" : "Missed";
           practice.feedback = practice.feedback ? result + " · " + practice.feedback : result;
-          practice.resetAt = s.elapsed + 0.85;
+          practice.resetAt = s.elapsed + 1.05;
         }
       }
       if (
@@ -875,7 +989,13 @@ function consumeEvents() {
     }
     lastEvent = s.lastEvent.id;
   }
-  if (s.ball.holder && s.phase === "live" && s.elapsed - lastBounce > 0.56) {
+  if (
+    s.ball.holder &&
+    s.phase === "live" &&
+    s.shotPower == null &&
+    !s.releaseCue &&
+    s.elapsed - lastBounce > 0.56
+  ) {
     audio.dribble();
     lastBounce = s.elapsed;
   }
@@ -908,6 +1028,8 @@ function finish() {
     const keys = Object.keys(records).sort().slice(-40);
     saveSetting(dailyLogKey, Object.fromEntries(keys.map((k) => [k, records[k]])));
   }
+  const closingCall =
+    lastCall?.team === (won ? 0 : 1) && s.elapsed - lastCall.time < 0.85 ? lastCall.phrase : "";
   showScreen("results");
   function teamTable(team, i) {
     const rows = s.players
@@ -962,7 +1084,9 @@ function finish() {
     escapeHtml(config.label) +
     " · Final</p><h1>" +
     escapeHtml(won ? config.home.name : config.away.name) +
-    ' wins</h1><div class="resultScore">' +
+    " wins</h1>" +
+    (closingCall ? '<span class="finalCall">' + escapeHtml(closingCall) + "</span>" : "") +
+    '<div class="resultScore">' +
     s.score[0] +
     " – " +
     s.score[1] +
@@ -1018,9 +1142,18 @@ function frame(now) {
     }
     while (accumulator + 1e-9 >= STEP) {
       if (input.pullShot && owner !== shooterKey()) input = { ...input, pullShot: undefined };
+      if (cancelRestoredGather) {
+        input = { ...input, cancelShot: true, shoot: false, pullShot: undefined };
+        cancelRestoredGather = false;
+      }
       const worldInput = playing ? screenToCourt(input, match.state.possession) : input;
       const control = playing && tape ? recordStep(tape, worldInput) : worldInput;
-      match.update(STEP, control, friend?.remoteControls.read(match.state, now));
+      const remote = friend?.remoteControls.read(match.state, now);
+      if (friend?.cancelRemote) {
+        remote.cancelShot = true;
+        friend.cancelRemote = false;
+      }
+      match.update(STEP, control, remote);
       accumulator -= STEP;
       if (playing && tape && tape.tick % 360 === 0) checkpoint();
       if (match.state.phase === "final") break;
@@ -1031,6 +1164,7 @@ function frame(now) {
         input.screen ||
         input.steal ||
         input.contest ||
+        input.cancelShot ||
         input.pullShot?.phase === "release"
       ) {
         input = {
@@ -1042,6 +1176,7 @@ function frame(now) {
           screen: false,
           steal: false,
           contest: false,
+          cancelShot: false,
           pullShot: input.pullShot?.phase === "aim" ? input.pullShot : undefined,
         };
       }
@@ -1063,7 +1198,7 @@ function frame(now) {
     return;
   }
   if (drawRequested || now - lastDraw >= (coarse.matches || !playing ? 32 : 14)) {
-    if (playing) drawHud();
+    if (playing) drawHud(now);
     arena.render(match.state, {
       home: config.home,
       away: config.away,
@@ -1110,10 +1245,10 @@ const actions = {
     refreshPreferences();
   },
   sound: () => {
-    unlock();
     sound = !sound;
     saveSetting("after-timeout.sound", sound);
     setSound();
+    if (sound) unlock();
     refreshPreferences();
   },
   fullscreen: async () => {
@@ -1156,8 +1291,14 @@ el("practiceSpot").addEventListener("change", () => {
     respot(el("practiceSpot").value);
   }
 });
-el("arena").addEventListener("pointerdown", unlock, { once: true });
-el("touchControls").addEventListener("pointerdown", unlock, { once: true });
+for (const type of ["pointerup", "keydown"])
+  document.addEventListener(
+    type,
+    () => {
+      if (screen === "game" && sound) unlock();
+    },
+    { capture: true, passive: true },
+  );
 el("screenCall").addEventListener("click", () => {
   if (screen === "game" && !modal.open) {
     screenRequested = true;
@@ -1195,6 +1336,7 @@ window.addEventListener("storage", (event) => {
       FRANCHISE_SAVE_KEY,
       LEGACY_FRANCHISE_SAVE_KEY,
       CHECKPOINT_KEY,
+      PRESSURE_CHECKPOINT_KEY,
       CHEMISTRY_CHECKPOINT_KEY,
       LEGACY_CHECKPOINT_KEY,
     ].includes(event.key) &&
@@ -1218,4 +1360,4 @@ if (location.hash.startsWith("#friend=")) {
 else if (route.get("mode") === "quick") quickMenu();
 else if (route.get("mode") === "franchise") office();
 else if (route.get("mode") === "comeback") actions.playToday();
-else if (route.get("mode") === "shootaround") beginPractice();
+else if (route.get("mode") === "shootaround") beginPractice(route.get("spot") ?? "rim");

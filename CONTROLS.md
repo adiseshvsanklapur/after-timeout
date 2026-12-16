@@ -1,4 +1,19 @@
-# Rimwake · Portrait controls revamp
+# Rimwake · Shooting and portrait controls
+
+## Shooting revamp, version 0.6
+
+| Work | Design and release check |
+| --- | --- |
+| Jump shot | Keep pull length and aim. Show one rise and a brief release band. Roll every three on the seeded simulation. Compare identical fixtures while varying only distance, timing, pressure or the athlete’s rating. Run the same attempts in practice and matches. |
+| Dunk | Lock the shot type when the gather starts. At the rim switch the grip to an upward swipe. Give the two-hand, tomahawk and reverse different inputs, body poses and ball paths. Test a late release, a well-timed contest and a simultaneous release/contest from both ends. |
+| Feedback | Show the release cue during the gather and a short scoring call after the official basket. Synthesize separate release, rim, swish, block and dunk sounds. Test muted play, first-gesture audio activation and overlapping sounds. |
+| Delivery | Use the same rules for live and practice play. Check catch ownership through a pause or turnover, the guest’s release under network stalls, and replay of already-saved possessions. Play through the public web, local file and cached offline entries. |
+
+**Balance sample.** At 7.05 metres, Nico Lin (78 shooting) made 672 of 1,200 open, well-timed threes across independent seeds. Rushing the same shot yielded 345 makes, and a late release yielded 445. From 9.9 metres, clean attempts yielded 510. Those counts describe this player and setup. Other ratings and defenders change the odds.
+
+**Practice the finish.** A moderate straight upward swipe selects two hands. Full upward extension and a timely lift earn a tomahawk. A diagonal swipe and timely lift earn a reverse. The HUD keeps the reach target separate from the timing marker. [Play the dunk drill](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk).
+
+The sections below record the earlier portrait control design and its original release checks.
 
 ## What a possession should feel like
 

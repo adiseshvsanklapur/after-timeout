@@ -10,6 +10,7 @@ import {
   restoreMatch,
   clearTape,
   CHECKPOINT_KEY,
+  PRESSURE_CHECKPOINT_KEY,
   CHEMISTRY_CHECKPOINT_KEY,
   LEGACY_CHECKPOINT_KEY,
   STEP,
@@ -113,7 +114,7 @@ test("a v1 taped match resumes, accepts pull input, and restores the analog flig
   live.update(STEP, recordStep(tape, { pullShot: { phase: "release", power: 0.808, aim: -0.06 } }));
   assert.equal(live.state.lastEvent.type, "shot");
   assert.equal(live.state.lastEvent.power, 0.81);
-  assert.equal(tape.v, 4);
+  assert.equal(tape.v, 5);
   assert.equal(tape.chemistryFrom, old.tick);
   assert.deepEqual(tape.changes[0], old.changes[0]);
   assert.ok(saveTape(store, tape));
@@ -167,7 +168,7 @@ test("defensive edges upgrade a legacy tape and replay contest and steal distinc
     assert.equal(delivered.steal, !!inputs.steal);
     live.update(STEP, delivered);
   }
-  assert.equal(tape.v, 4);
+  assert.equal(tape.v, 5);
   assert.equal(tape.chemistryFrom, 0);
   assert.ok(tape.changes.some((row) => row[3] === 64));
   assert.ok(tape.changes.some((row) => row[3] === 128));
@@ -292,7 +293,7 @@ test("a v3 save with an extended shot gather resumes its exact ball and chemistr
   assert.equal(match.state.shotPressure, null);
   const input = { pullShot: { phase: "aim", power: 0.67, aim: 0 } };
   match.update(STEP, recordStep(tape, input));
-  assert.equal(tape.v, 4);
+  assert.equal(tape.v, 5);
   assert.equal(tape.chemistryFrom, 0);
   assert.equal(tape.pressureFrom, old.tick);
   assert.ok(match.state.shotPressure.remaining > 1.5);
@@ -303,7 +304,91 @@ test("a v3 save with an extended shot gather resumes its exact ball and chemistr
   assert.equal(saveTape(storage, { ...tape, pressureFrom: 0 }), false);
   // An older tab can still write to v3, but cannot rewind the upgraded match.
   values.set(CHEMISTRY_CHECKPOINT_KEY, JSON.stringify({ ...old, tick: old.tick + 10 }));
-  assert.equal(readTape(storage, fixture, career).v, 4);
+  assert.equal(readTape(storage, fixture, career).v, 5);
   clearTape(storage, fixture.id, career.revision);
   assert.equal(values.size, 0);
+});
+
+test("a shipped v4 season keeps its original probabilities and moves to v5 on its next input", () => {
+  const career = createFranchise("backspin", 127),
+    fixture = nextFixture(career);
+  const old = {
+    v: 4,
+    pressureFrom: 0,
+    chemistryFrom: 0,
+    tick: 4500,
+    revision: career.revision,
+    fixture: fixture.id,
+    changes: [],
+  };
+  for (let t = 0; t < old.tick; t++) {
+    const beat = t % 220;
+    const row = [beat < 110 ? 100 : 0, 0, beat === 33 ? 2 : 0];
+    if (beat >= 111 && beat <= 148) row.push(beat === 148 ? 2 : 1, 62, 0);
+    const prior = old.changes.at(-1)?.slice(1);
+    if (JSON.stringify(row) !== JSON.stringify(prior)) old.changes.push([t, ...row]);
+  }
+  const map = new Map([[PRESSURE_CHECKPOINT_KEY, JSON.stringify(old)]]);
+  const storage = {
+    getItem: (k) => map.get(k),
+    setItem: (k, v) => map.set(k, v),
+    removeItem: (k) => map.delete(k),
+  };
+  const tape = readTape(storage, fixture, career),
+    m = createMatch(fixture);
+  restoreMatch(m, tape);
+  const s = m.state;
+  // Recorded with the published v0.5 build and its original seeded roll stream.
+  assert.deepEqual(s.score, [2, 6]);
+  assert.equal(s.catchId, 32);
+  assert.equal(s.seconds, 50.00000000000057);
+  assert.deepEqual(s.ball, {
+    x: 1.782454938655614,
+    y: 1.0132982529173624,
+    z: -0.871117901462503,
+    holder: "1:crosscut-24",
+  });
+  assert.deepEqual(
+    s.teamStats.map((t) => [t.fga, t.fgm]),
+    [
+      [10, 1],
+      [9, 3],
+    ],
+  );
+  assert.deepEqual(
+    s.chemistry.map((c) => c.value),
+    [36, 12],
+  );
+  m.update(STEP, recordStep(tape, {}));
+  assert.equal(tape.shootingFrom, 4500);
+  assert.ok(saveTape(storage, tape));
+  assert.equal(saveTape(storage, { ...tape, shootingFrom: 0 }), false);
+  const again = createMatch(fixture);
+  restoreMatch(again, readTape(storage, fixture, career));
+  assert.deepEqual(again.state, m.state);
+  clearTape(storage, fixture.id, career.revision);
+  assert.equal(map.size, 0);
+});
+
+test("v5 records explicit upward gathers, keyboard cancellation, and a resulting named finish", () => {
+  const career = createFranchise("crosscut", 42),
+    fixture = { ...nextFixture(career), practiceSpot: { x: 11, z: 0.2 } };
+  const m = createMatch(fixture),
+    tape = newTape(fixture, career);
+  m.update(STEP, recordStep(tape, { shoot: true }));
+  m.update(STEP, recordStep(tape, { cancelShot: true }));
+  const pull = { kind: "dunk", power: 0.92, aim: 0.02 };
+  for (let i = 0; i < 27; i++)
+    m.update(STEP, recordStep(tape, { pullShot: { ...pull, phase: "aim" } }));
+  m.update(STEP, recordStep(tape, { pullShot: { ...pull, phase: "release" } }));
+  for (let i = 0; i < 8; i++) m.update(STEP, recordStep(tape, {}));
+  assert.equal(m.state.players[0].anim, "dunkTomahawk");
+  assert.equal(m.state.players[0].fga, 1);
+  let raw = JSON.stringify(tape);
+  const storage = { getItem: (k) => (k === CHECKPOINT_KEY ? raw : null) };
+  const replay = createMatch(fixture);
+  restoreMatch(replay, readTape(storage, fixture, career));
+  assert.deepEqual(replay.state, m.state);
+  raw = JSON.stringify({ ...tape, shootingFrom: 30 });
+  assert.equal(readTape(storage, fixture, career), null);
 });

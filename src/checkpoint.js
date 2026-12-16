@@ -3,15 +3,27 @@
 import { canonicalFixtureId } from "./league-ids.js";
 
 export const STEP = 1 / 60;
-export const CHECKPOINT_KEY = "rimwake.match.v4";
+export const CHECKPOINT_KEY = "rimwake.match.v5";
+export const PRESSURE_CHECKPOINT_KEY = "rimwake.match.v4";
 export const CHEMISTRY_CHECKPOINT_KEY = "rimwake.match.v3";
 export const LEGACY_CHECKPOINT_KEY = "after-timeout.match.v1";
 const LIMIT = 60 * 60 * 30;
-const flags = ["shoot", "pass", "action", "switch", "sprint", "screen", "contest", "steal"];
+const flags = [
+  "shoot",
+  "pass",
+  "action",
+  "switch",
+  "sprint",
+  "screen",
+  "contest",
+  "steal",
+  "cancelShot",
+];
 
 export function newTape(fixture, career) {
   return {
-    v: 4,
+    v: 5,
+    shootingFrom: 0,
     pressureFrom: 0,
     chemistryFrom: 0,
     fixture: fixture.id,
@@ -22,6 +34,7 @@ export function newTape(fixture, career) {
 }
 const chemistryStart = (tape) => (tape.v >= 3 ? tape.chemistryFrom : Infinity);
 const pressureStart = (tape) => (tape.v >= 4 ? tape.pressureFrom : Infinity);
+const shootingStart = (tape) => (tape.v >= 5 ? tape.shootingFrom : Infinity);
 function encode(input) {
   const quantize = (n) => Math.round(100 * Math.max(-1, Math.min(1, Number(n) || 0)));
   const sample = [
@@ -37,7 +50,7 @@ function encode(input) {
     Number.isFinite(pull.aim)
   ) {
     sample.push(
-      pull.phase === "aim" ? 1 : 2,
+      (pull.phase === "aim" ? 1 : 2) + (pull.kind === "dunk" ? 2 : 0),
       Math.max(0, quantize(pull.power)),
       quantize(pull.aim),
     );
@@ -51,7 +64,8 @@ function decode(x, z, bits, phase, power, aim) {
   });
   if (phase)
     result.pullShot = {
-      phase: phase === 1 ? "aim" : "release",
+      phase: phase % 2 === 1 ? "aim" : "release",
+      ...(phase > 2 ? { kind: "dunk" } : {}),
       power: power / 100,
       aim: aim / 100,
     };
@@ -66,6 +80,10 @@ export function recordStep(tape, input) {
   if (tape.v === 3) {
     tape.pressureFrom = tape.tick;
     tape.v = 4;
+  }
+  if (tape.v === 4) {
+    tape.shootingFrom = tape.tick;
+    tape.v = 5;
   }
   const sample = encode(input);
   const last = tape.changes.at(-1);
@@ -82,6 +100,7 @@ export function recordStep(tape, input) {
 export function readTape(storage, fixture, career) {
   return (
     readFrom(CHECKPOINT_KEY) ??
+    readFrom(PRESSURE_CHECKPOINT_KEY) ??
     readFrom(CHEMISTRY_CHECKPOINT_KEY) ??
     readFrom(LEGACY_CHECKPOINT_KEY)
   );
@@ -92,7 +111,7 @@ export function readTape(storage, fixture, career) {
       const tape = JSON.parse(storage.getItem(key));
       if (
         !tape ||
-        ![1, 2, 3, 4].includes(tape.v) ||
+        ![1, 2, 3, 4, 5].includes(tape.v) ||
         typeof tape.fixture !== "string" ||
         canonicalFixtureId(tape.fixture) !== canonicalFixtureId(fixture.id) ||
         tape.revision !== career.revision ||
@@ -107,6 +126,10 @@ export function readTape(storage, fixture, career) {
           (!Number.isInteger(tape.pressureFrom) ||
             tape.pressureFrom < tape.chemistryFrom ||
             tape.pressureFrom > tape.tick)) ||
+        (tape.v >= 5 &&
+          (!Number.isInteger(tape.shootingFrom) ||
+            tape.shootingFrom < tape.pressureFrom ||
+            tape.shootingFrom > tape.tick)) ||
         !Array.isArray(tape.changes) ||
         !tape.changes.length ||
         tape.changes.length > tape.tick
@@ -123,7 +146,11 @@ export function readTape(storage, fixture, career) {
         const [t, x, z, bits, phase, power, aim] = row;
         if (
           row.length === 7 &&
-          ((phase !== 1 && phase !== 2) || power < 0 || power > 100 || Math.abs(aim) > 100)
+          (phase < 1 ||
+            phase > (tape.v >= 5 && t >= tape.shootingFrom ? 4 : 2) ||
+            power < 0 ||
+            power > 100 ||
+            Math.abs(aim) > 100)
         )
           return null;
         if (
@@ -132,7 +159,7 @@ export function readTape(storage, fixture, career) {
           Math.abs(x) > 100 ||
           Math.abs(z) > 100 ||
           bits < 0 ||
-          bits > (tape.v === 1 ? 63 : 255)
+          bits > (tape.v === 1 ? 63 : tape.v >= 5 && t >= tape.shootingFrom ? 511 : 255)
         )
           return null;
         previous = t;
@@ -150,7 +177,7 @@ export function canExtend(saved, tape) {
   if (saved.tick > tape.tick) return false;
   // A change of physics inside the shared prefix is a different game even
   // when every recorded input is the same.
-  for (const boundary of [chemistryStart, pressureStart]) {
+  for (const boundary of [chemistryStart, pressureStart, shootingStart]) {
     if (Math.min(boundary(saved), saved.tick) !== Math.min(boundary(tape), saved.tick))
       return false;
   }
@@ -176,7 +203,12 @@ export function saveTape(storage, tape) {
   }
 }
 export function clearTape(storage, fixtureId, revision) {
-  for (const key of [CHECKPOINT_KEY, CHEMISTRY_CHECKPOINT_KEY, LEGACY_CHECKPOINT_KEY]) {
+  for (const key of [
+    CHECKPOINT_KEY,
+    PRESSURE_CHECKPOINT_KEY,
+    CHEMISTRY_CHECKPOINT_KEY,
+    LEGACY_CHECKPOINT_KEY,
+  ]) {
     try {
       const saved = JSON.parse(storage.getItem(key));
       if (
@@ -193,6 +225,7 @@ export function clearTape(storage, fixtureId, revision) {
 export function restoreMatch(match, tape) {
   const firstChemistryTick = chemistryStart(tape);
   const firstPressureTick = pressureStart(tape);
+  const firstShootingTick = shootingStart(tape);
   let next = 0,
     input = {};
   for (let t = 0; t < tape.tick; t++) {
@@ -203,8 +236,13 @@ export function restoreMatch(match, tape) {
     }
     match.update(
       STEP,
-      t < firstPressureTick
-        ? { ...input, legacyPhysics: t < firstChemistryTick, legacyPressure: true }
+      t < firstShootingTick
+        ? {
+            ...input,
+            legacyPhysics: t < firstChemistryTick,
+            legacyPressure: t < firstPressureTick,
+            legacyShooting: true,
+          }
         : input,
     );
   }

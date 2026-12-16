@@ -2,7 +2,7 @@
 
 Down three. Forty-five seconds. You have the ball. Play five-on-five in the Rimwake House League, then give a friend the same comeback and a score to beat.
 
-**[Play the daily comeback](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today)** · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try Shootaround](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround)
+**[Play the daily comeback](https://adiseshvsanklapur.github.io/after-timeout/?clutch=today)** · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the dunk drill](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk)
 
 ![Backspin completes three passes and an assisted basket against Slipstream, raising team chemistry from 0 to 28](media/gameplay.webp)
 
@@ -16,9 +16,11 @@ At **100 chemistry**, a pass can travel **12% faster**. An open shot released wi
 
 ## One possession
 
-Start in **Shootaround**. Put your thumb on **Pull ↓**, drag down until the projected arc reaches the rim, then lift. Try the elbow and the wing. The longer shot takes a longer pull. A slight leftward draw sends your release right. Return to the starting point and lift to cancel. Keep your thumb still and the aim and power stay steady.
+Start with a wing three in **Shootaround**. Pull down to the distance notch, center the arc, and lift when the release marker enters the mint band. A leftward draw sends the shot right. Slide back to the starting point and lift to cancel. On a clean release, the shooter’s rating, distance, defender and any catch-and-shoot chemistry bonus still affect the outcome.
 
-In a match the left stick still works while you gather. You have about **1.6–2.1 seconds** to release, depending on the space to the nearest defender. **Release now** appears in the last 0.65 seconds. At the limit a close defender strips the ball, or the other team gets an inbound. Canceling and redrawing on the same catch uses the remaining gather time. Shootaround gives you unlimited time to line up the shot.
+The release band passes once per gather. In a match the left stick still works, and defensive pressure gives you about **1.6–2.1 seconds** before a turnover. **Release now** appears in the last 0.65 seconds. In Shootaround you can stay on the ball after a late gather and reset for another try.
+
+Within **2.15 metres** of the rim the grip changes to **Dunk ↑**. Swipe upward and lift in the finish band. A controlled straight swipe produces a two-hand dunk. Full straight extension earns a tomahawk, and a committed diagonal swipe earns a reverse when timed well. A defender can block the attempt. On a make, both courts see the finish callout and hear its rim impact if sound is enabled. Jumpers have their own release and net sounds, with **BANG!** for a made three and **CASH!** for a made two.
 
 Tap Pass to find an available teammate, or flick from Pass toward a teammate while driving in a different direction. On defense use Contest for a jump and Steal for a reach. The camera trails the offense. Passing, shooting and defending all use the same court orientation.
 
@@ -28,7 +30,7 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 
 | Mode | What carries over |
 | --- | --- |
-| **Shootaround** | Repeat open looks at the rim, from the elbow or on the wing. See your makes, attempts and release feedback. Each session starts fresh. |
+| **Shootaround** | Choose a close jumper, elbow jumper, wing three or dunk drill. Every attempt uses the live shooting rules and the session keeps a make/attempt count. |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved on this device. Choose **Challenge a friend** after the buzzer. Their link displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the two clubs and 45-, 60-, or 90-second quarters. Tied games go to overtime. |
 | **Franchise** | In **Season**, play or resume the next fixture and see all five opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. The top four play for the title. |
@@ -49,10 +51,10 @@ Play upright on a phone or use the centered portrait court on desktop. The movem
 
 | Desktop | Action |
 | --- | --- |
-| Mouse / pen | Drag down from the ball grip or court, adjust sideways and release. |
+| Mouse / pen | Drag down for a jumper or up at the rim, then lift in the mint band. Start on the ball grip or court. |
 | WASD / arrows | Move relative to the camera and aim passes |
 | J | Pass or switch defender |
-| K / Space | Hold and release to shoot, or contest on defense |
+| K / Space | Hold and release in the mint band. At the rim, add Shift for a tomahawk or lateral movement for a reverse. Tap to contest on defense. |
 | L / Shift | Drive or steal with L. Hold Shift to sprint. |
 | Q | Call a high pick-and-roll |
 | P / Esc | Pause |

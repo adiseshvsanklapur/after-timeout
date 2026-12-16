@@ -86,3 +86,23 @@ test("draw guide follows the shooting-hand parabola and ends at the indicated ri
     assert.ok(samples[3].y < straight[3].y);
   }
 });
+
+test("the camera keeps the actual scoring rim through the net drop on both local views", () => {
+  for (const team of [0, 1]) {
+    const direction = team === 0 ? 1 : -1;
+    const shooter = { id: "finisher", x: 11.9 * direction, z: 0.2 };
+    const state = {
+      players: [shooter],
+      controlled: shooter.id,
+      possession: 1 - team,
+      phase: "inbound",
+      ball: { x: 12.4 * direction, z: 0, holder: null },
+      lastEvent: { type: "score", team, playerId: shooter.id, dunk: true },
+    };
+    const landing = trackPossession(state, { x: shooter.x, z: 0, direction }, 1 / 60);
+    assert.equal(landing.direction, direction);
+    assert.ok(Math.abs(landing.x - shooter.x) < 0.15);
+    state.phase = "live";
+    assert.equal(trackPossession(state, landing, 1 / 60).direction, -direction);
+  }
+});

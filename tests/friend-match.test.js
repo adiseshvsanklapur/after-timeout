@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createMatch, viewForSide } from "../src/engine.js";
+import { createMatch, pullShotGuide, shotMode, viewForSide } from "../src/engine.js";
 import { TEAMS } from "../src/franchise.js";
 import {
   createRemoteControls,
@@ -13,6 +13,28 @@ import {
 const fixture = { home: TEAMS[0], away: TEAMS[1], multiplayer: true, seed: 104, quarterSeconds: 9 };
 const asWire = (m) => JSON.parse(JSON.stringify(m));
 
+test("a guest dunk and interrupted keyboard gather survive the wire as distinct controls", () => {
+  const s = createMatch(fixture).state,
+    view = viewForSide(s, 1),
+    controls = createRemoteControls();
+  const dunk = { phase: "aim", kind: "dunk", power: 0.9, aim: -0.5 };
+  const packet = (input) => asWire(guestControl({ x: 0, z: 0, ...input }, view));
+  controls.push(packet({ pullShot: dunk }), 10);
+  assert.deepEqual(controls.read(s, 12).pullShot, dunk);
+  controls.push(packet({ pullShot: { ...dunk, phase: "release" } }), 20);
+  assert.equal(controls.read(s, 23).pullShot.kind, "dunk");
+  controls.push(packet({ cancelShot: true }), 40);
+  assert.equal(controls.read(s, 41).cancelShot, true);
+  assert.equal(controls.read(s, 55).cancelShot, false);
+  controls.push({ ...packet({}), pull: ["aim", 1, 0, "other"] }, 60);
+  assert.equal(controls.read(s, 63).pullShot, undefined);
+  const cue = { mode: "dunk", phase: "set", start: 0.42, end: 0.64, progress: 0.54 };
+  const snapshot = asWire(courtPacket({ ...view, releaseCue: cue }, 0));
+  assert.ok(applyCourt(view, snapshot));
+  assert.deepEqual(view.releaseCue, cue);
+  assert.equal(applyCourt(view, { ...snapshot, releaseCue: { ...cue, progress: 2 } }), false);
+});
+
 test("both ends of a complete friend game agree on score, period and box score", () => {
   const host = createMatch(fixture);
   const guest = viewForSide(createMatch(fixture).state, 1);
@@ -20,14 +42,26 @@ test("both ends of a complete friend game agree on score, period and box score",
     updates = 0;
   for (let i = 0; i < 20000; i++) {
     // Exercise real shots on both ends; the away draw and guide are mirrored.
-    const cycle = i % 73;
-    const input =
-      cycle < 20
-        ? { pullShot: { phase: "aim", aim: 0, power: 0.7 } }
-        : cycle === 20
-          ? { pullShot: { phase: "release", aim: 0, power: 0.7 } }
-          : { x: 1 };
-    host.update(1 / 60, input, { ...input, x: -1 });
+    const state = host.state,
+      ballhandler = state.players.find((p) => p.id === state.ball.holder);
+    const controls = [{}, {}];
+    if (ballhandler) {
+      const side = ballhandler.team,
+        forward = side ? -1 : 1;
+      if (ballhandler.x * forward < 6.5) controls[side] = { x: forward, sprint: true };
+      else {
+        const dunk = shotMode(ballhandler) === "dunk";
+        controls[side] = {
+          pullShot: {
+            phase: state.releaseCue?.phase === "set" ? "release" : "aim",
+            aim: 0,
+            power: dunk ? 0.85 : pullShotGuide(ballhandler).target,
+            ...(dunk ? { kind: "dunk" } : {}),
+          },
+        };
+      }
+    }
+    host.update(1 / 60, ...controls);
     if (i % 2 === 0 || host.state.phase === "final") {
       const view = viewForSide(host.state, 1);
       const packet = asWire(courtPacket(view, last));
@@ -154,4 +188,86 @@ test("bursts of delayed steering samples cannot evict a pass or shot release fro
   assert.equal(decoded.filter((c) => c.pass).length, 1);
   assert.equal(decoded.filter((c) => c.pullShot?.phase === "release").length, 1);
   assert.equal(decoded.at(-1).x, 29 / 30);
+});
+
+test("a batched dunk replays its gather up to the guest lift on the host clock exactly once", () => {
+  const idle = { x: 0, z: 0 },
+    view = { catchId: 2, quarter: 1, possession: 0, phase: "live" };
+  const remote = createRemoteControls();
+  const wire = [];
+  let writable = false,
+    now = 0;
+  const guest = createGuestSender((m) => {
+    if (!writable) return false;
+    const msg = asWire(m);
+    wire.push(msg);
+    remote.push(msg, now);
+    return true;
+  });
+  const shot = { kind: "dunk", phase: "aim", power: 1, aim: 0 };
+  for (now = 0; now < 450; now += 15) guest.update({ ...idle, pullShot: shot }, view, now);
+  writable = true;
+  now = 450;
+  guest.update({ ...idle, pullShot: { ...shot, phase: "release" } }, view, now);
+  assert.deepEqual(
+    wire.map((m) => m.pull[0]),
+    ["aim", "release"],
+  );
+  assert.equal(wire[1].heldMs, 450);
+  const state = {
+    ...view,
+    possession: 1,
+    elapsed: 5,
+    ball: { holder: "guest" },
+    awayControlled: "guest",
+    releaseCue: null,
+  };
+  const first = remote.read(state, now);
+  assert.equal(first.pullShot.phase, "aim");
+  state.releaseCue = { mode: "dunk" };
+  for (let i = 1; i < 27; i++) {
+    state.elapsed = 5 + i / 60;
+    assert.equal(remote.read(state, 450 + (i * 1000) / 60).pullShot.phase, "aim");
+  }
+  state.elapsed = 5 + 27 / 60;
+  assert.equal(remote.read(state, 900).pullShot.phase, "release");
+  assert.equal(remote.read(state, 917).pullShot, undefined);
+});
+
+test("host plays an on-time lift without adding ticks and cancels a key held across a disconnect", () => {
+  const idle = { x: 0, z: 0 },
+    view = { phase: "live", catchId: 4, quarter: 2, possession: 0 };
+  const state = {
+    ...view,
+    possession: 1,
+    elapsed: 0,
+    ball: { holder: "guest" },
+    awayControlled: "guest",
+    releaseCue: { mode: "jump" },
+  };
+  const remote = createRemoteControls(),
+    send = (input, now) => remote.push(guestControl({ ...idle, ...input }, view), now);
+  send({ shoot: true }, 0);
+  assert.equal(remote.read(state, 0).shoot, true);
+  state.elapsed = 0.5;
+  remote.push({ ...guestControl(idle, view), heldMs: 500 }, 500);
+  assert.equal(remote.read(state, 500).shoot, false);
+  send({ shoot: true }, 600);
+  assert.equal(remote.read(state, 600).shoot, true);
+  assert.deepEqual(remote.read(state, 1251), { cancelShot: true });
+  assert.deepEqual(remote.read(state, 1270), {});
+  send({ pullShot: { phase: "aim", kind: "dunk", power: 1, aim: 0 } }, 1400);
+  remote.read(state, 1400);
+  remote.push(
+    {
+      ...guestControl(
+        { ...idle, pullShot: { phase: "release", kind: "dunk", power: 1, aim: 0 } },
+        view,
+      ),
+      heldMs: 450,
+    },
+    1400,
+  );
+  state.catchId++;
+  assert.equal(remote.read(state, 1401).pullShot, undefined);
 });

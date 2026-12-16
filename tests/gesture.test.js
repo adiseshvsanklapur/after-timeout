@@ -44,7 +44,7 @@ function controls() {
   const shoot = new Surface("shoot"),
     pass = new Surface("pass"),
     canvas = new Surface();
-  const context = { owner: "q1:home:nico", possession: 0, active: true };
+  const context = { owner: "q1:home:nico", possession: 0, active: true, shotMode: "jump" };
   doc.defaultView = win;
   win.innerHeight = 844;
   win.getComputedStyle = () => ({ getPropertyValue: () => "86px" });
@@ -59,6 +59,7 @@ function controls() {
     onPause: () => {},
     getPossession: () => context.possession,
     getShooterId: () => context.owner,
+    getShotMode: () => context.shotMode,
   });
   const send = (surface, type, target, id, x, y, pointerType = "touch") =>
     surface.send(type, { target, button: 0, pointerId: id, clientX: x, clientY: y, pointerType });
@@ -206,5 +207,145 @@ test("mouse and pen can draw on the court, and bare-court touch stays free for p
   h.down(h.canvas, 9, 140, 310, "touch");
   h.up(h.canvas, 9, 140, 370);
   assert.equal(h.inputs.poll().pullShot, undefined);
+  h.inputs.destroy();
+});
+
+test("a dunk reaches up and toward the swiping hand on a short court", () => {
+  assert.equal(shotTravel(88, 365, 390, "dunk"), 64);
+  assert.equal(shotTravel(54, 365, 390, "dunk"), 54);
+  assert.equal(shotTravel(88, 45, 390, "dunk"), 40);
+  const flick = measurePull(80, 210, 111, 155, 64, "dunk");
+  assert.equal(flick.kind, "dunk");
+  assert.equal(flick.armed, true);
+  assert.ok(flick.power >= 0.85 && flick.power < 1);
+  assert.ok(flick.aim > 0.42);
+  assert.ok(measurePull(80, 210, 49, 155, 64, "dunk").aim < -0.42);
+  assert.equal(measurePull(80, 210, 80, 224, 64, "dunk").armed, false);
+  assert.equal(measurePull(80, 210, 111, 203, 64, "dunk").armed, false);
+});
+
+test("the grip locks its gesture at takeoff and sends one dunk release from the final coordinate", () => {
+  const h = controls();
+  h.context.shotMode = "dunk";
+  h.down(h.stick, 1, 60, 20);
+  h.down(h.shoot, 2, 220, 700);
+  h.context.shotMode = "jump";
+  assert.deepEqual(h.inputs.poll().pullShot, { phase: "aim", power: 0, aim: 0, kind: "dunk" });
+  h.move(h.shoot, 2, 220, 660);
+  assert.equal(h.inputs.getPullGesture().kind, "dunk");
+  assert.equal(h.inputs.getPullGesture().travel, 64);
+  h.up(h.shoot, 2, 185, 646);
+  const sample = h.inputs.poll();
+  assert.equal(sample.pullShot.kind, "dunk");
+  assert.equal(sample.pullShot.phase, "release");
+  assert.equal(sample.pullShot.power, 54 / 64);
+  assert.ok(sample.pullShot.aim < -0.42);
+  assert.ok(sample.z < -0.5);
+  assert.equal(h.inputs.poll().pullShot, undefined);
+  h.up(h.stick, 1, 60, 20);
+  h.down(h.shoot, 4, 220, 700);
+  h.context.shotMode = "dunk";
+  h.up(h.shoot, 4, 220, 754);
+  assert.equal(h.inputs.poll().pullShot.kind, undefined, "an underway jumper stays a jumper");
+  h.inputs.destroy();
+});
+
+test("dunk gesture honors cancel, interrupted catches, passing and untouched defense controls", () => {
+  const h = controls();
+  h.context.shotMode = "dunk";
+  for (const stop of [
+    "origin",
+    "down",
+    "sideways",
+    "cancel",
+    "lost",
+    "resize",
+    "blur",
+    "hidden",
+    "catch",
+    "pass",
+  ]) {
+    h.down(h.shoot, 2, 220, 700);
+    h.move(h.shoot, 2, 220, 640);
+    assert.equal(h.inputs.poll().pullShot.kind, "dunk");
+    if (stop === "origin") h.up(h.shoot, 2, 220, 700);
+    else if (stop === "down") h.up(h.shoot, 2, 220, 750);
+    else if (stop === "sideways") h.up(h.shoot, 2, 260, 699);
+    else {
+      if (stop === "cancel") h.win.send("pointercancel", { pointerId: 2 });
+      else if (stop === "lost") h.root.send("lostpointercapture", { pointerId: 2 });
+      else if (stop === "hidden") {
+        h.doc.hidden = true;
+        h.doc.send("visibilitychange");
+        h.doc.hidden = false;
+      } else if (stop === "catch") h.context.owner += "x";
+      else if (stop === "pass") {
+        h.down(h.pass, 3, 180, 650);
+        h.up(h.pass, 3, 180, 650);
+      } else h.win.send(stop);
+      h.up(h.shoot, 2, 220, 640);
+    }
+    const next = h.inputs.poll();
+    assert.equal(next.pullShot, undefined, stop);
+    assert.equal(next.pass, stop === "pass", stop);
+    assert.equal(h.inputs.getPullGesture(), null, stop);
+  }
+  for (const type of ["mouse", "pen"]) {
+    h.down(h.canvas, 1, 210, 500, type);
+    h.up(h.canvas, 1, 210, 432);
+    assert.deepEqual(h.inputs.poll().pullShot, {
+      phase: "release",
+      power: 1,
+      aim: 0,
+      kind: "dunk",
+    });
+  }
+  h.context.owner = null;
+  h.win.send("keydown", { code: "Space" });
+  assert.equal(h.inputs.poll().shoot, false, "no keyboard gather without a handler");
+  h.win.send("keyup", { code: "Space" });
+  h.context.owner = "rim:2";
+  h.win.send("keydown", { code: "KeyK" });
+  assert.equal(h.inputs.poll().shoot, true);
+  h.win.send("keyup", { code: "KeyK" });
+  assert.equal(h.inputs.poll().shoot, false);
+  h.context.owner = null;
+  h.context.possession = 1;
+  h.down(h.shoot, 1, 220, 700);
+  h.up(h.shoot, 1, 220, 640);
+  const contest = h.inputs.poll();
+  assert.ok(contest.contest);
+  assert.equal(contest.pullShot, undefined);
+  h.inputs.destroy();
+});
+
+test("keyboard dunk charge cancels across interruptions and cannot transfer to a new handler", () => {
+  const h = controls();
+  h.context.shotMode = "dunk";
+  for (const reason of ["resize", "blur", "hidden", "catch", "pause"]) {
+    h.win.send("keydown", { code: "KeyK" });
+    assert.equal(h.inputs.poll().shoot, true);
+    if (reason === "hidden") {
+      h.doc.hidden = true;
+      h.doc.send("visibilitychange");
+      h.context.active = false;
+      assert.equal(h.inputs.poll().shoot, false);
+      h.context.active = true;
+      h.doc.hidden = false;
+    } else if (reason === "catch") h.context.owner += "x";
+    else if (reason === "pause") h.win.send("keydown", { code: "Escape" });
+    else h.win.send(reason);
+    const stopped = h.inputs.poll();
+    assert.equal(stopped.shoot, false, reason);
+    assert.equal(stopped.cancelShot, true, reason);
+    assert.equal(h.inputs.poll().cancelShot, undefined, reason);
+    h.win.send("keyup", { code: "KeyK" });
+  }
+  h.win.send("keydown", { code: "Space" });
+  h.win.send("keyup", { code: "Space" });
+  assert.equal(h.inputs.poll().shoot, true, "a keyboard tap between frames still starts once");
+  const release = h.inputs.poll();
+  assert.equal(release.shoot, false);
+  assert.equal(release.cancelShot, undefined);
   h.inputs.destroy();
 });

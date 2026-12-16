@@ -1,4 +1,18 @@
 // Original court and arena sound effects, synthesized after the first user gesture.
+const MIX_LEVEL = 0.4;
+const VOICE_LIMIT = 20;
+const spacing = {
+  shot: 0.07,
+  score: 0.14,
+  miss: 0.1,
+  block: 0.1,
+  rebound: 0.09,
+  pass: 0.085,
+  steal: 0.1,
+  period: 0.24,
+  violation: 0.24,
+  final: 0.24,
+};
 export function createAudio() {
   let ctx = null,
     master = null,
@@ -6,6 +20,7 @@ export function createAudio() {
     enabled = true,
     lastBounce = -1;
   const voices = new Set();
+  const lastCue = new Map();
 
   function unlock() {
     if (!enabled) return;
@@ -15,7 +30,7 @@ export function createAudio() {
         if (!Audio) return;
         ctx = new Audio();
         master = ctx.createGain();
-        master.gain.value = 0.27;
+        master.gain.value = MIX_LEVEL;
         master.connect(ctx.destination);
         noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.7), ctx.sampleRate);
         const samples = noise.getChannelData(0);
@@ -31,7 +46,11 @@ export function createAudio() {
     enabled = Boolean(value);
     if (master) {
       master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setTargetAtTime(enabled ? 0.27 : 0, ctx.currentTime, 0.015);
+      master.gain.setTargetAtTime(enabled ? MIX_LEVEL : 0, ctx.currentTime, 0.008);
+      if (!enabled) {
+        // Stop delayed net/crowd layers as well as sounds already playing.
+        for (const source of voices) source.stop(ctx.currentTime + 0.025);
+      }
     }
   }
 
@@ -66,43 +85,83 @@ export function createAudio() {
   }
 
   function tone(type, hz, endHz, duration, volume, options = {}) {
+    if (voices.size >= VOICE_LIMIT) return;
     const osc = ctx.createOscillator();
     osc.type = type;
     play(osc, duration, volume, { ...options, pitch: [hz, endHz] });
   }
 
   function breath(type, hz, q, duration, volume, options = {}) {
+    if (voices.size >= VOICE_LIMIT) return;
     const source = ctx.createBufferSource();
     source.buffer = noise;
     play(source, duration, volume, { ...options, filter: [type, hz, q] });
   }
 
   function available() {
-    return enabled && ctx?.state === "running" && voices.size < 18;
+    return enabled && ctx?.state === "running";
   }
 
   function dribble() {
-    if (!available() || ctx.currentTime - lastBounce < 0.18) return;
+    if (!available() || voices.size > VOICE_LIMIT - 6 || ctx.currentTime - lastBounce < 0.18)
+      return;
     lastBounce = ctx.currentTime;
     tone("sine", 142, 55, 0.16, 0.37);
     breath("lowpass", 680, 0.6, 0.045, 0.18);
   }
 
   function event(record) {
-    if (!record || !available()) return;
+    if (!record || !available() || !Object.hasOwn(spacing, record.type)) return;
+    const now = ctx.currentTime;
+    if (now - (lastCue.get(record.type) ?? -Infinity) < spacing[record.type]) return;
+    lastCue.set(record.type, now);
     switch (record.type) {
+      case "pass":
+        if (voices.size <= VOICE_LIMIT - 6) breath("bandpass", 740, 0.8, 0.035, 0.19);
+        break;
+      case "shot":
+        if (record.dunk) {
+          // Shoe plant at takeoff. The metal impact waits for a made basket.
+          tone("sine", 590, 915, 0.07, 0.095, { attack: 0.015 });
+          breath("lowpass", 680, 0.62, 0.055, 0.25);
+        } else {
+          breath("bandpass", 1840, 1.05, 0.071, 0.21);
+          tone("triangle", 268, 156, 0.042, 0.09);
+        }
+        break;
       case "score":
-        breath("highpass", 1450, 0.7, 0.21, 0.32);
-        if (record.dunk) tone("triangle", 188, 68, 0.19, 0.36);
-        breath("bandpass", 630, 0.7, 0.6, 0.18, { delay: 0.04, attack: 0.15 });
+        if (record.dunk) {
+          // The breakaway rim produces a short metallic ring on top of the thump.
+          tone("triangle", 208, 62, 0.22, 0.54);
+          tone("sine", 558, 441, 0.11, 0.26, { delay: 0.012 });
+          breath("bandpass", 1630, 0.74, 0.105, 0.46);
+        } else {
+          breath("highpass", 1750, 0.72, 0.135, 0.53, { attack: 0.012 });
+        }
+        // A delayed net tail, then the low midrange of the crowd. Longer
+        // reactions follow a three or dunk; ordinary twos keep a short tail.
+        breath("bandpass", 2650, 1.13, 0.15, 0.32, { delay: 0.06, attack: 0.036 });
+        breath(
+          "bandpass",
+          810,
+          0.8,
+          record.dunk || record.points === 3 ? 0.58 : 0.34,
+          record.dunk || record.points === 3 ? 0.32 : 0.18,
+          { delay: 0.07, attack: 0.1 },
+        );
         break;
       case "miss":
-        tone("triangle", 615, 505, 0.085, 0.18);
-        tone("sine", 415, 381, 0.13, 0.14, { delay: 0.012 });
+        if (record.airball) break;
+        tone("triangle", 674, 527, 0.115, 0.3);
+        tone("sine", 428, 389, 0.18, 0.25, { delay: 0.012 });
+        breath("highpass", 2280, 0.68, 0.037, 0.24);
         break;
       case "block":
+        breath("bandpass", 1620, 0.85, 0.082, 0.53);
+        tone("triangle", 231, 96, 0.086, 0.29);
+        break;
       case "rebound":
-        breath("lowpass", 1080, 0.55, 0.065, 0.23);
+        if (voices.size <= VOICE_LIMIT - 6) breath("lowpass", 1080, 0.55, 0.065, 0.23);
         break;
       case "steal":
         tone("sine", 1000, 640, 0.076, 0.1);
@@ -124,6 +183,7 @@ export function createAudio() {
       }
     }
     voices.clear();
+    lastCue.clear();
     master?.disconnect();
     if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
     ctx = master = noise = null;

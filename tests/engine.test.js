@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { createMatch, pullShotGuide, viewForSide } from "../src/engine.js";
+import { createMatch, pullShotGuide, shotMode, releaseCueFor, viewForSide } from "../src/engine.js";
 
 const makeTeam = (name) => ({
   id: name,
@@ -119,8 +119,8 @@ test("team chemistry rewards new receivers on the catch, caps each possession, a
 });
 
 test("chemistry speeds actual pass flight and credits an assisted make once at the rim", () => {
-  const base = fixture(),
-    boosted = fixture();
+  const base = fixture({ seed: 1 }),
+    boosted = fixture({ seed: 1 });
   boosted.state.chemistry[0].value = 100;
   assert.ok(passTo(boosted, 2) < passTo(base, 2));
   assert.equal(boosted.state.chemistry[0].value, 100);
@@ -131,6 +131,7 @@ test("chemistry speeds actual pass flight and credits an assisted make once at t
     p.x = -10;
     p.z = -6;
   }
+  ticks(base, 31, { pullShot: { phase: "aim", power: 0.427, aim: 0 } });
   ticks(base, 1, { pullShot: { phase: "release", power: 0.427, aim: 0 } });
   assert.equal(base.state.chemistry[0].value, 8);
   until(base, (s) => s.teamStats[0].fgm === 1, 90);
@@ -357,7 +358,7 @@ test("a made ball travels down through the rim before the next inbound", () => {
 
 test("pull target and tolerance vary by range and the practice spot stays still", () => {
   let prev = 0;
-  for (const x of [10.8, 7.5, 4.2, -1]) {
+  for (const x of [10.05, 7.5, 4.2, -1]) {
     const m = fixture({ practiceSpot: { x, z: 0 } });
     const p = controlled(m);
     const clocks = [m.state.seconds, m.state.shotClock];
@@ -393,18 +394,17 @@ function practicePull(x, z, power, aim, hold) {
   return { m, guide, shot };
 }
 
-test("a consistent pull has the same flight and feedback regardless of hold duration", () => {
+test("a held draw keeps its aim as release timing moves from early through set to late", () => {
   const short = practicePull(6, 0, 0.59, 0, 2),
     long = practicePull(6, 0, 0.59, 0, 240);
   assert.deepEqual(short.guide, long.guide);
-  assert.equal(short.shot.release, "Clean release");
-  assert.equal(short.shot.release, long.shot.release);
-  assert.deepEqual(short.m.state.score, long.m.state.score);
-  assert.deepEqual(short.m.state.score, [2, 0]);
+  assert.equal(short.shot.release, "Early release");
+  assert.equal(long.shot.release, "Late release");
+  assert.equal(practicePull(6, 0, 0.59, 0, 32).shot.release, "Clean release");
   const p = controlled(short.m);
   ticks(short.m, 90, { pullShot: { phase: "release", power: 0.59, aim: 0 } });
   assert.equal(p.fga, 1);
-  assert.equal(short.m.state.lastEvent.type, "score");
+  assert.ok(["score", "miss"].includes(short.m.state.lastEvent.type));
   assert.equal(short.m.state.ball.holder, null);
 });
 
@@ -625,7 +625,7 @@ test("two controllers move independently and keep defensive, screen and pass edg
 });
 
 test("away shot pressure, shot guide, score, stats and events appear in the guest's court coordinates", () => {
-  const m = fixture({ multiplayer: true });
+  const m = fixture({ multiplayer: true, seed: 1 });
   const s = m.state;
   s.shotClock = 0.001;
   m.update(1 / 60);
@@ -638,7 +638,7 @@ test("away shot pressure, shot guide, score, stats and events appear in the gues
     p.z = -3;
   }
   const power = pullShotGuide(shooter).target;
-  for (let i = 0; i < 65; i++)
+  for (let i = 0; i < 32; i++)
     m.update(1 / 60, i % 2 ? {} : aim, { pullShot: { phase: "aim", power, aim: 0 } });
   const guest = viewForSide(s, 1);
   assert.equal(guest.possession, 0);
@@ -689,30 +689,223 @@ test("an away-side overhold gives the host the ball and displays the warning on 
   assert.equal(viewForSide(m.state, 1).shotFeedback.text, "Held too long · stripped");
 });
 
-test("tightly marked jumpers lose the automatic make while open, well-aimed releases stay reliable", () => {
-  function attempts(gap, legacyPressure) {
-    let makes = 0;
-    for (let seed = 1; seed <= 30; seed++) {
-      const m = fixture({ multiplayer: true, seed });
-      const p = controlled(m);
-      p.x = 5.4;
-      p.z = 0;
-      for (const d of m.state.players.filter((p) => p.team === 1)) {
-        d.x = -9;
-        d.z = 5;
-      }
-      guardAt(m, gap);
-      m.update(1 / 60, {
-        legacyPressure,
-        pullShot: { phase: "release", aim: 0, power: pullShotGuide(p).target },
-      });
-      until(m, (s) => withEvent(s, "miss") || withEvent(s, "score"), 100);
-      makes += m.state.teamStats[0].fgm;
-    }
-    return makes;
+function shootingTrial(
+  seed,
+  {
+    gap = 5,
+    hold = 35,
+    rating = 72,
+    powerOffset = 0,
+    x = 5.4,
+    keyboard = false,
+    practice = false,
+    legacy = false,
+  } = {},
+) {
+  const home = makeTeam("Backspin");
+  home.players[0].shoot = rating;
+  const m = fixture({
+    home,
+    seed,
+    multiplayer: !practice,
+    ...(practice ? { practiceSpot: { x, z: 0 } } : {}),
+  });
+  const p = controlled(m);
+  p.x = x;
+  p.z = 0;
+  for (const d of m.state.players.filter((p) => p.team === 1)) {
+    d.x = -11;
+    d.z = -5;
   }
-  assert.equal(attempts(1.55, true), 30);
-  const contested = attempts(1.55, false);
-  assert.ok(contested < 29 && contested >= 12);
-  assert.equal(attempts(3.2, false), 30);
+  guardAt(m, gap);
+  const power = pullShotGuide(p).target + powerOffset;
+  ticks(
+    m,
+    hold,
+    keyboard
+      ? { shoot: true, legacyShooting: legacy }
+      : { pullShot: { phase: "aim", power, aim: 0 }, legacyShooting: legacy },
+  );
+  m.update(
+    1 / 60,
+    keyboard
+      ? { legacyShooting: legacy }
+      : { pullShot: { phase: "release", power, aim: 0 }, legacyShooting: legacy },
+  );
+  until(m, (s) => withEvent(s, "score") || withEvent(s, "miss"), 110);
+  return m.state.teamStats[0].fgm;
+}
+
+test("open threes are probabilistic in matches, practice and on keyboard; skill, timing and defense matter", () => {
+  function makes(options) {
+    let count = 0;
+    for (let seed = 1; seed <= 160; seed++) count += shootingTrial(seed, options);
+    return count;
+  }
+  const open = makes({}),
+    rushed = makes({ hold: 3 }),
+    smothered = makes({ gap: 0.6 }),
+    scrub = makes({ rating: 50 }),
+    specialist = makes({ rating: 94 }),
+    deep = makes({ x: 0.7 }),
+    practice = makes({ practice: true }),
+    keyboard = makes({ keyboard: true });
+  assert.ok(open > 57 && open < 106);
+  assert.ok(open - rushed > 21 && open - smothered > 16);
+  assert.ok(specialist - scrub > 32 && open - deep > 15);
+  assert.ok(practice > 56 && practice < 106 && keyboard > 56 && keyboard < 106);
+  assert.equal(makes({ legacy: true }), 160);
+});
+
+function dunkAttempt(power, side, hold = 27, seed = 1) {
+  const m = fixture({ seed, practiceSpot: { x: 11, z: 0.2 } });
+  const p = controlled(m);
+  const pull = { kind: "dunk", aim: side, power };
+  ticks(m, hold, { pullShot: { ...pull, phase: "aim" } });
+  const cue = m.state.releaseCue;
+  assert.deepEqual(cue, releaseCueFor(p, "dunk", hold / 60));
+  assert.equal(m.state.shotGuide, null);
+  ticks(m, 1, { pullShot: { ...pull, phase: "release" } });
+  const shot = m.state.lastEvent;
+  assert.equal(shot.method, "dunk");
+  const anim = p.anim;
+  ticks(m, 9);
+  const mid = { ...m.state.ball };
+  until(m, (s) => s.phase === "practiceResult", 40);
+  return { m, shot, anim, mid };
+}
+
+test("the rim gather selects three distinct finish animations, transfers the ball and can miss", () => {
+  const power = dunkAttempt(0.74, 0),
+    overhand = dunkAttempt(0.94, 0),
+    reverse = dunkAttempt(0.8, 0.6);
+  for (const [attempt, style, anim] of [
+    [power, "power", "dunkPower"],
+    [overhand, "tomahawk", "dunkTomahawk"],
+    [reverse, "reverse", "dunkReverse"],
+  ]) {
+    assert.equal(attempt.shot.dunkStyle, style);
+    assert.equal(attempt.shot.release, "Strong takeoff");
+    assert.equal(attempt.anim, anim);
+    assert.equal(attempt.shot.points, 2);
+    assert.equal(attempt.m.state.lastEvent.dunkStyle, style);
+    const p = controlled(attempt.m);
+    assert.ok(Math.abs(Math.hypot(12.4 - p.x, p.z) - 0.42) < 1e-9);
+    assert.equal(p.fga, 1);
+    assert.equal(attempt.m.state.score[0], p.fgm * 2);
+  }
+  assert.ok(overhand.mid.y > power.mid.y && power.mid.y > reverse.mid.y);
+  assert.ok(Math.abs(power.mid.z - reverse.mid.z) > 0.3);
+  let clean = 0,
+    rushed = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    clean += dunkAttempt(0.9, 0, 27, seed).m.state.teamStats[0].fgm;
+    rushed += dunkAttempt(0.27, 0, 4, seed).m.state.teamStats[0].fgm;
+  }
+  assert.ok(clean > 52 && clean < 79);
+  assert.ok(clean - rushed > 24);
+});
+
+test("rim input cannot arm outside the paint, switch modes mid-draw, fire after cancel or ignore a block", () => {
+  const m = fixture({ multiplayer: true }),
+    s = m.state,
+    p = controlled(m),
+    d = guardAt(m, 4);
+  const dunk = (phase) => ({ pullShot: { kind: "dunk", phase, power: 0.93, aim: 0 } });
+  assert.equal(shotMode(p), "jump");
+  ticks(m, 5, dunk("aim"));
+  p.x = 11;
+  p.z = 0;
+  ticks(m, 1, dunk("release"));
+  assert.equal(p.fga, 0);
+  ticks(m, 1);
+  ticks(m, 15, dunk("aim"));
+  assert.equal(s.releaseCue.mode, "dunk");
+  ticks(m, 1);
+  assert.equal(s.releaseCue, null);
+  assert.equal(p.fga, 0);
+  ticks(m, 6, { shoot: true });
+  ticks(m, 1, { cancelShot: true });
+  assert.equal(p.fga, 0);
+  ticks(m, 25, { shoot: true });
+  ticks(m, 1, { sprint: true });
+  assert.equal(p.fga, 1);
+  assert.equal(s.lastEvent.dunkStyle, "tomahawk");
+  d.x = p.x + 0.31;
+  d.z = p.z;
+  m.update(1 / 60, {}, { contest: true });
+  until(m, (s) => withEvent(s, "block"), 90);
+  assert.equal(p.fgm, 0);
+  assert.equal(d.blocks, 1);
+});
+
+test("a guest can plant, reverse dunk, and see the same release in its own court coordinates", () => {
+  const m = fixture({ multiplayer: true }),
+    s = m.state;
+  s.shotClock = 0.001;
+  ticks(m, 1);
+  until(m, (s) => s.phase === "live", 80);
+  const p = s.players.find((p) => p.id === s.ball.holder);
+  p.x = -11.1;
+  p.z = -0.6;
+  for (const d of s.players.filter((p) => p.team === 0)) {
+    d.x = 7;
+    d.z = 6;
+  }
+  const input = { kind: "dunk", power: 0.84, aim: -0.7 };
+  for (let i = 0; i < 27; i++) m.update(1 / 60, {}, { pullShot: { ...input, phase: "aim" } });
+  const guest = viewForSide(s, 1);
+  assert.equal(guest.releaseCue.phase, "set");
+  assert.equal(shotMode(guest.players.find((p) => p.id === guest.controlled)), "dunk");
+  m.update(1 / 60, {}, { pullShot: { ...input, phase: "release" } });
+  assert.equal(s.lastEvent.team, 1);
+  assert.equal(viewForSide(s, 1).lastEvent.dunkStyle, "reverse");
+  assert.equal(s.teamStats[1].fga, 1);
+});
+
+test("same-tick human contests use the same block rule at either basket", () => {
+  function blocks(side, range) {
+    let total = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      const m = fixture({ multiplayer: true, seed }),
+        s = m.state;
+      if (side === 1) {
+        s.shotClock = 0.001;
+        ticks(m, 1);
+        until(m, (s) => s.phase === "live", 80);
+      }
+      const p = s.players.find((p) => p.id === s.ball.holder),
+        sign = side === 0 ? 1 : -1;
+      p.x = sign * (12.4 - range);
+      p.z = 0;
+      for (const a of s.players.filter((a) => a.team !== side)) {
+        a.x = -6 * sign;
+        a.z = 6;
+      }
+      const defender = s.players.find(
+        (p) => p.id === (side === 0 ? s.awayControlled : s.controlled),
+      );
+      defender.x = p.x + 0.55 * sign;
+      defender.z = p.z;
+      const pull =
+        range < 2
+          ? { kind: "dunk", power: 0.83, aim: 0 }
+          : { power: pullShotGuide(p).target, aim: 0 };
+      function step(phase, d = {}) {
+        const a = { pullShot: { ...pull, phase } };
+        m.update(1 / 60, side === 0 ? a : d, side === 1 ? a : d);
+      }
+      for (let i = 0; i < 28; i++) step("aim");
+      step("release", { contest: true });
+      until(m, (s) => s.events.some((e) => ["score", "miss", "block"].includes(e.type)), 100);
+      total += defender.blocks;
+    }
+    return total;
+  }
+  for (const range of [1.15, 6.8]) {
+    const home = blocks(0, range),
+      away = blocks(1, range);
+    assert.ok(home > 32 && home < 108 && away > 32 && away < 108);
+    assert.ok(Math.abs(home - away) < 23);
+  }
 });

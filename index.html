@@ -73,7 +73,7 @@
             <canvas
               id="arena"
               tabindex="-1"
-              aria-label="Basketball court. Move with the stick or arrow keys. Drag back to aim and lift to shoot."
+              aria-label="Basketball court. Move with the stick or arrow keys. Pull down for a jumper or swipe up at the rim. Lift in the release band."
             ></canvas>
             <div id="arenaCredit">
               <span class="previewDot" aria-hidden="true"></span
@@ -86,9 +86,10 @@
                 <span>Shootaround</span><b id="practiceLine" aria-live="polite">0 / 0 made</b>
               </div>
               <select id="practiceSpot" aria-label="Shooting spot">
-                <option value="rim">At the rim</option>
+                <option value="rim">Close jumper</option>
                 <option value="elbow">Elbow jumper</option>
                 <option value="wing">Wing three</option>
+                <option value="dunk">Dunk drill</option>
               </select>
             </div>
             <div class="scoreWrap" id="matchScore">
@@ -145,10 +146,15 @@
                 <span aria-hidden="true">Ⅱ</span>
               </button>
             </div>
+            <div id="courtCall" class="courtCall" hidden aria-hidden="true">
+              <b id="callPhrase"></b><small id="callCredit"></small>
+            </div>
             <div id="feedback" class="feedback" role="status"></div>
             <div id="meter" hidden>
-              <span>Release</span>
-              <div class="rail"><i></i><b></b></div>
+              <span id="meterLabel">Rise</span>
+              <div class="rail" aria-hidden="true">
+                <i id="releaseBand"></i><b id="releaseMarker"></b>
+              </div>
             </div>
           </div>
           <div id="touchControls" hidden aria-label="Court controls">

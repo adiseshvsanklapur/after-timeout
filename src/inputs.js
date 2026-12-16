@@ -53,6 +53,7 @@ export function createInputs({
   onPause,
   getPossession,
   getShooterId = () => (getPossession() === 0 ? "home" : null),
+  getShotMode = () => "jump",
 }) {
   const document = touchRoot.ownerDocument;
   const win = document.defaultView;
@@ -63,6 +64,8 @@ export function createInputs({
   const grip = touchRoot.querySelector('[data-input="shoot"]');
   let edges = neutral();
   let keyTap = false,
+    keyOwner = null,
+    cancelKeyShot = false,
     stickId = null,
     stickX = 0,
     stickZ = 0;
@@ -77,8 +80,10 @@ export function createInputs({
 
   function press(action, source) {
     if (action === "shoot" && getPossession() === 0) {
-      if (drawing) return;
+      const owner = getShooterId();
+      if (drawing || owner == null) return;
       keyShots.add(source);
+      keyOwner = owner;
       keyTap = true;
     } else if (action === "shoot") {
       edges.contest = true;
@@ -161,15 +166,19 @@ export function createInputs({
     const preferred = parseFloat(
       win.getComputedStyle(grip || element).getPropertyValue("--draw-travel"),
     );
-    const travel = shotTravel(preferred, e.clientY, win.innerHeight);
+    const kind = getShotMode() === "dunk" ? "dunk" : "jump";
+    const travel = shotTravel(preferred, e.clientY, win.innerHeight, kind);
     if (travel < 15) return;
     capture(e, element);
+    // Starting a drag replaces any held keyboard shot without releasing it.
+    cancelKeyShot ||= keyOwner != null;
     keyShots.clear();
+    keyOwner = null;
     keyTap = false;
     drawing = {
       id: e.pointerId,
       owner,
-      value: measurePull(e.clientX, e.clientY, e.clientX, e.clientY, travel),
+      value: measurePull(e.clientX, e.clientY, e.clientX, e.clientY, travel, kind),
     };
   }
 
@@ -210,6 +219,13 @@ export function createInputs({
     listen(shotSurface, "lostpointercapture", (e) => drop(e.pointerId));
   }
 
+  function shotCommand(gesture, phase) {
+    const { kind, power, aim } = gesture.value;
+    const sample = { phase, power, aim };
+    if (kind === "dunk") sample.kind = "dunk";
+    return sample;
+  }
+
   function move(e) {
     if (e.pointerId === stickId) {
       updateStick(e);
@@ -218,8 +234,8 @@ export function createInputs({
         drop(e.pointerId);
         return;
       }
-      const { originX, originY, travel } = drawing.value;
-      drawing.value = measurePull(originX, originY, e.clientX, e.clientY, travel);
+      const { originX, originY, travel, kind } = drawing.value;
+      drawing.value = measurePull(originX, originY, e.clientX, e.clientY, travel, kind);
     } else if (e.pointerId === passing?.id) {
       if (!valid(passing)) {
         drop(e.pointerId);
@@ -236,8 +252,7 @@ export function createInputs({
     // coordinate only present on pointerup. Queue it until the next sim tick.
     if (e.pointerId === drawing?.id || e.pointerId === passing?.id) move(e);
     if (e.pointerId === drawing?.id && valid(drawing) && drawing.value.armed) {
-      const { power, aim } = drawing.value;
-      releasedShot = { owner: drawing.owner, value: { phase: "release", power, aim } };
+      releasedShot = { owner: drawing.owner, value: shotCommand(drawing, "release") };
     }
     if (e.pointerId === passing?.id && valid(passing)) {
       releasedPass = { owner: passing.owner, aim: passing.value.direction };
@@ -257,7 +272,9 @@ export function createInputs({
 
   function clear() {
     heldKeys.clear();
+    cancelKeyShot ||= keyOwner != null;
     keyShots.clear();
+    keyOwner = null;
     for (const id of [...pointers.keys()]) drop(id);
     edges = neutral();
     keyTap = false;
@@ -277,6 +294,12 @@ export function createInputs({
     }
     if (drawing && !valid(drawing)) drop(drawing.id);
     if (passing && !valid(passing)) drop(passing.id);
+    if (keyOwner != null && getShooterId() !== keyOwner) {
+      cancelKeyShot = true;
+      keyShots.clear();
+      keyTap = false;
+      keyOwner = null;
+    }
     const keys = (a, b) => Number(heldKeys.has(a) || heldKeys.has(b));
     const x = keys("KeyD", "ArrowRight") - keys("KeyA", "ArrowLeft") + stickX;
     const z = keys("KeyS", "ArrowDown") - keys("KeyW", "ArrowUp") + stickZ;
@@ -285,17 +308,19 @@ export function createInputs({
       ...edges,
       x: x / scale,
       z: z / scale,
-      shoot: keyTap || keyShots.size > 0,
+      shoot: !cancelKeyShot && (keyTap || keyShots.size > 0),
       sprint:
         heldKeys.has("ShiftLeft") ||
         heldKeys.has("ShiftRight") ||
         Math.hypot(stickX, stickZ) > 0.88,
     };
+    if (cancelKeyShot) result.cancelShot = true;
+    cancelKeyShot = false;
+    if (!result.shoot && keyShots.size === 0) keyOwner = null;
     if (valid(releasedShot)) {
       result.pullShot = releasedShot.value;
     } else if (drawing) {
-      const { power, aim } = drawing.value;
-      result.pullShot = { phase: "aim", power, aim };
+      result.pullShot = shotCommand(drawing, "aim");
     }
     if (valid(releasedPass)) {
       result.pass = true;

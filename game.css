@@ -716,9 +716,59 @@ body.inGame {
 }
 #meter {
   bottom: 60px;
-  min-width: 125px;
+  min-width: 104px;
   padding: 5px 11px 9px;
-  font: 700 0.72rem var(--display);
+  font: 700 0.73rem var(--display);
+  border: 1px solid var(--hud-rule);
+}
+#meter[data-phase="set"] {
+  color: var(--mint);
+  border-color: var(--mint);
+}
+.courtCall {
+  position: absolute;
+  top: 28%;
+  left: 6%;
+  display: grid;
+  justify-items: start;
+  color: var(--mint);
+  filter: drop-shadow(0 2px 2px #101c18a6);
+  animation: call-in 150ms ease-out both;
+}
+.courtCall[data-team="away"] {
+  color: var(--paper);
+}
+.courtCall b {
+  font:
+    italic 800 clamp(2.2rem, 7vh, 3.7rem) / 0.92 Broadcast,
+    var(--score);
+  letter-spacing: -0.025em;
+  -webkit-text-stroke: 1.1px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 1px 2px 0 var(--ink);
+}
+.courtCall small {
+  margin-top: 5px;
+  padding: 3px 6px;
+  background: var(--hud);
+  color: var(--paper);
+  font: 650 0.67rem var(--display);
+  border-radius: 4px;
+}
+@keyframes call-in {
+  from {
+    opacity: 0.84;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .courtCall {
+    animation: none;
+  }
 }
 .rail {
   height: 6px;
@@ -958,6 +1008,11 @@ kbd {
   background: var(--mint);
   transform: translate(-50%, -50%);
 }
+#touchControls[data-finish="dunk"] .drawRail {
+  height: min(64px, var(--draw-travel));
+  transform: scaleY(-1);
+  transform-origin: 50% 0;
+}
 #touchControls[data-drawing="true"] .drawRail {
   opacity: 0.15;
 }
@@ -991,6 +1046,9 @@ kbd {
   left: -1px;
   height: var(--travel);
   border-left: 2px dashed #f7fff4b5;
+}
+#touchTrace[data-kind="dunk"] .traceAxis {
+  transform: translateY(-100%);
 }
 .traceTarget {
   position: absolute;
@@ -1276,6 +1334,14 @@ dialog label {
   font: 700 clamp(4rem, 8vw, 7rem) / 1 var(--score);
   margin-bottom: 7px;
 }
+.finalCall {
+  display: block;
+  margin: 0.5rem 0 0.15rem;
+  color: var(--green);
+  font:
+    italic 800 1.65rem/1 Broadcast,
+    var(--score);
+}
 .scoreline {
   font-weight: 700;
 }
@@ -1470,7 +1536,7 @@ dl.controls dd {
     display: none;
   }
   #meter {
-    bottom: calc(149px + env(safe-area-inset-bottom));
+    bottom: calc(196px + env(safe-area-inset-bottom));
   }
   .scoreWrap {
     top: max(8px, env(safe-area-inset-top));

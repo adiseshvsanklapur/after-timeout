@@ -121,7 +121,11 @@ export function createCourtCamera(width, height, focus, direction = 1, high = fa
 }
 
 export function trackPossession(state, previous, seconds, steady = false) {
-  const direction = state.possession === 1 ? -1 : 1;
+  // Possession changes as soon as the basket counts. The inbound begins a
+  // moment later, after the ball and the dunker's feet have come down.
+  const atScoredRim = state.phase === "inbound" && state.lastEvent?.type === "score";
+  const attack = atScoredRim ? state.lastEvent.team : state.possession;
+  const direction = attack === 1 ? -1 : 1;
   const players = state.players || [];
   const holder = players.find((p) => p.id === state.ball?.holder);
   const selected = players.find((p) => p.id === state.controlled);
@@ -142,7 +146,7 @@ export function trackPossession(state, previous, seconds, steady = false) {
       z = (shooter?.z ?? previous.z) * 0.77 + ball.z * 0.23;
     }
   }
-  if (state.possession === 1 && selected) {
+  if (!atScoredRim && state.possession === 1 && selected) {
     x += clamp(selected.x - x, -4, 4) * 0.22;
     z += clamp(selected.z - z, -4, 4) * 0.22;
   }
@@ -337,7 +341,7 @@ function paintScenery(ctx, P, width, height, floor, wall, low) {
   }
 }
 
-function hoop(ctx, P, d, ripple = 0) {
+function hoop(ctx, P, d, ripple = 0, flex = 0) {
   const n = 18;
   const floor = P(d * 14.85, 0, 0),
     column = P(d * 14.92, 2.65, 0),
@@ -374,9 +378,14 @@ function hoop(ctx, P, d, ripple = 0) {
   panel(2.89, 4.0, -0.915, 0.915, "rgba(174,204,214,.36)", "#d7e4e5", Math.max(0.8, s * 0.035));
   panel(3.05, 3.5, -0.295, 0.295, null, "#f4eee6", Math.max(0.7, s * 0.029));
   segment(ctx, P(bx, 2.9, -0.94), P(bx, 2.9, 0.94), "#384d42", s * 0.08);
+  // A breakaway rim tips at the front; its back hinge and backboard stay fixed.
+  const rimPoint = (angle, radius) => {
+    const x = Math.cos(angle);
+    return P(d * 12.4 + x * radius, 3.05 - flex * (1 - d * x) * 0.5, Math.sin(angle) * radius);
+  };
   for (let i = 0; i < 9; i++) {
     const a = (i * TAU) / 9;
-    const top = P(d * 12.4 + Math.cos(a) * 0.232, 3.045, Math.sin(a) * 0.232);
+    const top = rimPoint(a, 0.232);
     const lowerY = 2.67 - ripple * 0.1,
       lowerX = d * (12.4 + ripple * 0.075);
     const flare = 0.145 + Math.max(0, ripple) * 0.038;
@@ -386,33 +395,41 @@ function hoop(ctx, P, d, ripple = 0) {
     segment(ctx, top, other, "rgba(226,234,230,.80)", Math.max(0.5, s * 0.011));
   }
   const rim = [];
-  for (let i = 0; i < n; i++)
-    rim.push(P(d * 12.4 + Math.cos((i * TAU) / n) * 0.239, 3.05, Math.sin((i * TAU) / n) * 0.239));
+  for (let i = 0; i < n; i++) rim.push(rimPoint((i * TAU) / n, 0.239));
   poly(ctx, rim, null, "#f16627", Math.max(1.45, s * 0.052));
   // Backboard frame and its short connector stay visible against the crowd.
   segment(ctx, P(bx, 3.06, 0), P(d * 12.62, 3.06, 0), "#f77539", Math.max(1.2, s * 0.065));
 }
-function athlete(ctx, P, p, kit, ball, time, power) {
+function athlete(ctx, P, p, kit, ball, time, power, dunkInFlight) {
   const key = hash(p.id),
     sk = skinTones[key % skinTones.length],
     face = tint(sk, 0.1),
     shade = tint(sk, -0.24);
   const jump = clamp(Number(p.jump) || 0, 0, 1.05);
   const gathering = ball?.holder === p.id && typeof power === "number";
-  const heading = gathering
+  const direction = gathering
     ? Math.atan2(-p.z, (p.team === 0 ? 12.4 : -12.4) - p.x)
     : Number.isFinite(p.heading)
       ? p.heading
       : p.team
         ? Math.PI
         : 0;
+  const shootingSide = p.shootingSide ?? (p.team === 0 ? 1 : -1);
+  const progress = clamp(1 - (p.actionTimer || 0) / (p.actionDuration || 1), 0, 1);
+  const powerDunk = p.anim === "dunkPower",
+    tomahawk = p.anim === "dunkTomahawk",
+    reverse = p.anim === "dunkReverse",
+    slamming = powerDunk || tomahawk || reverse;
+  const lift = Math.sin(Math.PI * progress);
+  // The reverse turns the player's back to the basket as their hand reaches
+  // under and behind it. The camera keeps its normal downcourt orientation.
+  const turn = clamp(progress / 0.56, 0, 1);
+  const heading = reverse ? direction + shootingSide * Math.PI * turn * (2 - turn) : direction;
   const wx = Math.cos(heading),
     wz = Math.sin(heading);
   // Convert to the lens basis for front/back kit details and profile shading.
   const cs = P.direction * wz,
     sn = -P.direction * wx;
-  const shootingSide = p.shootingSide ?? (p.team === 0 ? 1 : -1);
-  const progress = clamp(1 - (p.actionTimer || 0) / (p.actionDuration || 1), 0, 1);
   const move = clamp(Number(p.moving) || 0, 0, 10);
   const phase = Number.isFinite(p.phase) ? p.phase : time * (5 + move * 0.95) + (key % 19);
   const stride = clamp(move / 4.4, 0, 1) * Math.sin(phase) * (gathering ? 0.28 : 1);
@@ -467,15 +484,21 @@ function athlete(ctx, P, p, kit, ball, time, power) {
   ctx.lineCap = "round";
   const legs = [-1, 1]
     .map((side) => {
-      const lift =
-        (p.anim === "layup" || p.anim === "dunk") && side === shootingSide
-          ? Math.sin(progress * Math.PI)
+      const kneeLift =
+        powerDunk ||
+        ((p.anim === "layup" || p.anim === "dunk" || slamming) && side === shootingSide)
+          ? lift
           : 0;
-      const step = stride * side + lift * 0.82;
+      const trail = (tomahawk || reverse) && side !== shootingSide ? lift * 0.8 : 0;
+      const step = stride * side + kneeLift * 0.82 - trail;
       return {
         side,
         hip: point(0, side * 0.135, 0.96),
-        knee: point(0.1 + step * 0.3, side * 0.15, 0.54 + Math.max(0, step) * 0.09 + lift * 0.21),
+        knee: point(
+          0.1 + step * 0.3,
+          side * 0.15,
+          0.54 + Math.max(0, step) * 0.09 + kneeLift * 0.21,
+        ),
         ankle: point(-0.04 + step * 0.5, side * 0.17, 0.135 + Math.max(0, -step) * 0.25),
         toe: point(0.13 + step * 0.5, side * 0.17, 0.125 + Math.max(0, -step) * 0.25),
       };
@@ -528,6 +551,31 @@ function athlete(ctx, P, p, kit, ball, time, power) {
           side * (strong ? 0.14 : 0.29),
           1.42 + finish * (strong ? 0.7 : 0.32),
         );
+      } else if (slamming) {
+        const followsBall = powerDunk || strong;
+        if (followsBall) {
+          const backswing = tomahawk ? Math.sin(Math.PI * clamp(progress / 0.55, 0, 1)) : 0;
+          const reach = reverse ? -0.41 : 0.43;
+          elbow = point(
+            reach * 0.4 - backswing * 0.36,
+            side * (powerDunk ? 0.31 : 0.38),
+            1.57 + lift * 0.27,
+          );
+          hand = point(
+            reach - backswing * 0.66,
+            side * (powerDunk ? 0.12 : 0.25),
+            1.47 + lift * 0.72,
+          );
+          if (dunkInFlight) {
+            // Both wrists go around the ball on a power finish; a one-handed
+            // finish keeps its palm behind the ball until it crosses the iron.
+            const across = side * (powerDunk ? 0.096 : 0.03);
+            hand = P(ball.x - wz * across, ball.y - 0.058, ball.z + wx * across);
+          }
+        } else {
+          elbow = point(-0.11, side * (0.33 + lift * 0.13), 1.31);
+          hand = point(reverse ? 0.28 : -0.3, side * (0.37 + lift * 0.36), reverse ? 1.05 : 1.33);
+        }
       } else if (p.anim === "layup" || p.anim === "dunk") {
         const extension = 0.7 + 0.3 * Math.sin(progress * Math.PI);
         elbow = point(strong ? 0.29 : -0.12, side * 0.27, strong ? 1.67 : 1.24);
@@ -1031,24 +1079,23 @@ export function createArena(canvas) {
     const scored = state.lastEvent?.type === "score" ? state.lastEvent : null;
     const age = scored ? time - scored.time : 1;
     const ripple = age >= 0 && age < 0.85 ? Math.sin(age * 26) * Math.exp(-age * 4.3) : 0;
+    const flex = scored?.dunk && !reducedMotion ? ripple * 0.17 : 0;
+    const dunker =
+      state.lastEvent?.type === "shot" && state.lastEvent.dunk ? state.lastEvent.playerId : null;
     const entities = players.map(({ p, pos }) => ({ depth: pos.depth, p }));
     entities.push({ depth: P(dir * 12.74, 0, 0).depth, hoop: true });
     if (state.ball) {
       const b = P(state.ball.x, 0, state.ball.z);
-      if (b.depth > 2.0)
+      if (b.depth > 2.0) {
+        const hand = state.ball.holder || dunker;
+        const carrier = hand && state.players.find((p) => p.id === hand);
         entities.push({
-          depth: state.ball.holder
-            ? Math.min(
-                b.depth,
-                P(
-                  (state.players || []).find((p) => p.id === state.ball.holder)?.x ?? state.ball.x,
-                  0,
-                  state.ball.z,
-                ).depth,
-              ) - 0.16
+          depth: carrier
+            ? Math.min(b.depth, P(carrier.x, 0, carrier.z).depth) - 0.16
             : b.depth - 0.11,
           ball: true,
         });
+      }
     }
     entities.sort((a, b) => b.depth - a.depth);
     for (const entity of entities) {
@@ -1061,8 +1108,9 @@ export function createArena(canvas) {
           state.ball,
           time,
           state.shotPower,
+          entity.p.id === dunker,
         );
-      else if (entity.hoop) hoop(ctx, P, dir, ripple);
+      else if (entity.hoop) hoop(ctx, P, dir, ripple, flex);
       else showBall(ctx, P, state.ball);
     }
     if (!attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);

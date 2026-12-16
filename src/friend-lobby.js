@@ -1,6 +1,7 @@
 import { createFriendLink, readFriendOffer } from "./friend-link.js";
 
 const el = (id) => document.getElementById(id);
+const MATCH_VERSION = 2;
 const heading = (title) =>
   '<p class="smallCaps">Quick game · Head-to-head</p><h2>' + title + "</h2>";
 const status = () => '<p class="lobbyStatus" id="friendStatus" role="status"></p>';
@@ -91,7 +92,7 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
           const { home, away, quarterSeconds, seed } = room.fixture;
           room.link.send({
             t: "fixture",
-            version: 1,
+            version: MATCH_VERSION,
             home: home.id,
             away: away.id,
             quarterSeconds,
@@ -109,7 +110,7 @@ export function createFriendLobby({ dialog, pickGame, teams, onStart, onMessage,
           const home = teams.find((t) => t.id === m.home),
             away = teams.find((t) => t.id === m.away);
           if (
-            m.version !== 1 ||
+            m.version !== MATCH_VERSION ||
             !home ||
             !away ||
             home === away ||
