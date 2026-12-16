@@ -57,10 +57,10 @@ export function showLeaderboardLoading(root, onBack, backLabel) {
 
 export function mountProfileMenu(
   root,
-  { store, onBack, backLabel = "Home", world, onPlay, onRename, onChange },
+  { store, onBack, backLabel = "Home", world, onPlay, onRename, onChange, loadingFrame },
 ) {
   const doc = root.ownerDocument;
-  const shell = leaderboardFrame(root, onBack, backLabel);
+  const shell = loadingFrame || leaderboardFrame(root, onBack, backLabel);
   const el = (tag, content, cls) => node(doc, tag, content, cls);
   const button = (label, run, cls) => menuButton(doc, label, run, cls);
   const entry = el("section", undefined, "worldEntry");
@@ -145,8 +145,9 @@ export function mountProfileMenu(
   );
   retry.hidden = true;
   standings.append(status, scores, retry);
+  if (loadingFrame) loadingFrame.querySelector(".worldStatus").remove();
   shell.append(entry, progress, standings);
-  root.replaceChildren(shell);
+  if (!loadingFrame) root.replaceChildren(shell);
 
   let self = null;
   let latestRequest = 0;

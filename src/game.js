@@ -856,11 +856,12 @@ function openProfile(onBack = hub, backLabel = "Home") {
   tape = null;
   showScreen("profile");
   const root = el("profileView");
-  const render = () => {
+  const render = (loadingFrame) => {
     if (screen !== "profile") return;
     profileMenu = mountProfileMenu(root, {
       store: profile,
       world,
+      loadingFrame,
       onBack,
       backLabel,
       onPlay: () => selectRivalsDay(),
@@ -876,10 +877,7 @@ function openProfile(onBack = hub, backLabel = "Home") {
   else {
     const pending = showLeaderboardLoading(root, onBack, backLabel);
     worldReady.then(() => {
-      if (screen !== "profile" || !root.contains(pending)) return;
-      const backFocused = pending.contains(document.activeElement);
-      render();
-      if (backFocused) root.querySelector(".rwProfileBack").focus({ preventScroll: true });
+      if (root.contains(pending)) render(pending);
     });
   }
 }
