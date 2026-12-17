@@ -6,6 +6,7 @@ import {
   skillReleaseCue,
   shotCenter,
   shotMode,
+  shotTiming,
   viewForSide,
 } from "./engine.js";
 import { createFriendLobby } from "./friend-lobby.js";
@@ -16,7 +17,7 @@ import {
   courtPacket,
   applyCourt,
 } from "./friend-match.js";
-import { createBroadcast } from "./broadcast.js";
+import { createBroadcast, fixtureAtmosphere } from "./broadcast.js";
 import { createArena } from "./arena.js";
 import { createGameFilm, mountFilmRoom } from "./film-room.js";
 import { createStatSheet } from "./stat-sheet.js";
@@ -37,7 +38,7 @@ import {
   startNextSeason,
   FRANCHISE_SAVE_KEYS,
 } from "./franchise.js";
-import { HIGHLIGHTS } from "./highlights.js";
+import { createHighlightDirector, HIGHLIGHTS } from "./highlights.js";
 import { createSignatureBook } from "./signature-book.js";
 import { createProfileStore, PROFILE_PREFIX } from "./profile.js";
 import { createWorldConnection } from "./world-client.js";
@@ -82,6 +83,7 @@ import {
   clearFranchiseTapes,
   canExtend,
   CHECKPOINT_KEY,
+  LANE_CHECKPOINT_KEY,
   SKILL_CHECKPOINT_KEY,
   AIM_CHECKPOINT_KEY,
   DIFFICULTY_CHECKPOINT_KEY,
@@ -109,6 +111,7 @@ const practiceSpots = {
   rim: { x: 10.25, z: 0.65 },
   elbow: { x: 8.0, z: -2.45 },
   wing: { x: 5.7, z: 4.3 },
+  heave: { x: -11.35, z: 1.3 },
   dunk: { x: 11.05, z: 0.25 },
 };
 let storage;
@@ -140,6 +143,8 @@ let sound = readSetting("after-timeout.sound", true),
   leftHanded = readSetting("rimwake.left-handed", false) === true;
 let broadcastOn = readSetting("rimwake.broadcast", true) !== false;
 const broadcast = createBroadcast();
+let highlightCamera = readSetting("rimwake.highlight-camera", true) !== false;
+const highlights = createHighlightDirector();
 let displayedCut = null;
 let difficulty = normalizeDifficulty(readSetting("rimwake.difficulty", "medium"));
 const difficultyName = (value) => value[0].toUpperCase() + value.slice(1);
@@ -300,6 +305,10 @@ const inputs = createInputs({
     const player = s?.players.find((p) => p.id === s.controlled);
     return player ? shotMode(player) : "jump";
   },
+  getShotTiming: (mode) => {
+    const s = match?.state;
+    return shotTiming(s?.players.find(p => p.id === s.controlled), mode);
+  },
   isActive: () => screen === "game" && !modal.open && !document.hidden && !friend?.remotePaused,
   onPause: () => pause(),
   getPossession: () => match?.state.possession ?? 0,
@@ -346,6 +355,7 @@ function receiveFriend(room, message) {
   if (room !== friend || screen !== "game") return;
   if (message.t === "pause" && typeof message.value === "boolean") {
     room.remotePaused = message.value;
+    if (message.value) interruptHighlight();
     audio.resetDribble();
     room.remoteControls.clear();
     if (message.value) room.cancelRemote = true;
@@ -393,6 +403,7 @@ function childDialog(open) {
 }
 function dialog(html, after) {
   endBroadcast();
+  if (screen === "game") interruptHighlight();
   audio.resetDribble();
   if (screen === "game" && friend) setLocalTimeout(true);
   inputs.clear();
@@ -477,6 +488,9 @@ function updatePracticeControls() {
 }
 function showScreen(next) {
   endBroadcast();
+  highlights.reset();
+  if (next !== "results") audio.stopCrowd();
+  showHighlight(null);
   const previous = screen;
   screen = next;
   const route = {
@@ -656,6 +670,7 @@ function startGame(game) {
   config = {
     quarterSeconds: 45,
     ...game,
+    ...fixtureAtmosphere(game),
     difficulty: normalizeDifficulty(saved ? saved.difficulty : (game.difficulty ?? difficulty)),
   };
   if (!["practice", "rivals", "combine", "run"].includes(game.type))
@@ -733,6 +748,9 @@ function startGame(game) {
   el("arena").focus({ preventScroll: true });
 }
 function practiceTip() {
+  if (config.type === "practice" && practice.spot === "heave")
+    return coarse.matches ? "Pull Shoot down to start the rise. Lift as the ball crosses the box."
+      : "Hold Shoot or K. The heave meter moves fast. Release as the ball crosses the box.";
   if (!coarse.matches) {
     return practice.spot === "dunk"
       ? "Hold K for a layup or Shift + K for a dunk. Release inside the box."
@@ -1074,22 +1092,28 @@ function beginPractice(spot = "open", mode = difficulty) {
     feedback: "",
   };
   el("practiceSpot").value = practice.spot;
-  const { home, away } = dailyFixture(undefined, TEAMS);
   startGame({
     type: "practice",
     label: "Shootaround",
-    home,
-    away,
+    ...shootaroundMatchup(practice.spot),
     difficulty: mode,
     practiceSpot: practiceSpots[practice.spot],
     seed: randomSeed(),
   });
 }
+function shootaroundMatchup(spot) {
+  const { home, away } = dailyFixture(undefined, TEAMS);
+  return { home, away: spot === "dunk" ? byId(home.rivalId) : away };
+}
 function respot(spot) {
   if (!practice || !Object.hasOwn(practiceSpots, spot)) return;
   practice.resetAt = null;
   practice.spot = spot;
-  config = { ...config, practiceSpot: practiceSpots[spot], seed: randomSeed() };
+  const teams = shootaroundMatchup(spot);
+  config = { ...config, ...teams, ...fixtureAtmosphere({ ...teams, type: "practice" }),
+    practiceSpot: practiceSpots[spot], seed: randomSeed() };
+  highlights.reset();
+  showHighlight(null);
   updatePracticeControls();
   inputs.clear();
   match = createMatch(config);
@@ -1479,6 +1503,7 @@ function gameSettings(onRestart, trigger) {
       '<button class="settingRow" data-act="controls">How to play <span aria-hidden="true">›</span></button></fieldset>' +
       '<fieldset><legend>Presentation</legend>' +
       row("camera", "Camera", "cameraSetting") +
+      row("highlightCamera", "Highlight camera", "highlightSetting") +
       row("sound", "Sound", "soundSetting") +
       row("broadcast", "Player entrances", "broadcastSetting") +
       (document.fullscreenEnabled
@@ -1550,6 +1575,7 @@ function refreshControlGuide() {
       (locked ? " Call for the ball when a teammate has it." : "")]);
     advanced.push(rim);
   } else basics.push(rim);
+  advanced.push(["Deep shots", "The ball rises faster beyond the arc. From the backcourt, start the draw and lift as it crosses the box. Holding longer overshoots."]);
   if (touch) {
     advanced.push(["Aim & cancel", "Steer sideways as you draw. Return to the starting point and lift to cancel."],
       ["Dunk styles", "A full straight swipe can trigger a tomahawk. A diagonal swipe can trigger a reverse."]);
@@ -1753,12 +1779,13 @@ function refreshPreferences() {
   el("touchControls").classList.toggle("leftHanded", leftHanded);
   el("liveHud").classList.toggle("leftHanded", leftHanded);
   if (el("cameraSetting")) text(el("cameraSetting"), camera === "high" ? "High" : "Follow");
-  const cutToggle = el("broadcastSetting");
-  if (cutToggle) {
-    text(cutToggle, motion.matches ? "Reduced motion" : broadcastOn ? "On" : "Off");
-    const button = cutToggle.closest("button");
+  for (const [id, enabled] of [["broadcastSetting", broadcastOn], ["highlightSetting", highlightCamera]]) {
+    const value = el(id);
+    if (!value) continue;
+    text(value, motion.matches ? "Reduced motion" : enabled ? "On" : "Off");
+    const button = value.closest("button");
     button.disabled = motion.matches;
-    button.setAttribute("aria-pressed", String(broadcastOn && !motion.matches));
+    button.setAttribute("aria-pressed", String(enabled && !motion.matches));
   }
   const thumb = el("thumbSetting");
   if (thumb) {
@@ -2020,7 +2047,7 @@ function drawHud() {
   );
   return cue ? { cue, guide, instruction } : null;
 }
-function scoringCall(event) {
+function scoringCall(event, bigPlay) {
   const team = event.team === 1 ? config.away : config.home;
   const signature = [event.celebration, event.highlight].find(
     (id) => typeof id === "string" && Object.hasOwn(HIGHLIGHTS, id),
@@ -2037,8 +2064,8 @@ function scoringCall(event) {
   text(el("callPhrase"), phrase);
   text(
     el("callCredit"),
-    earned.length
-      ? "Added to signature book · +" + event.points
+    earned.length ? "Added to signature book · +" + event.points
+      : bigPlay?.kind === "range" ? team.name + " · " + Math.round(bigPlay.range * 3.28084) + " ft · +" + event.points
       : team.name + " · +" + event.points,
   );
   el("courtCall").dataset.team = event.team === 1 ? "away" : "home";
@@ -2057,10 +2084,11 @@ function consumeEvents() {
   if (s.lastEvent && s.lastEvent.id > lastEvent) {
     for (const event of s.events) {
       if (event.id <= lastEvent) continue;
-      audio.event(event);
+      const bigPlay = highlights.observe(event, s, config);
+      audio.event(event, { highlight: !!bigPlay, rivalry: config.featuredAtmosphere });
       if (config.type === "run" && event.team === 0 && ["score", "steal", "block"].includes(event.type) &&
           runMarks(config, s)[1].earned) text(el("runLiveGoal"), "✓ " + config.objective);
-      if (event.type === "score") scoringCall(event);
+      if (event.type === "score") scoringCall(event, bigPlay);
       if (practice) {
         if (event.type === "shot") {
           practice.attempts++;
@@ -2287,11 +2315,12 @@ function finish() {
 }
 function showFinalPose(now) {
   const s = match.state;
+  const cut = visibleHighlight(s, s.elapsed);
   if (finalPoseStart === null) {
     const score = s.events.findLast(
       (event) => event.type === "score" && s.elapsed - event.time < 0.18,
     );
-    if (!score?.celebration && !score?.highlight) {
+    if (!cut && !score?.celebration && !score?.highlight) {
       finish();
       return;
     }
@@ -2303,12 +2332,19 @@ function showFinalPose(now) {
     return;
   }
   const time = s.elapsed + elapsed;
+  const highlight = visibleHighlight(s, time);
+  if (cut && !highlight) {
+    finish();
+    return;
+  }
+  showHighlight(highlight);
   drawHud();
   arena.render(s, {
     home: config.home,
     away: config.away,
     venue: config.venue,
     time,
+    highlight,
     camera,
     reducedMotion: motion.matches,
   });
@@ -2339,11 +2375,30 @@ function endBroadcast() {
   syncBroadcast();
   drawRequested = true;
 }
+function visibleHighlight(state, time) {
+  return highlightCamera && !motion.matches ? highlights.frame(state, time) : null;
+}
+function showHighlight(play) {
+  const label = el("highlightCaption");
+  const show = !!play && !play.inset;
+  label.hidden = !show;
+  if (!show) return;
+  text(el("highlightLens"), play.kind === "dunk" ? "Rim cam" : "Sideline cam");
+  text(el("highlightPlay"), play.kind === "range" ? play.title + " · " + Math.round(play.range * 3.28084) + " ft" : play.title);
+}
+function interruptHighlight() {
+  highlights.dismiss();
+  showHighlight(null);
+  audio.stopCrowd();
+}
 // A game action keeps its normal meaning and cuts immediately back to play.
 window.addEventListener("pointerdown", (event) => {
   if (broadcast.scene && !event.target.closest?.("#skipBroadcast")) endBroadcast();
+  if (screen === "game" && !modal.open && event.target.closest?.("#arena, #touchControls")) highlights.dismiss();
 }, {capture: true, passive: true});
 window.addEventListener("keydown", (event) => {
+  if (screen === "game" && !modal.open && !event.repeat &&
+      /^(?:Arrow(?:Up|Down|Left|Right)|Key[WASDJKLQ]|Space)$/.test(event.code)) highlights.dismiss();
   if (!broadcast.scene || event.repeat || ["Tab","Shift","Control","Alt","Meta"].includes(event.key)) return;
   const skipButtonKey = event.target === el("skipBroadcast") && ["Enter"," "].includes(event.key);
   if (event.key === "Escape" || skipButtonKey) {
@@ -2368,7 +2423,8 @@ function frame(now) {
     return;
   }
   if (!playing && motion.matches && !drawRequested) return;
-  accumulator += playing ? broadcast.playTime(dt) : dt;
+  const pace = playing && !friend && highlightCamera && !motion.matches ? highlights.speed(match.state) : 1;
+  accumulator += playing ? broadcast.playTime(dt) * pace : dt;
   if (accumulator >= STEP) {
     const owner = playing ? shooterKey() : null;
     let input = playing ? inputs.poll() : { auto: true };
@@ -2462,8 +2518,11 @@ function frame(now) {
   }
   if (drawRequested || now - lastDraw >= (playing ? 14 : 32)) {
     const releaseTarget = playing ? drawHud() : null;
+    const highlight = playing ? visibleHighlight(match.state, match.state.elapsed) : null;
+    showHighlight(highlight);
     arena.render(match.state, {
       scene: playing ? broadcast.scene : null,
+      highlight,
       releaseTarget,
       home: config.home,
       away: config.away,
@@ -2521,6 +2580,13 @@ const actions = {
   camera: () => {
     camera = camera === "follow" ? "high" : "follow";
     saveSetting("rimwake.camera", camera);
+    refreshPreferences();
+    drawRequested = true;
+  },
+  highlightCamera: () => {
+    highlightCamera = !highlightCamera;
+    saveSetting("rimwake.highlight-camera", highlightCamera);
+    if (!highlightCamera) highlights.dismiss();
     refreshPreferences();
     drawRequested = true;
   },
@@ -2654,6 +2720,10 @@ window.addEventListener("resize", () => {
 });
 motion.addEventListener("change", () => {
   if (!broadcastOn || motion.matches) endBroadcast();
+  if (motion.matches) {
+    highlights.dismiss();
+    showHighlight(null);
+  }
   syncBroadcast();
   refreshPreferences();
   drawRequested = true;
@@ -2699,6 +2769,7 @@ window.addEventListener("storage", (event) => {
     [
       ...FRANCHISE_SAVE_KEYS,
       CHECKPOINT_KEY,
+      LANE_CHECKPOINT_KEY,
       SKILL_CHECKPOINT_KEY,
       AIM_CHECKPOINT_KEY,
       DIFFICULTY_CHECKPOINT_KEY,

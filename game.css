@@ -2224,6 +2224,33 @@ dialog .modeChoices :is(button,a) b { font: 700 1.28rem/1.1 var(--score); }
   .playing #chemHud:has(#homeChem[aria-valuenow="0"]):has(#awayChem[aria-valuenow="0"]) { display: none; }
 }
 #stage.broadcasting + #touchControls:not(:focus-within) { opacity: 0; }
+#highlightCaption {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: grid;
+  width: max-content;
+  max-width: 64%;
+  padding: 5px 10px 6px;
+  border-left: 3px solid var(--accent);
+  background: #101419ec;
+  color: #f3f5f7;
+  pointer-events: none;
+}
+#highlightLens {
+  color: #addcf4;
+  font: 700 .72rem/1.05 var(--score);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+#highlightPlay { font: 700 clamp(1rem, 2.5vw, 1.35rem)/1.12 var(--score); }
+@media (pointer: coarse), (hover: none) {
+  #highlightCaption { bottom: max(34%, 130px); }
+}
+@media (max-width: 480px) and (orientation: portrait) {
+  #stage:has(#highlightCaption:not([hidden])) .courtCall { top: 20%; }
+  #stage:has(#highlightCaption:not([hidden])) .courtCall b { font-size: 2.15rem; }
+}
 @media (min-width: 960px) and (pointer:fine) and (hover:hover) {
   .inGame #arenaView:has(#stage.broadcasting) #stage { grid-column: 1/-1; grid-row: 1/-1; }
   #stage.broadcasting ~ #liveStatSheet { visibility: hidden; }

@@ -1,5 +1,5 @@
 import { createMatch } from "../src/engine.js";
-import { CHECKPOINT_KEY, newTape, readTape, restoreMatch } from "../src/checkpoint.js";
+import { CHECKPOINT_KEY, MATCH_RULES, newTape, readTape, restoreMatch } from "../src/checkpoint.js";
 import { dailyFixture } from "../src/challenge.js";
 import { CITY_TEAMS, TEAMS, franchiseFixtureSeed, seasonSchedule } from "../src/franchise.js";
 import {
@@ -166,6 +166,7 @@ export function rankedGame(kind, spec) {
   if (
     !RANKED_KINDS.has(kind) ||
     !spec ||
+    (spec.rules !== undefined && spec.rules !== MATCH_RULES) ||
     typeof spec.id !== "string" ||
     !modes.has(spec.difficulty)
   )
@@ -202,6 +203,12 @@ export function gradeMatch(kind, spec, submitted) {
   // Generate the replay version and physics boundaries ourselves. Only the two
   // input fields from the request can affect simulation, never scores or clocks.
   const tape = { ...newTape(game, { revision: 0 }), tick, changes };
+  // Only the descriptor saved at issuance chooses the version. A delayed
+  // result from a game already in progress still sees the geometry it used.
+  if (spec.rules === undefined) {
+    tape.v = 9;
+    delete tape.rangeFrom;
+  }
   const raw = JSON.stringify(tape);
   const valid = readTape({ getItem: (key) => (key === CHECKPOINT_KEY ? raw : null) }, game, {
     revision: 0,

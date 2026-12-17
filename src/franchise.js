@@ -14,7 +14,7 @@ export const FRANCHISE_SAVE_KEYS = [FRANCHISE_SAVE_KEY, ...olderSlots];
 // An explicitly empty slot outranks any further writes from an older release.
 const EMPTY_SLOT = "null";
 
-function club(id, name, short, roster) {
+function club(id, name, short, rivalId, roster) {
   const players = roster.map(([playerName, number, shoot, defense, speed, finish], index) =>
     Object.freeze({
       id: id + "-" + number,
@@ -32,12 +32,14 @@ function club(id, name, short, roster) {
     name,
     fullName: "Rimwake " + name,
     short,
+    rivalId,
+    rivalry: "Rivalry night",
     players: Object.freeze(players),
   });
 }
 
 export const TEAMS = Object.freeze([
-  club("backspin", "Backspin", "BSP", [
+  club("backspin", "Backspin", "BSP", "crosscut", [
     ["Nico Lin", 3, 78, 72, 90, 77],
     ["Micah Reed", 7, 89, 71, 78, 69],
     ["Ellis Moss", 11, 69, 80, 83, 90],
@@ -46,7 +48,7 @@ export const TEAMS = Object.freeze([
     ["Jae Ibarra", 6, 81, 74, 86, 72],
     ["Tavi Rivers", 15, 73, 82, 75, 79],
   ]),
-  club("crosscut", "Crosscut", "CUT", [
+  club("crosscut", "Crosscut", "CUT", "backspin", [
     ["Remy Bell", 2, 77, 80, 88, 74],
     ["Drew Pace", 9, 85, 75, 81, 77],
     ["Omar Lane", 14, 77, 82, 79, 80],
@@ -55,7 +57,7 @@ export const TEAMS = Object.freeze([
     ["Ari Penn", 1, 84, 67, 84, 72],
     ["Sid Greene", 17, 70, 87, 71, 78],
   ]),
-  club("ripline", "Ripline", "RIP", [
+  club("ripline", "Ripline", "RIP", "slipstream", [
     ["Tino Crane", 4, 80, 71, 88, 81],
     ["Jules Nash", 8, 86, 73, 84, 75],
     ["Kenji Sun", 13, 75, 75, 82, 87],
@@ -64,7 +66,7 @@ export const TEAMS = Object.freeze([
     ["Eli Frost", 0, 75, 77, 90, 76],
     ["Gabe Rami", 18, 76, 81, 76, 78],
   ]),
-  club("slipstream", "Slipstream", "SLP", [
+  club("slipstream", "Slipstream", "SLP", "ripline", [
     ["Cruz Ito", 5, 82, 73, 85, 79],
     ["Aven Young", 10, 91, 68, 78, 71],
     ["Kai Sato", 16, 86, 76, 78, 74],
@@ -73,7 +75,7 @@ export const TEAMS = Object.freeze([
     ["Rafi Dunn", 12, 73, 83, 83, 74],
     ["Sol Park", 19, 78, 74, 75, 83],
   ]),
-  club("highrail", "Highrail", "HRL", [
+  club("highrail", "Highrail", "HRL", "upshift", [
     ["Ames Ward", 1, 74, 81, 86, 78],
     ["Pax Flores", 8, 82, 83, 78, 75],
     ["Dev Patel", 20, 75, 86, 78, 81],
@@ -82,7 +84,7 @@ export const TEAMS = Object.freeze([
     ["Andre Marr", 6, 81, 73, 83, 73],
     ["Leon West", 23, 73, 88, 72, 76],
   ]),
-  club("upshift", "Upshift", "UPS", [
+  club("upshift", "Upshift", "UPS", "highrail", [
     ["Antoine Cho", 2, 78, 74, 93, 80],
     ["Mars Avery", 9, 85, 71, 87, 77],
     ["Finn Soto", 17, 76, 77, 86, 86],

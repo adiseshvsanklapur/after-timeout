@@ -1,4 +1,5 @@
 import { rankedFixture } from "../src/ranked.js";
+import { MATCH_RULES } from "../src/checkpoint.js";
 import {
   gradeMatch,
   MAX_RANKED_TICKS,
@@ -122,13 +123,20 @@ export function createModeBoards(db, now, makeId) {
       kind,
       spec.id,
     )[0];
-    const serial = JSON.stringify(rankedFixture(game));
+    const rules = spec.rules ?? 9;
+    const serial = JSON.stringify(rankedFixture(game, rules));
     if (
       existing &&
       (existing.completed !== null || (existing.spec === serial && existing.started > time - DAY))
     ) {
-      return { id: existing.id, kind, expiresAt: existing.started + DAY };
+      return { id: existing.id, kind, expiresAt: existing.started + DAY, rules };
     }
+    if (rules !== MATCH_RULES)
+      throw rankedError(409, "UPDATE_REQUIRED", "Reopen the game to play a new ranked match.");
+    // Preserve a v9 match still being played or waiting in another tab's
+    // outbox. Its fixture can award points once across both versions.
+    if (existing?.spec && existing.started > time - DAY && !JSON.parse(existing.spec).rules)
+      throw rankedError(409, "MATCH_IN_PROGRESS", "This fixture has an earlier ranked game in progress.");
     // Bound abandoned tickets and rapid retries per identity. A normal comeback
     // takes at least 45 seconds and a new game can still replace a quit attempt.
     const recent = db.exec(
@@ -160,7 +168,7 @@ export function createModeBoards(db, now, makeId) {
       serial,
       time,
     );
-    return { id, kind, expiresAt: time + DAY };
+    return { id, kind, expiresAt: time + DAY, rules };
   }
   function checkSubmission(p, id, body) {
     const t = db.exec("SELECT * FROM match_tickets WHERE id=? AND player_id=?", id, p.id)[0];

@@ -4,14 +4,16 @@ import {
   broadcastCamera,
   createBroadcast,
   entrancePose,
+  fixtureAtmosphere,
   WALKOUT_JETS,
   WALKOUT_PYRO_AT,
 } from "../src/broadcast.js";
 import { createMatch } from "../src/engine.js";
 import { runFixture } from "../src/run.js";
 import { rivalsCourse } from "../src/rivals.js";
+import { CITY_TEAMS, TEAMS } from "../src/franchise.js";
 
-const fixture = runFixture(1);
+const fixture = runFixture(2);
 const freshStation = {
   ...rivalsCourse("2026-12-15")[0],
   type: "rivals",
@@ -19,7 +21,7 @@ const freshStation = {
   ordinal: 1,
 };
 
-test("a new match walks out once; from tipoff through every release the full frame interval reaches play", () => {
+test("a fresh solo entrance takes only its own wall time and releases the clock at tipoff", () => {
   const b = createBroadcast();
   const state = createMatch(fixture).state;
   const original = structuredClone(state);
@@ -44,6 +46,24 @@ test("a new match walks out once; from tipoff through every release the full fra
   assert.ok(b.scene);
   b.cancel();
   assert.equal(b.playTime(0.13), 0.13);
+});
+
+test("fixture atmosphere follows the actual clubs in either order and the featured daily and final courts", () => {
+  for (const teams of [TEAMS, CITY_TEAMS]) {
+    for (const home of teams) {
+      const rival = teams.find((t) => t.id === home.rivalId);
+      const other = teams.find((t) => t.id !== home.id && t.id !== home.rivalId);
+      assert.ok(rival && other);
+      const special = { rivalry: home.rivalry, featuredAtmosphere: true };
+      for (const type of ["quick", "friend", "career", "playerGame", "combine", "practice"])
+        assert.deepEqual(fixtureAtmosphere({ home, away: rival, type }), special);
+      assert.equal(fixtureAtmosphere({ home, away: other, type: "career" }).featuredAtmosphere, false);
+      for (const type of ["daily", "rivals"])
+        assert.equal(fixtureAtmosphere({ home, away: other, type }).featuredAtmosphere, true);
+    }
+  }
+  assert.equal(fixtureAtmosphere(runFixture(6)).featuredAtmosphere, true);
+  assert.equal(fixtureAtmosphere(fixture).featuredAtmosphere, false);
 });
 
 test("rival and daily comeback matches feature jets during the entrance", () => {

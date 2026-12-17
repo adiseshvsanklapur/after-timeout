@@ -81,6 +81,9 @@
               tabindex="-1"
               aria-label="Basketball court. Move with the stick or arrow keys. Pull straight down or hold K. Release when the ball enters the box above the rim. At the rim, swipe down for a layup or up for a dunk."
             ></canvas>
+            <div id="highlightCaption" aria-hidden="true" hidden>
+              <small id="highlightLens"></small><b id="highlightPlay"></b>
+            </div>
             <div id="broadcastOverlay" hidden>
               <div class="broadcastCaption"><small id="broadcastSub"></small><strong id="broadcastTitle"></strong></div>
               <button id="skipBroadcast" type="button">Skip</button>
@@ -101,7 +104,8 @@
                 <option value="rim">Close jumper</option>
                 <option value="elbow">Elbow jumper</option>
                 <option value="wing">Wing three</option>
-                <option value="dunk">Rim finishes</option>
+                <option value="heave">Backcourt heave</option>
+                <option value="dunk">Rivalry dunks</option>
               </select>
             </div>
             <div class="scoreWrap" id="matchScore">

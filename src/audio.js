@@ -1,6 +1,7 @@
 import { WALKOUT_PYRO_AT } from "./broadcast.js";
+import { crowdSample } from "./crowd-sample.js";
 
-// Original court and arena sound effects, synthesized after the first user gesture.
+// Court sounds and the recorded audience share one gesture-unlocked mix.
 const MIX_LEVEL = 0.4;
 const VOICE_LIMIT = 20;
 const spacing = {
@@ -19,12 +20,14 @@ export function createAudio() {
   let ctx = null,
     master = null,
     noise = null,
+    crowdBuffer = null,
     enabled = true;
   let dribbleCatch = -1,
     lastFrameAt = -Infinity,
     lastBounceAt = null,
     floorContact = false;
   const voices = new Set();
+  const crowdVoices = new Map();
   const lastCue = new Map();
   let walkout = null;
   let crowdPlayed = false;
@@ -44,6 +47,13 @@ export function createAudio() {
         noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.7), ctx.sampleRate);
         const samples = noise.getChannelData(0);
         for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+        if (ctx.decodeAudioData) {
+          const loading = ctx;
+          const bytes = Uint8Array.from(atob(crowdSample), c => c.charCodeAt(0));
+          loading.decodeAudioData(bytes.buffer).then(buffer => {
+            if (ctx === loading) crowdBuffer = buffer;
+          }).catch(() => {}); // The voiced fallback also covers the first shot during decoding.
+        }
       }
       if (ctx.state === "suspended" || ctx.state === "interrupted") ctx.resume().catch(() => {});
     } catch {
@@ -58,16 +68,18 @@ export function createAudio() {
       master.gain.setTargetAtTime(enabled ? MIX_LEVEL : 0, ctx.currentTime, 0.008);
       if (!enabled) {
         // Stop delayed net/crowd layers as well as sounds already playing.
+        stopCrowd();
         for (const source of voices) source.stop(ctx.currentTime + 0.025);
       }
     }
   }
 
-  function play(source, duration, volume, { delay = 0, filter, attack = 0.004, pitch } = {}) {
+  function play(source, duration, volume, { delay = 0, filter, attack = 0.004, hold = 0, pitch, offset, audience = false } = {}) {
     const now = ctx.currentTime + delay;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.exponentialRampToValueAtTime(volume, now + attack);
+    if (hold > attack) gain.gain.setValueAtTime(volume, now + hold);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     const nodes = [source, gain];
     if (filter) {
@@ -85,11 +97,14 @@ export function createAudio() {
     }
     gain.connect(master);
     voices.add(source);
+    if (audience) crowdVoices.set(source, gain.gain);
     source.onended = () => {
       for (const node of nodes) node.disconnect();
       voices.delete(source);
+      crowdVoices.delete(source);
     };
-    source.start(now);
+    if (offset === undefined) source.start(now);
+    else source.start(now, offset);
     source.stop(now + duration + 0.01);
   }
 
@@ -111,6 +126,70 @@ export function createAudio() {
 
   function available() {
     return enabled && ctx?.state === "running";
+  }
+
+  function stopCrowd() {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    for (const [source, gain] of crowdVoices) {
+      if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(now);
+      else gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(0.0001, now, 0.012);
+      source.stop(now + 0.055);
+    }
+    crowdVoices.clear();
+  }
+
+  function audienceCue(record, highlight, rivalry) {
+    // Replace the audience even when a guest receives takeoff and result in one
+    // packet. The net, rim, dribble and horn play on their independent channels.
+    stopCrowd();
+    const big = Boolean(highlight || record.dunk || record.highlight || record.celebration);
+    const variant = (record.id ?? 0) % 3;
+    let offset, duration, level, attack, tail;
+    if (record.type === "score") {
+      const three = record.points === 3;
+      offset = big ? 0.79 + variant * 0.12 : 2.13 + variant * 0.18;
+      duration = big ? (rivalry ? 2.45 : 1.65) : three ? 1.1 : 0.75;
+      level = big ? (rivalry ? 1.78 : 1.13) : (three ? 0.89 : 0.7) * (rivalry ? 1.18 : 1);
+      attack = big ? 0.10 : 0.065;
+      tail = big ? 0.54 : 0.26;
+    } else if (record.type === "shot") {
+      // The first part of the gym recording rises from a murmur into a cheer.
+      // Stay with the murmur until the actual score arrives.
+      offset = big ? 0.38 : 0.30;
+      duration = big ? 0.57 : 0.41;
+      level = big ? (rivalry ? 0.92 : 0.76) : 0.61;
+      attack = 0.055;
+      tail = 0.15;
+    } else {
+      offset = 4.30; // A separately recorded "oh!" for a miss or block.
+      duration = big || rivalry ? 0.76 : 0.46;
+      level = big ? (rivalry ? 1.06 : 0.81) : 0.54;
+      attack = 0.025;
+      tail = 0.19;
+    }
+    const delay = record.type === "shot" ? 0 : 0.045;
+    if (crowdBuffer && voices.size < VOICE_LIMIT) {
+      const source = ctx.createBufferSource();
+      source.buffer = crowdBuffer;
+      play(source, duration, level, { delay, offset, attack, hold: duration - tail, audience: true });
+    } else if (!crowdBuffer) {
+      // Overlapping, pitched voices give immediate feedback while the sample
+      // decodes and on browsers without an AAC decoder.
+      const rising = record.type !== "miss" && record.type !== "block";
+      for (const [i, hz] of [173, 231, 304].entries()) {
+        tone("sawtooth", hz, hz * (rising ? 1.23 : 0.78), duration, level * 0.095, {
+          delay: delay + i * 0.018, attack, hold: duration - tail,
+          filter: ["bandpass", 680 + i * 250, 0.82], audience: true,
+        });
+      }
+    }
+    if (rivalry && highlight && record.type === "score") {
+      // Gas-jet ignition on the made basket, above the lower crowd register.
+      breath("bandpass", 1260, 0.63, 0.31, 0.49, { delay: 0.018, attack: 0.055, audience: true });
+      tone("sine", 140, 50, 0.19, 0.32, { delay: 0.018, attack: 0.012, audience: true });
+    }
   }
 
   function syncWalkout(scene) {
@@ -178,7 +257,7 @@ export function createAudio() {
     return floorContact;
   }
 
-  function event(record) {
+  function event(record, { highlight = false, rivalry = false } = {}) {
     if (!record || !available() || !Object.hasOwn(spacing, record.type)) return;
     const now = ctx.currentTime;
     if (now - (lastCue.get(record.type) ?? -Infinity) < spacing[record.type]) return;
@@ -196,6 +275,7 @@ export function createAudio() {
           breath("bandpass", 1840, 1.05, 0.071, 0.21);
           tone("triangle", 268, 156, 0.042, 0.09);
         }
+        audienceCue(record, highlight, rivalry);
         break;
       case "score":
         if (record.dunk) {
@@ -206,25 +286,19 @@ export function createAudio() {
         } else {
           breath("highpass", 1750, 0.72, 0.135, 0.53, { attack: 0.012 });
         }
-        // A delayed net tail, then the low midrange of the crowd. Longer
-        // reactions follow a three or dunk; ordinary twos keep a short tail.
+        // The net speaks before the stands answer.
         breath("bandpass", 2650, 1.13, 0.15, 0.32, { delay: 0.06, attack: 0.036 });
-        breath(
-          "bandpass",
-          810,
-          0.8,
-          record.dunk || record.points === 3 ? 0.58 : 0.34,
-          record.dunk || record.points === 3 ? 0.32 : 0.18,
-          { delay: 0.07, attack: 0.1 },
-        );
+        audienceCue(record, highlight, rivalry);
         break;
       case "miss":
+        audienceCue(record, highlight, rivalry);
         if (record.airball) break;
         tone("triangle", 674, 527, 0.115, 0.3);
         tone("sine", 428, 389, 0.18, 0.25, { delay: 0.012 });
         breath("highpass", 2280, 0.68, 0.037, 0.24);
         break;
       case "block":
+        audienceCue(record, highlight, rivalry);
         breath("bandpass", 1620, 0.85, 0.082, 0.53);
         tone("triangle", 231, 96, 0.086, 0.29);
         break;
@@ -252,11 +326,12 @@ export function createAudio() {
       }
     }
     voices.clear();
+    crowdVoices.clear();
     lastCue.clear();
     master?.disconnect();
     if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
-    ctx = master = noise = null;
+    ctx = master = noise = crowdBuffer = null;
     resetDribble();
   }
-  return { unlock, setEnabled, event, syncDribble, syncWalkout, resetDribble, destroy };
+  return { unlock, setEnabled, event, syncDribble, syncWalkout, resetDribble, stopCrowd, destroy };
 }

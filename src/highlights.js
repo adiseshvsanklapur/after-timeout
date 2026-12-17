@@ -111,3 +111,80 @@ export function recentScore(state, time) {
   }
   return null;
 }
+
+// Choose the broadcast at release. A miss has the same opening angle as a
+// make, and a new live possession always takes back the entire screen.
+const dunkTitles = { reverse: "Reverse dunk", tomahawk: "Tomahawk", power: "Power dunk" };
+const endOfFlight = new Set(["miss", "block", "rebound", "steal", "pass", "inbound", "tip", "turnover"]);
+
+export function createHighlightDirector() {
+  let take = null;
+  function observe(event, state, fixture = {}) {
+    if (event.type === "shot") {
+      take = null;
+      const shooter = state.players.find((p) => p.id === event.playerId);
+      if (!shooter || (event.team !== 0 && event.team !== 1)) return null;
+      const dir = event.team ? -1 : 1;
+      const range = Number.isFinite(event.range)
+        ? event.range
+        : Math.hypot(dir * 12.4 - shooter.x, shooter.z);
+      const dunk = !!(event.dunk || event.dunkStyle);
+      const drill = !!state.practiceShooterId && !state.openCourt;
+      const margin = state.score[event.team] - state.score[1 - event.team];
+      const clutch = state.quarter >= state.quarters && state.seconds <= 8 && margin >= -3 && margin <= 0;
+      let title;
+      if (dunk) title = HIGHLIGHTS[event.highlight]?.name ?? dunkTitles[event.dunkStyle] ?? "Dunk";
+      else if (event.points === 3) {
+        if (event.highlight === "lookAway") title = HIGHLIGHTS.lookAway.name;
+        else if (clutch && !drill) title = "Clutch three";
+        else if (range >= 8.1) title = dir * shooter.x < 0 ? "Backcourt heave" : "Deep three";
+        else if (drill) title = "Three-pointer";
+      }
+      if (!title) return null;
+      take = {
+        id: event.id,
+        at: event.time,
+        madeAt: null,
+        team: event.team,
+        playerId: shooter.id,
+        dir,
+        x: shooter.x,
+        z: shooter.z,
+        range,
+        title,
+        kind: dunk ? "dunk" : "range",
+        inset: event.team === 1 || Boolean(state.lockedPlayerId && shooter.id !== state.lockedPlayerId),
+        featured: Boolean(fixture.featuredAtmosphere),
+      };
+      return take;
+    }
+    if (event.type === "score") {
+      if (!take || event.playerId !== take.playerId || event.team !== take.team) {
+        take = null;
+        return null;
+      }
+      take.madeAt = event.time;
+      take.inset = false;
+      return take;
+    }
+    if (endOfFlight.has(event.type)) take = null;
+    return null;
+  }
+  function frame(state, time = state.elapsed) {
+    if (!take || take.dismissed || state.ball?.holder || time < take.at) return null;
+    if (take.madeAt === null) {
+      if (time - take.at > 1.55 || state.possession !== take.team || state.phase !== "live") return null;
+    } else if (time - take.madeAt > (take.featured ? 0.74 : 0.51)) return null;
+    return take;
+  }
+  return {
+    observe, frame,
+    reset() { take = null; },
+    dismiss() { if (take) take.dismissed = true; },
+    speed(state) {
+      const current = frame(state);
+      return current && !current.inset && current.madeAt === null
+        ? (current.kind === "dunk" ? 0.52 : 0.73) : 1;
+    },
+  };
+}

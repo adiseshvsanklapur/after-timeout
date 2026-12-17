@@ -1,11 +1,15 @@
 // Only game inputs, fixture identity and on-court ratings leave the device.
 // The service rebuilds the court and computes the box score itself.
+import { MATCH_RULES } from "./checkpoint.js";
 const ratings = (player) => [player.shoot, player.finish, player.speed, player.defense];
 
-export function rankedFixture(game) {
+export function rankedFixture(game, rules = MATCH_RULES) {
   const difficulty = game.difficulty;
+  // Existing v9 tickets predate the rules field. Keep their serialized
+  // descriptors identical so a retry can recover the same issued ticket.
+  const version = rules === 9 ? {} : { rules };
   if (game.type === "daily") {
-    return { id: game.receiptId, day: game.dateKey, difficulty };
+    return { id: game.receiptId, day: game.dateKey, difficulty, ...version };
   }
   if (game.type === "playerGame") {
     return {
@@ -15,6 +19,7 @@ export function rankedFixture(game) {
       ratings: ratings(game.home.players[0]),
       gameWinner: game.careerPerks?.gameWinner === true,
       catchAndShoot: game.careerPerks?.catchAndShoot === true,
+      ...version,
     };
   }
   if (game.type === "career") {
@@ -22,6 +27,7 @@ export function rankedFixture(game) {
       id: game.id,
       difficulty,
       starters: game.home.players.slice(0, 5).map((player) => [player.id, ...ratings(player)]),
+      ...version,
     };
   }
   return null;

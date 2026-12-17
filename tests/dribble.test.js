@@ -75,7 +75,7 @@ test("catches, gathered shots, passes, dead balls and resumed frames do not repl
   assert.equal(applyCourt(peer, { ...packet, bounceAt: packet.elapsed + 1 }), false);
 });
 
-function recordAudioSources(t) {
+function recordAudioSources(t, decodeAudioData) {
   const original = globalThis.AudioContext;
   t.after(() => {
     if (original === undefined) delete globalThis.AudioContext;
@@ -93,12 +93,13 @@ function recordAudioSources(t) {
     state = "running";
     currentTime = 0;
     sampleRate = 8000;
+    decodeAudioData = decodeAudioData;
     createGain = () => ({ ...node(), gain: param });
     createBiquadFilter = () => ({ ...node(), frequency: {}, Q: {} });
     createBuffer = (_, size) => ({ getChannelData: () => new Float32Array(size) });
     createBufferSource = () => ({
       ...node(),
-      start() { sources.push(this); },
+      start(at, offset) { this.startedAt = at; this.offset = offset; sources.push(this); },
       stop(at = 0) {
         this.stops ??= [];
         this.stops.push(at);
@@ -133,6 +134,37 @@ test("duplicate paints and mute preserve the contact pose and play each audible 
   s.elapsed = s.bounceAt = 1.84;
   assert.equal(audio.syncDribble(s), false);
   assert.equal(sources.filter(source => source.frequency).length, 1);
+});
+
+test("arena audio anticipates, then replaces the audience with a real cheer or gasp at the outcome", async (t) => {
+  const recording = {};
+  let decoded;
+  const sources = recordAudioSources(t, () => new Promise(resolve => { decoded = resolve; }));
+  const audio = createAudio();
+  audio.unlock();
+  const highlight = { highlight: true, rivalry: true };
+  audio.event({ id: 1, type: "shot", dunk: true }, highlight);
+  assert.equal(sources.filter(s => s.type === "sawtooth").length, 3, "the first shot has a voiced audience during decode");
+  decoded(recording);
+  await Promise.resolve();
+  audio.event({ id: 2, type: "score", points: 2, dunk: true }, highlight);
+  const takes = () => sources.filter(source => source.buffer === recording);
+  assert.equal(takes().length, 1);
+  const cheer = takes()[0];
+  assert.ok(cheer.offset < 4.20 && cheer.stops[0] > 2, "most of the crowd swell follows the rim");
+  const sourceCount = sources.length;
+  audio.event({ id: 2, type: "score", points: 2, dunk: true }, highlight);
+  assert.equal(sources.length, sourceCount);
+  audio.event({ id: 3, type: "miss", airball: true }, highlight);
+  assert.equal(takes().length, 2);
+  assert.equal(takes()[1].offset, 4.30, "an airball has a gasp even without rim contact");
+  assert.ok(cheer.stops.at(-1) < 0.1, "a new outcome replaces the old crowd");
+  assert.equal(sources.length, sourceCount + 1, "a miss cannot ignite the jets");
+  audio.stopCrowd();
+  assert.ok(takes()[1].stops.at(-1) < 0.1);
+  audio.setEnabled(false);
+  audio.event({ type: "block" }, highlight);
+  assert.equal(takes().length, 2);
 });
 
 test("entrance sound follows the visual jets and stops when the player skips", (t) => {

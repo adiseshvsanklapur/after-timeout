@@ -3,7 +3,7 @@ import { createFriendLink, readFriendOffer } from "./friend-link.js";
 import { DIFFICULTIES } from "./engine.js";
 
 const el = (id) => document.getElementById(id);
-const MATCH_VERSION = 5;
+const MATCH_VERSION = 6;
 const heading = (title) =>
   '<p class="smallCaps">Quick game · Head-to-head</p><h2>' + title + "</h2>";
 const status = () => '<p class="lobbyStatus" id="friendStatus" role="status"></p>';

@@ -1,4 +1,5 @@
 import { measurePass, measurePull, shotTravel } from "./gesture.js";
+import { timedShotPower, shotTiming } from "./engine.js";
 
 const BINDINGS = new Map([
   ["KeyW", "up"],
@@ -55,6 +56,7 @@ export function createInputs({
   getShooterId = () => (getPossession() === 0 ? "home" : null),
   getShotMode = () => "jump",
   getShotCenter = () => 0,
+  getShotTiming = () => shotTiming(null),
   getDefender = () => null,
   now = () => performance.now(),
   canCallPass = () => false,
@@ -98,8 +100,8 @@ export function createInputs({
   const clampAim = (value) => Math.max(-1, Math.min(1, value));
   const lateralAxis = () => clampAim(axis("KeyD", "ArrowRight", "KeyA", "ArrowLeft") + stickX);
 
-  // Button shots have one rise and a brief full-extension window. Drag shots
-  // stay where the player places them. The preview grades the same samples.
+  // The final power sample from this gather drives the preview, the shot and
+  // its replay. Network delay never charges a friend's shot for them.
   function timedSample() {
     const time = now();
     const lateral = lateralAxis();
@@ -110,8 +112,8 @@ export function createInputs({
       : clampAim(timed.aim + sideways * 1.3 * (time - timed.lastTime) / 1000);
     timed.lastTime = time;
     const elapsed = (time - timed.start) / 1000;
-    const expired = elapsed > 0.86;
-    const power = expired ? 0 : Math.min(1, elapsed / 0.78);
+    const expired = elapsed > timed.timing.duration + 0.08;
+    const power = timedShotPower(elapsed, timed.timing);
     return {
       kind: timed.kind,
       power,
@@ -153,7 +155,7 @@ export function createInputs({
         // A held movement direction before the gather should never pull an
         // otherwise straight shot off line. Steer after planting the feet.
         timed = {
-          owner, kind, start,
+          owner, kind, start, timing: getShotTiming(kind),
           lastTime: start,
           aim: getShotCenter(kind),
           canSteer: kind === "dunk" || Math.abs(lateralAxis()) < 0.05,
@@ -264,6 +266,8 @@ export function createInputs({
       owner,
       downTravel,
       upTravel,
+      timing: getShotTiming(atRim ? "layup" : "jump"),
+      armedAt: null,
       center: getShotCenter(atRim ? "layup" : "jump"),
       value: measurePull(
         e.clientX,
@@ -333,7 +337,16 @@ export function createInputs({
 
   function pointerSample() {
     const value = drawing.value;
-    return value.kind === "dunk" ? value : { ...value, aim: clampAim(drawing.center + value.aim) };
+    if (value.kind === "dunk") return value;
+    const aim = clampAim(drawing.center + value.aim);
+    const { timedWeight, duration } = drawing.timing;
+    if (!timedWeight) return { ...value, aim };
+    // The first deliberate downward movement starts the rise. At the center
+    // stripe timing supplies all the power; the finger is still free to steer.
+    const elapsed = drawing.armedAt == null ? 0 : (now() - drawing.armedAt) / 1000;
+    const rise = Math.min(1, elapsed / duration);
+    return { ...value, aim, power: value.power + (rise - value.power) * timedWeight,
+      timed: timedWeight >= 0.5 && value.armed };
   }
 
   function shotCommand({ kind, power, aim }, phase) {
@@ -372,6 +385,8 @@ export function createInputs({
       } else {
         drawing.value = measurePull(originX, originY, e.clientX, e.clientY, travel, kind);
       }
+      if (drawing.value.armed) drawing.armedAt ??= now();
+      else drawing.armedAt = null;
     } else if (e.pointerId === passing?.id) {
       if (!valid(passing)) {
         drop(e.pointerId);

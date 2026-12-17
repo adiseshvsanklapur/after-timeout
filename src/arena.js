@@ -1,5 +1,5 @@
 import { skinTones, tint, ellipse, headSprite } from "./appearance.js";
-import { broadcastCamera, entrancePose, WALKOUT_JETS, WALKOUT_PYRO_AT } from "./broadcast.js";
+import { broadcastCamera, entrancePose, highlightCamera, WALKOUT_JETS, WALKOUT_PYRO_AT } from "./broadcast.js";
 import { createCourtTexture, drawCourtLines } from "./court.js";
 import { BALL_RADIUS } from "./engine.js";
 import { recentScore, signatureTurn } from "./highlights.js";
@@ -386,6 +386,67 @@ function broadcastPolygon(ctx, P, corners, fill) {
   }
   if (out.length > 2) poly(ctx, out, fill);
 }
+
+// A sideline view sees diagonal grain and branding. Project small patches of
+// the same cached floor and stands used by the follow camera onto two triangles.
+function texturePlane(ctx, image, columns, rows, w, h, project) {
+  const sw = image.width / columns, sh = image.height / rows;
+  let upper = Array.from({ length: columns + 1 }, (_, i) => project(i / columns, 0));
+  function triangle(origin, right, down, sx, sy, flip) {
+    if (Math.min(origin.depth, right.depth, down.depth) < 1) return;
+    if (Math.max(origin.x, right.x, down.x) < 0 || Math.min(origin.x, right.x, down.x) > w ||
+        Math.max(origin.y, right.y, down.y) < 0 || Math.min(origin.y, right.y, down.y) > h) return;
+    const dx = right.x - origin.x, dy = right.y - origin.y;
+    const ex = down.x - origin.x, ey = down.y - origin.y;
+    if (Math.abs(dx * ey - dy * ex) < 0.1) return;
+    ctx.save();
+    ctx.beginPath();
+    // Adjacent antialiased clips alone leave light seams across dark painted
+    // lanes. Overlap the edges by half a display pixel, with a bounded miter.
+    const corners = [origin, right, down];
+    const winding = Math.sign(dx * ey - dy * ex);
+    for (let k = 0; k < 3; k++) {
+      const a = corners[(k + 2) % 3], b = corners[k], c = corners[(k + 1) % 3];
+      const ab = Math.hypot(b.x-a.x, b.y-a.y), bc = Math.hypot(c.x-b.x, c.y-b.y);
+      const nx = (b.y-a.y)/ab + (c.y-b.y)/bc, ny = (a.x-b.x)/ab + (b.x-c.x)/bc;
+      const scale = winding * Math.min(4, 1.25 / Math.max(0.03, nx*nx + ny*ny));
+      ctx.lineTo(b.x + scale*nx, b.y + scale*ny);
+    }
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform(dx, dy, ex, ey, origin.x, origin.y);
+    if (flip) ctx.transform(-1, 0, 0, -1, 1, 1);
+    ctx.drawImage(image, sx-1, sy-1, sw+2, sh+2, -1/sw, -1/sh, 1+2/sw, 1+2/sh);
+    ctx.restore();
+  }
+  for (let j = 0; j < rows; j++) {
+    const lower = Array.from({ length: columns + 1 }, (_, i) => project(i / columns, (j + 1) / rows));
+    for (let i = 0; i < columns; i++) {
+      triangle(upper[i], upper[i+1], lower[i], sw*i, sh*j, false);
+      triangle(lower[i+1], lower[i], upper[i+1], sw*i, sh*j, true);
+    }
+    upper = lower;
+  }
+}
+
+function paintHighlightCourt(ctx, P, w, h, floor, wall, cut, time) {
+  ctx.fillStyle = "#20262b";
+  ctx.fillRect(0, 0, w, h);
+  const side = Math.sign(P.forward.z), end = Math.sign(P.forward.x);
+  texturePlane(ctx, wall, 10, 2, w, h, (u, v) => P(side * (18 - 36*u), 9 - 9*v, side * 11));
+  texturePlane(ctx, wall, 8, 2, w, h, (u, v) => P(end * 18, 9 - 9*v, end * (22*u - 11)));
+  broadcastPolygon(ctx, P, [[-18,0,-11],[18,0,-11],[18,0,11],[-18,0,11]], "#343c42");
+  broadcastPolygon(ctx, P, [[-14,0,-7.5],[14,0,-7.5],[14,0,7.5],[-14,0,7.5]], "#bebbb3");
+  texturePlane(ctx, floor, 8, 14, w, h, (u, v) => P(16 - 32*v, 0, 18*u - 9));
+  drawCourtLines(ctx, P);
+  if (cut.featured && cut.madeAt !== null) {
+    const age = time - cut.madeAt;
+    const side = cut.dir * cut.z < -0.5 ? -cut.dir : cut.dir;
+    const baseline = 14.16 * cut.dir;
+    paintJets(ctx, P, w, [{x: baseline, z: -0.95*side}, {x: baseline, z: 2.6*side}],
+      age + 0.03, 0.74 - age, true);
+  }
+}
 function paintBroadcastCourt(ctx, P, w, h, scene) {
   const gradient = ctx.createLinearGradient(0, 0, 0, h);
   gradient.addColorStop(0, "#111820");
@@ -544,19 +605,22 @@ function paintBroadcastCourt(ctx, P, w, h, scene) {
   wall(left, right, 3.2, 3.245, door + 0.015, "#b7e1f1");
   for (const x of [left + 0.04, right - 0.1]) floor(x, door - 0.1, x + 0.06, -7.52, "#9ec8d8");
   if (!scene.pyro) return;
+  paintJets(ctx, P, w, WALKOUT_JETS, scene.age - WALKOUT_PYRO_AT, scene.length - scene.age - 0.18);
+}
 
-  // Two controlled jets flank the apron, outside the walk path. Presentation
-  // time drives flame and sparks; the game RNG and the shooter's ball stay idle.
-  for (const [index, { x, z }] of WALKOUT_JETS.entries()) {
-    const burnAge = scene.age - WALKOUT_PYRO_AT - index * 0.09;
-    const lit = Math.min(
-      1,
-      Math.max(0, burnAge / 0.37),
-      Math.max(0, (scene.length - scene.age - 0.18) / 0.52),
-    );
+// Jets live outside the playing floor. Their light, flame and falling sparks
+// use elapsed presentation time, independent of the physics random stream.
+function paintJets(ctx, P, w, jets, time, remaining, madeBasket = false) {
+  for (const [index, { x, z }] of jets.entries()) {
+    const burnAge = time - index * (madeBasket ? 0.035 : 0.09);
+    const lit = Math.max(0, Math.min(1, burnAge / (madeBasket ? 0.12 : 0.37),
+      remaining / (madeBasket ? 0.3 : 0.52)));
     const base = P(x, 0.12, z);
     if (base.depth < 1 || base.x < -w * 0.15 || base.x > w * 1.15) continue;
-    const s = base.scale;
+    const s = base.scale * (madeBasket ? 1.23 : 1);
+    if (madeBasket && lit) {
+      ellipse(ctx, base.x, base.y + s*0.04, s*0.77, s*0.12, "rgba(255,151,63," + lit*0.2 + ")");
+    }
     ellipse(ctx, base.x, base.y + s * 0.044, s * 0.19, s * 0.072, "#151c21");
     ellipse(ctx, base.x, base.y, s * 0.142, s * 0.048, "#517080");
     if (!lit) continue;
@@ -572,43 +636,57 @@ function paintBroadcastCourt(ctx, P, w, h, scene) {
     glow.addColorStop(1, "rgba(255,148,63,0)");
     ctx.fillStyle = glow;
     ctx.fillRect(base.x - s * 1.1, base.y - s * 1.76, s * 2.2, s * 2.2);
+    if (madeBasket) {
+      for (let plume = 0; plume < 3; plume++) {
+        const travel = (time * 1.2 + plume / 3) % 1;
+        const puff = P(x + Math.sin(4 * time + plume) * travel * 0.35,
+          2.8 * lit + travel * 1.35, z);
+        const r = s * (0.13 + travel * 0.24);
+        const smoke = ctx.createRadialGradient(puff.x, puff.y, 0, puff.x, puff.y, r);
+        smoke.addColorStop(0, "rgba(195,172,150," + (1-travel)*0.19*lit + ")");
+        smoke.addColorStop(1, "rgba(130,135,140,0)");
+        ctx.fillStyle = smoke;
+        ctx.fillRect(puff.x-r, puff.y-r, r*2, r*2);
+      }
+    }
     for (let j = 0; j < 3; j++) {
-      const t = scene.age * 7.5 + x * 0.42 + j * 1.5;
+      const t = time * (madeBasket ? 17 : 7.5) + x * 0.42 + j * 1.5;
       const tip = P(
-        x + 0.1 * Math.sin(t * 0.82),
-        0.12 + lit * (1.8 - j * 0.33 + 0.12 * Math.sin(t)),
+        x + (madeBasket ? 0.17 : 0.1) * Math.sin(t * 0.82),
+        0.12 + lit * (madeBasket ? 1.67 : 1) * (1.8 - j * 0.33 + 0.12 * Math.sin(t)),
         z,
       );
       const spread = s * (0.153 - j * 0.026) * lit;
+      const rise = base.y - tip.y;
       ctx.beginPath();
       ctx.moveTo(base.x - spread, base.y);
-      ctx.bezierCurveTo(
-        base.x - spread * 1.7,
-        (base.y + tip.y) * 0.5,
-        tip.x + spread * 0.8,
-        tip.y + s * 0.23,
-        tip.x,
-        tip.y,
-      );
-      ctx.quadraticCurveTo(
-        base.x + spread * 1.65,
-        (base.y + tip.y) * 0.48,
-        base.x + spread,
-        base.y,
-      );
+      if (madeBasket) {
+        const drift = spread * Math.sin(t);
+        ctx.bezierCurveTo(base.x-spread*0.6, base.y-rise*.29,
+          base.x-spread*2.15+drift, base.y-rise*.51, tip.x-spread*1.2, base.y-rise*.79);
+        ctx.quadraticCurveTo(tip.x-spread*.9+drift, base.y-rise*.55, tip.x, base.y-rise*.66);
+        ctx.quadraticCurveTo(tip.x+spread*.5-drift, base.y-rise*.81, tip.x, tip.y);
+        ctx.bezierCurveTo(tip.x+spread*1.5-drift, base.y-rise*.88,
+          base.x+spread*.5+drift, base.y-rise*.53, base.x+spread*1.2, base.y-rise*.52);
+        ctx.quadraticCurveTo(base.x+spread*1.7, base.y-rise*.38, base.x+spread, base.y);
+      } else {
+        ctx.bezierCurveTo(base.x - spread*1.7, base.y-rise*.5,
+          tip.x+spread*.8, tip.y+s*.23, tip.x, tip.y);
+        ctx.quadraticCurveTo(base.x+spread*1.65, base.y-rise*.52, base.x+spread, base.y);
+      }
       ctx.closePath();
-      ctx.fillStyle = ["#ec965f", "#ffe4b0", "#eef9ff"][j];
+      ctx.fillStyle = [madeBasket ? "#fa7836" : "#ec965f", "#ffe4b0", "#eef9ff"][j];
       ctx.fill();
     }
-    for (let j = 0; j < 8; j++) {
-      const progress = (burnAge * 0.84 + j * 0.427) % 1;
+    for (let j = 0; j < (madeBasket ? 19 : 8); j++) {
+      const progress = (Math.max(0, burnAge) * (madeBasket ? 1.44 : 0.84) + j * 0.427) % 1;
       const a = P(
-        x + Math.sin(j * 15.7 + index * 7) * progress * 0.37,
-        lit * (1.1 + progress * 0.87),
-        z + 0.045 * j,
+        x + Math.sin(j * 15.7 + index * 7) * progress * (madeBasket ? 0.87 : 0.37),
+        lit * (madeBasket ? 1.8 : 1) * (1.1 + progress * 0.87),
+        z + (madeBasket ? Math.cos(j * 9) * progress * 0.66 : 0.045 * j),
       );
       ctx.fillStyle = "rgba(255,218,157," + (1 - progress) * lit * 0.84 + ")";
-      ctx.fillRect(a.x, a.y, Math.max(1, s * 0.009), Math.max(1, s * 0.02));
+      ctx.fillRect(a.x, a.y, Math.max(1, s * 0.009), Math.max(1, s * (madeBasket ? 0.045 : 0.02)));
     }
   }
 }
@@ -1182,11 +1260,11 @@ function teamKits(home, away) {
     },
   ];
 }
-function showBall(ctx, P, ball) {
+function showBall(ctx, P, ball, minimumRadius = 2.8) {
   if (!ball || !Number.isFinite(ball.x)) return;
   const g = P(ball.x, 0, ball.z),
     p = P(ball.x, Math.max(0.08, Number(ball.y) || 0.08), ball.z),
-    r = Math.max(2.8, p.scale * BALL_RADIUS);
+    r = Math.max(minimumRadius, p.scale * BALL_RADIUS);
   ellipse(ctx, g.x + r * 0.65, g.y + r * 0.26, r * 1.12, r * 0.37, "rgba(53,29,16,.23)");
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -1414,6 +1492,8 @@ export function createArena(canvas) {
   );
   const floor = createCourtTexture();
   let wall = null, wallVenue = "";
+  let filmedShot = null;
+  const flightPath = [];
   let previous = null,
     lastTime = -1,
     lastState = null,
@@ -1430,6 +1510,7 @@ export function createArena(canvas) {
       reducedMotion = false,
       releaseTarget = null,
       scene = null,
+      highlight = null,
     } = options;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
@@ -1458,21 +1539,61 @@ export function createArena(canvas) {
     lastState = state;
     lastTime = time;
     if (scene) state = entrancePose(state, scene);
-    const P = scene ? broadcastCamera(w, h, scene)
-      : createCourtCamera(w, h, focus, focus.direction, high, state.openCourt);
-    const dir = P.direction;
+    const cut = !scene && !attract && !reducedMotion && state.ball ? highlight : null;
+    if (cut !== filmedShot) {
+      filmedShot = cut;
+      flightPath.length = 0;
+    }
+    if (cut?.kind === "range" && cut.madeAt === null && time !== flightPath.at(-1)?.time) {
+      flightPath.push({ time, x: ball.x, y: ball.y, z: ball.z });
+      while (time - flightPath[0].time > 0.075 || flightPath.length > 7) flightPath.shift();
+    }
     const venue = options.venue || "";
     if (!wall || venue !== wallVenue) {
       wall = makeEndWall(venue);
       wallVenue = venue;
     }
-    if (scene) paintBroadcastCourt(ctx, P, w, h, scene);
-    else paintScenery(ctx, P, w, h, floor, wall);
     const key = (home.short || home.name) + "/" + (away.short || away.name);
     if (key !== kitKey) {
       kits = teamKits(home, away);
       kitKey = key;
     }
+    const optionsForView = { scene, attract, time, ball, reducedMotion, releaseTarget };
+    const mainCut = cut?.inset ? null : cut;
+    const P = scene ? broadcastCamera(w, h, scene)
+      : mainCut ? highlightCamera(w, h, mainCut, ball)
+        : createCourtCamera(w, h, focus, focus.direction, high, state.openCourt);
+    drawView(state, optionsForView, P, w, h, mainCut);
+    if (cut?.inset) {
+      // Leave the scoreboard and lower touch controls in place during a live
+      // defensive read. The second view is entirely inside the court canvas.
+      const width = clamp(w * 0.29, 92, 196), height = Math.round(width * 0.62);
+      const left = w - width - 9, top = Math.min(h * 0.32, 106);
+      ctx.save();
+      ctx.translate(left, top);
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.clip();
+      drawView(state, optionsForView, highlightCamera(width, height, cut, ball), width, height, cut);
+      ctx.fillStyle = "#101419ed";
+      ctx.fillRect(0, height - 15, width, 15);
+      ctx.fillStyle = RIMWAKE.paper;
+      ctx.font = '700 11px Score, sans-serif';
+      ctx.textBaseline = "middle";
+      ctx.fillText(cut.kind === "dunk" ? "RIM CAM" : "SIDELINE", 7, height - 7);
+      ctx.strokeStyle = RIMWAKE.accent;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, width, height);
+      ctx.restore();
+    }
+  }
+
+  function drawView(state, view, P, w, h, cut) {
+    const { scene, attract, time, ball, reducedMotion, releaseTarget } = view;
+    const dir = P.direction;
+    if (scene) paintBroadcastCourt(ctx, P, w, h, scene);
+    else if (cut) paintHighlightCourt(ctx, P, w, h, floor, wall, cut, time);
+    else paintScenery(ctx, P, w, h, floor, wall);
     const players = (state.players || [])
       .filter((p) => !state.practiceShooterId || p.id === state.practiceShooterId)
       .map((p) => ({ p, pos: P(p.x, 0, p.z) }))
@@ -1500,7 +1621,7 @@ export function createArena(canvas) {
       ellipse(ctx, pos.x, pos.y, s * 0.25 * lightness, s * 0.073 * lightness, "rgba(35,35,27,.24)");
     }
     const selected = players.find((o) => o.p.id === state.controlled)?.p;
-    if (selected && !scene) selection(ctx, P, selected, attract);
+    if (selected && !scene && !cut) selection(ctx, P, selected, attract);
     const scored = recentScore(state, time);
     const age = scored ? time - scored.time : 1;
     const ripple = age >= 0 && age < 0.85 ? Math.sin(age * 26) * Math.exp(-age * 4.3) : 0;
@@ -1546,24 +1667,35 @@ export function createArena(canvas) {
           shot ? time - shot.time : age,
           reducedMotion,
         );
-        if (!attract && !scene) anchors.push(head);
+        if (!attract && !scene && !cut) anchors.push(head);
       } else if (entity.hoop) hoop(ctx, P, dir, ripple, flex);
-      else showBall(ctx, P, ball);
+      else {
+        if (cut?.kind === "range" && cut.madeAt === null) {
+          // Trace only the last few observed positions. This makes the small
+          // orange ball readable at full-court scale without predicting a make.
+          for (let i = 1; i < flightPath.length; i++) {
+            const a = flightPath[i - 1], b = flightPath[i], strength = i / flightPath.length;
+            segment(ctx, P(a.x, a.y, a.z), P(b.x, b.y, b.z),
+              "rgba(255,211,154," + 0.46 * strength + ")", 1 + 1.6 * strength);
+          }
+        }
+        showBall(ctx, P, ball, cut?.kind === "range" && !cut.inset ? 3.7 : 2.8);
+      }
     }
     if (anchors.length) drawRoleBadges(ctx, anchors, paths, roles, state, P, dir, w, h);
     if (
       releaseTarget &&
-      !scene &&
+      !scene && !cut &&
       !attract &&
       state.phase === "live" &&
       state.ball?.holder === state.controlled
     ) {
       drawReleaseTarget(ctx, P, dir, w, h, releaseTarget);
     }
-    if (!scene && !attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
+    if (!scene && !cut && !attract && !state.practiceShooterId && w < h) offscreenTeammates(ctx, P, state, w, h);
     const call = state.playCall;
     if (
-      !scene && !attract &&
+      !scene && !cut && !attract &&
       !state.practiceShooterId &&
       state.phase === "live" &&
       ["setting", "screen", "roll"].includes(call?.stage)

@@ -1,4 +1,5 @@
 import { rankedFixture } from "./ranked.js";
+import { MATCH_RULES } from "./checkpoint.js";
 
 const modes = { daily: "comeback", playerGame: "career", career: "franchise" };
 
@@ -9,11 +10,14 @@ export function trackRankedMatch(world, fixture, tape, today) {
   let note;
   if (world.rankedPlayUrl?.(kind)) note = "Local result saved. Open the leaderboard to play ranked online.";
   if (kind === "comeback" && fixture.dateKey !== today) note = "Practice game · archived challenge.";
-  if (tape.v !== 9 || tape.lanesFrom !== 0) note = "This saved game uses an earlier ruleset.";
+  if (tape.v !== MATCH_RULES || tape.rangeFrom !== 0) note = "This saved game uses an earlier ruleset.";
   const ticket = note ? null : (async () => {
     try {
       await world.ready();
-      if (world.configured) return await world.startMatch(kind, rankedFixture(fixture));
+      if (world.configured) {
+        const result = await world.startMatch(kind, rankedFixture(fixture));
+        if (result.rules === MATCH_RULES) return result;
+      }
     } catch {
       // The local game can still award XP and advance the season.
     }

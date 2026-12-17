@@ -5,6 +5,8 @@ import {
   createMatch,
   skillReleaseCue,
   shotMode,
+  shotTiming,
+  timedShotPower,
   viewForSide,
 } from "../src/engine.js";
 import { TEAMS } from "../src/franchise.js";
@@ -18,6 +20,35 @@ import {
 
 const fixture = { home: TEAMS[0], away: TEAMS[1], multiplayer: true, seed: 104, quarterSeconds: 9 };
 const asWire = (m) => JSON.parse(JSON.stringify(m));
+
+test("a guest backcourt heave has the host's sweep, release band and final score despite delayed transport", () => {
+  for (const [elapsed, made] of [[0.25, true], [0.52, false]]) {
+    const host = createMatch(fixture), s = host.state;
+    s.shotClock = 0.001;
+    host.update(1 / 60);
+    for (let i = 0; i < 90 && s.phase !== "live"; i++) host.update(1 / 60);
+    const p = s.players.find(p => p.id === s.ball.holder);
+    assert.equal(p.team, 1);
+    Object.assign(p, { x: 12.4, z: 0 });
+    const view = viewForSide(s, 1);
+    const guest = view.players.find(member => member.id === p.id);
+    const timing = shotTiming(guest);
+    assert.deepEqual(timing, shotTiming(p));
+    const power = timedShotPower(elapsed, timing), aim = 0;
+    const cue = skillReleaseCue(view, guest, "jump", power, aimShotGuide(guest, {power, aim}));
+    const remote = createRemoteControls();
+    for (const [phase, now] of [["aim", 310], ["release", 380]]) {
+      const packet = guestControl({ x: 0, z: 0, pullShot: {phase, aim, power} }, view);
+      remote.push(asWire(packet), now);
+      host.update(1/60, {}, remote.read(s, now+60));
+      if (phase === "aim") assert.equal(s.releaseCue.ready, cue.ready);
+    }
+    assert.equal(s.lastEvent.range, 24.8);
+    assert.equal(s.lastEvent.release, cue.reason);
+    for (let i = 0; i < 100; i++) host.update(1 / 60);
+    assert.equal(p.fgm, Number(made));
+  }
+});
 
 test("a guest dunk and interrupted keyboard gather survive the wire as distinct controls", () => {
   const s = createMatch(fixture).state,

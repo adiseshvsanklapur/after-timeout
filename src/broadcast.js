@@ -7,6 +7,15 @@ export const WALKOUT_JETS = Object.freeze([
 const SOLO = new Set(["quick", "daily", "run", "career", "playerGame"]);
 const clamp01 = (value) => Math.max(0, Math.min(1, value));
 
+export function fixtureAtmosphere(fixture) {
+  let rivalry = fixture.rivalry || null;
+  if (!rivalry && fixture.home?.rivalId && fixture.home.rivalId === fixture.away?.id)
+    rivalry = fixture.home.rivalry;
+  const featuredAtmosphere = !!rivalry || fixture.type === "daily" || fixture.type === "rivals" ||
+    (fixture.type === "run" && fixture.away?.id === "all-court");
+  return { rivalry, featuredAtmosphere };
+}
+
 export function createBroadcast() {
   let scene = null;
   function begin(fixture, { motion = true, resumed = false } = {}) {
@@ -15,7 +24,7 @@ export function createBroadcast() {
     const dailyFive = fixture.type === "rivals" && fixture.freshRound && fixture.ordinal === 1;
     if (!dailyFive && !SOLO.has(fixture.type)) return;
 
-    const pyro = !!(dailyFive || fixture.rivalry || fixture.type === "daily");
+    const { featuredAtmosphere: pyro, rivalry } = fixtureAtmosphere(fixture);
     scene = {
       kind: "entrance",
       solo: !!dailyFive,
@@ -27,7 +36,7 @@ export function createBroadcast() {
         : fixture.home.name + " / " + fixture.away.name,
       subtitle: dailyFive
         ? "Daily Five · " + fixture.label
-        : fixture.rivalry || fixture.venue || fixture.label || "Tipoff",
+        : rivalry || fixture.venue || fixture.label || "Tipoff",
     };
   }
   // Return only the real frame time left after the walkout. This prevents
@@ -110,6 +119,40 @@ export function broadcastCamera(w, h, scene) {
   const toX = lead.x - 0.05;
   const toZ = lead.z - (scene.solo ? 0 : 0.56);
   const toY = scene.solo ? 1.1 : 1.04;
+  const focal = Math.min(h * (scene.solo ? 1.12 : 1.08), w * 1.34);
+  return courtsideLens(w, h, fromX, fromY, fromZ, toX, toY, toZ, focal, 1);
+}
+
+// The dunk camera sits just off the baseline at player height. The sideline
+// camera follows the flight to the hoop, closing down from a two-shot of the
+// release and rim to a tight view of the net. No future outcome is consulted.
+export function highlightCamera(w, h, cut, ball) {
+  const { dir } = cut;
+  const side = dir * cut.z < -0.5 ? -dir : dir;
+  const rimX = 12.4 * dir;
+  const focal = Math.min(h * 0.96, w * 1.2);
+  if (cut.kind === "dunk") {
+    const x = 0.68 * rimX + 0.32 * cut.x, z = cut.z * 0.3;
+    return courtsideLens(w, h, x + 6.45 * dir, 1.7, z + side * 3.32,
+      x, 1.96, z, focal, dir, [[ball.x, ball.y, ball.z], [rimX, 3.65, 0], [cut.x, 0, cut.z]]);
+  }
+  const airborne = cut.madeAt === null;
+  const bx = airborne ? ball.x : rimX, bz = airborne ? ball.z : 0;
+  const by = airborne ? ball.y : 2.52;
+  // Keep the follow-through in frame for the first part of a long throw.
+  // As the ball travels, the rear edge of that composition follows it along.
+  const follow = airborne ? clamp01(Math.hypot(bx - cut.x, bz - cut.z) / 5.5) ** 2 : 1;
+  const rearX = cut.x + (bx - cut.x) * follow, rearZ = cut.z + (bz - cut.z) * follow;
+  const gap = Math.hypot(rimX - rearX, rearZ);
+  const x = rearX * 0.6 + rimX * 0.4, z = rearZ * 0.6;
+  const y = by * 0.58 + 3.05 * 0.42;
+  return courtsideLens(w, h,
+    x - (2.1 + gap * 0.39) * dir, 2.7 + gap * 0.14,
+    z + side * (5.8 + gap * 0.52), x, y, z, focal, dir,
+    [[bx, by, bz], [rimX, 3.05, 0], [rearX, by * follow, rearZ]]);
+}
+
+function courtsideLens(w, h, fromX, fromY, fromZ, toX, toY, toZ, focal, direction, subjects = []) {
   const dx = toX - fromX,
     dz = toZ - fromZ,
     range = Math.hypot(dx, dz);
@@ -118,7 +161,6 @@ export function broadcastCamera(w, h, scene) {
   const angle = Math.atan2(toY - fromY, range);
   const cp = Math.cos(angle),
     sp = Math.sin(angle);
-  const focal = Math.min(h * (scene.solo ? 1.12 : 1.08), w * 1.34);
   function project(x, y, z) {
     const vx = x - fromX,
       vy = y - fromY,
@@ -133,7 +175,13 @@ export function broadcastCamera(w, h, scene) {
       y: h * 0.49 - (vy * cp - along * sp) * scale,
     };
   }
-  project.direction = 1;
+  for (const point of subjects) {
+    const p = project(...point);
+    const fit = Math.min(1, w * 0.41 / Math.max(1, Math.abs(p.x - w * 0.5)),
+      h * 0.37 / Math.max(1, Math.abs(p.y - h * 0.49)));
+    focal *= fit;
+  }
+  project.direction = direction;
   project.forward = { x: fx, z: fz };
   return project;
 }

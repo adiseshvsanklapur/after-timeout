@@ -65,7 +65,7 @@ function api(t) {
   return { db, req, advance: (n) => (time += n) };
 }
 
-function play(game, idle = false) {
+function play(game, idle = false, legacyRange = false) {
   const tape = newTape(game, { revision: 0 });
   const match = createMatch(game);
   const s = match.state;
@@ -81,11 +81,32 @@ function play(game, idle = false) {
           contest: tape.tick % 133 === 0,
           steal: tape.tick % 130 === 0,
         };
-    match.update(STEP, recordStep(tape, input));
+    match.update(STEP, { ...recordStep(tape, input), legacyRange });
   }
   assert.equal(s.phase, "final");
   return { state: s, body: { tick: tape.tick, changes: tape.changes } };
 }
+
+test("v9 tickets already issued by the published server accept a delayed v9 finish; new matches use v10", async t => {
+  const e = api(t);
+  const { self } = await e.req("POST", "players", A);
+  const game = daily(), current = rankedFixture(game);
+  const oldSpec = rankedFixture(game, 9);
+  const oldId = "d".repeat(32), started = Date.parse(date + "T23:58:00Z");
+  e.db.exec("INSERT INTO match_tickets (id,player_id,kind,day,fixture_id,spec,started) VALUES (?,?,?,?,?,?,?)",
+    oldId, self.id, "comeback", date, oldSpec.id, JSON.stringify(oldSpec), started);
+  const retry = await e.req("POST", "matches", A, { kind: "comeback", fixture: oldSpec });
+  assert.equal(retry.id, oldId);
+  assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: current })).code, "MATCH_IN_PROGRESS");
+  const played = play(game, false, true);
+  e.advance(110_000);
+  const receipt = await e.req("POST", "matches/" + oldId, A, { ...played.body, rules: 10 });
+  assert.equal(receipt.status, 200);
+  assert.equal(receipt.self.margin, played.state.score[0] - played.state.score[1]);
+  const next = { ...oldSpec, id: "f".repeat(24) };
+  assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: next })).code, "UPDATE_REQUIRED");
+  assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: { ...next, rules: current.rules } })).rules, 10);
+});
 
 test("a verified comeback uses margin, teamwork, difficulty and turnover penalties, counting each real repeat once", async (t) => {
   const e = api(t),
