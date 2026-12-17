@@ -2,7 +2,7 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "56316fd765ec1a2b";
+const RELEASE = "fa206562daaad285";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
@@ -65,7 +65,7 @@ const INTEGRITIES = [
   "sha256-1XCFEKPSFmqCT7bzzdWLU9u2Op8/GNQz1Kux8s/8+VE=",
   "sha256-2HlKvntyJhCy8qYQAitjP26OOhx958uVP2e2dj8rcgc=",
   "sha256-xDJGcUSpr4Klc2PcyK4nFwSlXzQ/cdyqVUGy3FD3dGM=",
-  "sha256-hacMXIrS4lRS8MadpXwOjwcz1fddUhilbSdpCSIzmYw=",
+  "sha256-ff9Catwzgms193vRWwbogeWuedg7BwrzPzt4An5p/Hg=",
   "sha256-f0dXHADAIEX96oazrRulmert/AnVFv2heM+CWYatXTc=",
 ];
 const FILES = [
@@ -132,6 +132,7 @@ const FILES = [
   "src/invite.js",
 ];
 const entry = new URL("index.html", SCOPE).href;
+const onlineEntrypoints = new Set(["play.html", "play"].map(path => new URL(path, SCOPE).href));
 // Both hosts serve the game at the scope URL. Cloudflare redirects index.html
 // there, and a redirect-followed response cannot satisfy a browser navigation.
 const shell = new Map(FILES.map((path, i) => [
@@ -201,6 +202,21 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   url.search = "";
+  if (request.mode === "navigate" && onlineEntrypoints.has(url.href)) {
+    // Older workers pass this route through. An updated install can also
+    // open the same challenge link from its complete offline shell.
+    event.respondWith((async () => {
+      try {
+        return await fetch(request, { cache: "no-cache" });
+      } catch (error) {
+        const store = await caches.open(CACHE_NAME);
+        const page = await store.match(SCOPE);
+        if (page) return page;
+        throw error;
+      }
+    })());
+    return;
+  }
   // One cached entry serves the home screen and every dated friend invite.
   // A missing route, cross-origin request, or unrelated same-origin app goes to the network.
   const key = url.href === entry ? SCOPE : url.href;

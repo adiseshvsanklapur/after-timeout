@@ -139,6 +139,21 @@ test("shared offline navigations open the shell; external and unrelated requests
   assert.equal(w.request(scope + "src/engine.js", "cors", "POST"), undefined);
 });
 
+test("the direct play link loads its matched edition online and uses the installed shell offline", async () => {
+  const page = await readFile(new URL("play.html", root), "utf8");
+  assert.match(page, /<script src="dist\/local-game\.js\?v=[a-f0-9]{16}"><\/script>/);
+  assert.doesNotMatch(page, /rel="stylesheet"|src="src\/launch\.js"/);
+  const online = worker(request => new Response(request.url));
+  const offline = worker();
+  await offline.lifecycle("install");
+  for (const name of ["play.html", "play"]) {
+    const url = scope + name + "?mode=shootaround&spot=heave";
+    assert.equal(await (await online.request(url, "navigate")).text(), url);
+    assert.equal((await offline.request(url, "navigate")).url, scope);
+  }
+  assert.equal(online.request(scope + "dist/local-game.js?v=updated"), undefined);
+});
+
 test("precache and eviction recovery fetch the canonical navigation entry without following redirects", async () => {
   const html = await readFile(new URL("index.html", root));
   const integrity = "sha256-" + createHash("sha256").update(html).digest("base64");

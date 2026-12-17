@@ -46,3 +46,5 @@ Jump shots shared a fixed-duration button meter. A touch player could stop movin
 | Do standings survive the rules change? | Daily Comeback, Player Career and Franchise each produced exactly one verified result against the private server. New games record v10 rules. Previously issued v9 tickets and existing saves keep their original rules through the recorded portion of the match. |
 
 The automated suite covers all nine game types, ordinary attempts, qualifying makes and misses, mirrored baskets, player lock, defensive input, audio interruption, old saves and ranked replays. The separate live-game checks exercise the actual input controls and rendered court. The direct Shootaround links in the README give players the same two stations.
+
+A returning browser still displayed the previous “Rim finishes” station after both hosts deployed the new files. The online play link now loads a matching screen and game script outside that earlier offline cache. It can also request the update for the next installed launch. An updated worker opens the same link from its saved game shell when offline.

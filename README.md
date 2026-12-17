@@ -2,7 +2,7 @@
 
 Take over a tied fourth quarter on Gate Court. Carry Backspin through six closing-time games to face the All-Court Five. Read the passing lane, hit the release and revisit the deciding possession in Film Room. Franchise puts a fictional roster in your hands in any of 30 basketball cities.
 
-**[Play Rimwake](https://rimwake.adivsanklapur.workers.dev/)** · [Start The Run](https://rimwake.adivsanklapur.workers.dev/?mode=run) · [Play Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals) · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the rivalry dunk](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=dunk) · [Shoot a backcourt heave](https://rimwake.adivsanklapur.workers.dev/?mode=shootaround&spot=heave)
+**[Play Rimwake](https://rimwake.adivsanklapur.workers.dev/play.html)** · [Start The Run](https://rimwake.adivsanklapur.workers.dev/?mode=run) · [Play Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals) · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the rivalry dunk](https://adiseshvsanklapur.github.io/after-timeout/play.html?mode=shootaround&spot=dunk) · [Shoot a backcourt heave](https://rimwake.adivsanklapur.workers.dev/play.html?mode=shootaround&spot=heave)
 
 ![A player swipes down for a layup, then up for a dunk from the same spot in Rimwake Shootaround](media/gameplay.webp)
 
@@ -80,6 +80,8 @@ Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a
 A fresh solo matchup opens in the tunnel. The camera tracks the players onto the floor. Rivalry games and Daily Comeback light the entrance with flame jets, and a fresh Daily Five round gives its first shooter a solo entrance. The clock starts when the walkout finishes or you select **Skip**. **Settings → Player entrances** controls walkouts.
 
 During play, a dunk cuts to **Rim cam** as the ball leaves the hand. Deep, signature and late tying or go-ahead threes get a tracking **Sideline cam**, with distance in feet. Fixed-station three-point drills also use the sideline angle. Solo shooters get a short slow-motion flight. A defender or off-ball career player sees an inset and can keep playing. Both friends run on the same real-time clock. A miss or block returns the camera to the live ball.
+
+The two practice links above open the current online release, including on browsers that have an older game installed. Your saves stay on the same host.
 
 The crowd reacts to releases, makes and misses. Rivalry fixtures, both daily challenges and Crown Court add a stronger cheer and baseline flame jets on highlight makes. **Settings → Highlight camera** controls the cuts separately from **Sound**. Reduced motion keeps the steady camera and normal game speed.
 

@@ -17,7 +17,7 @@ try {
   for (const entry of await readdir(join(root, "media"))) {
     if (/^[\w.-]+\.(?:jpg|jpeg|png|webp|svg)$/.test(entry)) assets.push("media/" + entry);
   }
-  for (const relative of new Set([...assets, "sw.js", "dist/local-game.js"])) {
+  for (const relative of new Set([...assets, "sw.js", "play.html", "dist/local-game.js"])) {
     if (
       !/^[\w./-]+\.(?:html|css|js|svg|png|webp|jpg|jpeg|ttf|woff2?|webmanifest)$/.test(relative) ||
       relative.startsWith("/") ||
