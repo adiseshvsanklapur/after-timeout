@@ -2,7 +2,7 @@
 // a game is open, keeping its scripts, styles and engine on the same release.
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = "rimwake-shell:" + SCOPE + ":";
-const RELEASE = "fa206562daaad285";
+const RELEASE = "b81652de467c10c5";
 const CACHE_NAME = CACHE_PREFIX + RELEASE;
 // Generated SHA-256 subresource integrity for the files in the same order.
 const INTEGRITIES = [
@@ -23,7 +23,7 @@ const INTEGRITIES = [
   "sha256-akIThnyyEQM1dVUnKe57ulLB+/RVo6uhcO/SXMjg5kU=",
   "sha256-yk2QLjAjuwK0keOa2sN9pbjHECHXokgz5SXTtSsB/AM=",
   "sha256-Qvpzpl86nYzOGhCpKKODPSVO0vZrVoOpxuZdApFIxQI=",
-  "sha256-c+wjEnJIjL2OsZt9KtuFJnPzNYV1kHWLCsIK2ffzwx0=",
+  "sha256-Pd+XGeT9T1js7PALaef3pQ5HCSE9dek867PoTMPNkPI=",
   "sha256-N0ZBjVckO2WBPvVxPbezPtrATX3IXgKvjvVe+bvv/8Q=",
   "sha256-7tgpCLdLQDN+3GSBaNqkg41lJ7iuVXJu93X1pYv5Q7M=",
   "sha256-Yf3o2ZVWdZv366rn3gVFj5u44b4O6IcaME5BCDYSSY4=",
@@ -150,10 +150,16 @@ function shellRequest(url) {
 
 // An open match can keep the old worker active. Repair its already-verified
 // HTML in place so returning tabs can open before the new worker activates.
-async function repairRedirectedEntries() {
+async function updatePreviousEntrypoints(current) {
+  const launcherURL = new URL("src/launch.js", SCOPE).href;
+  const launcher = await current.match(launcherURL);
   for (const name of await caches.keys()) {
     if (!name.startsWith(CACHE_PREFIX) || name === CACHE_NAME) continue;
     const previous = await caches.open(name);
+    // Older workers pin even the bootstrap itself. Only a future navigation
+    // executes this script; each running match keeps its loaded rules.
+    if (launcher?.ok && await previous.match(launcherURL))
+      await previous.put(launcherURL, launcher.clone());
     const page = await previous.match(entry);
     if (!page?.ok || !page.redirected || page.url !== SCOPE) continue;
     const headers = new Headers(page.headers);
@@ -174,7 +180,7 @@ self.addEventListener("install", (event) => {
       const store = await caches.open(CACHE_NAME);
       await store.addAll([...shell.keys()].map(shellRequest));
       try {
-        await repairRedirectedEntries();
+        await updatePreviousEntrypoints(store);
       } catch {
         // The new shell is complete even if an older cache cannot be rewritten.
         // Normal activation replaces that cache once its tabs close.

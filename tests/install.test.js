@@ -31,7 +31,43 @@ test("opening index.html from disk loads a current classic game script", async (
   assert.ok(await checkLocalBundle(), "Rebuild the local game with npm run build:local.");
 });
 
-function worker(fetcher = () => { throw Error("offline"); }) {
+test("both public homepages open the current build with the original game route and invite", async () => {
+  const script = await readFile(new URL("src/launch.js", root), "utf8");
+  for (const [base, play] of [
+    ["https://rimwake.adivsanklapur.workers.dev/", "play"],
+    ["https://adiseshvsanklapur.github.io/after-timeout/", "play.html"],
+  ]) {
+    for (const [path, network] of [["", "online"], ["index.html", "online"],
+      ["", "offline"], ["", "unavailable"], [play, "online"]]) {
+      const route = "?mode=shootaround&spot=heave#friend=reply";
+      const url = new URL(path + route, base);
+      const requests = [], loaded = [], redirects = [];
+      await vm.runInNewContext(script, {
+        URL, AbortSignal, navigator: { onLine: network !== "offline" },
+        location: { protocol: url.protocol, pathname: url.pathname, search: url.search,
+          hash: url.hash, replace: href => redirects.push(href) },
+        document: { currentScript: { src: base + "src/launch.js" }, createElement: () => ({}),
+          body: { append: script => loaded.push(script) } },
+        async fetch(href, options) {
+          requests.push([href, options.method]);
+          return new Response(null, { status: network === "unavailable" ? 503 : 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" } });
+        },
+      });
+      assert.deepEqual(requests, path === play || network === "offline" ? [] : [[base + play, "HEAD"]]);
+      if (path !== play && network === "online") {
+        assert.deepEqual(redirects, [base + play + route]);
+        assert.equal(loaded.length, 0);
+      } else {
+        assert.deepEqual(redirects, []);
+        assert.equal(loaded[0].src, base + "src/game.js");
+        assert.equal(loaded[0].type, "module");
+      }
+    }
+  }
+});
+
+function worker(fetcher = () => { throw Error("offline"); }, responses = new Map()) {
   const handlers = new Map(),
     stores = new Map();
   let claimed = 0;
@@ -52,7 +88,7 @@ function worker(fetcher = () => { throw Error("offline"); }) {
       const entries = stores.get(name);
       return {
         async addAll(requests) {
-          for (const request of requests) entries.set(request.url, request);
+          for (const request of requests) entries.set(request.url, responses.get(request.url)?.clone() ?? request);
         },
         async match(key) {
           return entries.get(key);
@@ -114,6 +150,7 @@ test("the offline bundle covers all static module imports, local styles, fonts a
   const html = await readFile(new URL("index.html", root), "utf8");
   for (const [, path] of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/g))
     await inspectModule(new URL(path, root));
+  await inspectModule(new URL("src/game.js", root));
   const css = await readFile(new URL("game.css", root), "utf8");
   for (const [, asset] of css.matchAll(/\burl\(\s*["']?([^)"']+)["']?\s*\)/g)) {
     if (!asset.startsWith("data:"))
@@ -173,7 +210,9 @@ test("precache and eviction recovery fetch the canonical navigation entry withou
 });
 
 test("install repairs the previous worker's redirected HTML while old game tabs are open", async () => {
-  const w = worker();
+  const launcher = scope + "src/launch.js";
+  const newLauncher = await readFile(new URL("src/launch.js", root), "utf8");
+  const w = worker(undefined, new Map([[launcher, new Response(newLauncher)]]));
   const key = scope + "index.html";
   const old = await w.caches.open("rimwake-shell:" + scope + ":old");
   const sibling = await w.caches.open("rimwake-shell:https://other.test/:old");
@@ -184,6 +223,8 @@ test("install repairs the previous worker's redirected HTML while old game tabs 
   Object.defineProperties(redirected, { redirected: { value: true }, url: { value: scope } });
   await old.put(key, redirected);
   await sibling.put(key, redirected);
+  await old.put(launcher, new Response("old launcher"));
+  await sibling.put(launcher, new Response("sibling launcher"));
   const script = new Response("previous game script");
   await old.put(scope + "src/game.js", script);
   await w.lifecycle("install");
@@ -194,6 +235,8 @@ test("install repairs the previous worker's redirected HTML while old game tabs 
   assert.equal(repaired.headers.has("Content-Length"), false);
   assert.equal(await repaired.text(), "<h1>Previous release</h1>");
   assert.equal(await old.match(scope + "src/game.js"), script);
+  assert.equal(await (await old.match(launcher)).text(), newLauncher);
+  assert.equal(await (await sibling.match(launcher)).text(), "sibling launcher");
   assert.equal(await sibling.match(key), redirected);
   assert.equal(w.claimed(), 0);
 });

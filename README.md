@@ -81,7 +81,7 @@ A fresh solo matchup opens in the tunnel. The camera tracks the players onto the
 
 During play, a dunk cuts to **Rim cam** as the ball leaves the hand. Deep, signature and late tying or go-ahead threes get a tracking **Sideline cam**, with distance in feet. Fixed-station three-point drills also use the sideline angle. Solo shooters get a short slow-motion flight. A defender or off-ball career player sees an inset and can keep playing. Both friends run on the same real-time clock. A miss or block returns the camera to the live ball.
 
-The two practice links above open the current online release, including on browsers that have an older game installed. Your saves stay on the same host.
+The public homepage and practice links open the current online release. Your saves stay on the same host.
 
 The crowd reacts to releases, makes and misses. Rivalry fixtures, both daily challenges and Crown Court add a stronger cheer and baseline flame jets on highlight makes. **Settings → Highlight camera** controls the cuts separately from **Sound**. Reduced motion keeps the steady camera and normal game speed.
 
@@ -140,7 +140,7 @@ For development, serve the repository root with Python 3 and open [the local gam
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-The hosted game loads the source modules directly. After editing the game, rebuild the local-file script and refresh the offline cache before publishing. Install the development dependencies once with `npm ci`.
+The public homepage opens the versioned play build. The development server and offline shell use the source modules. After editing the game, rebuild the play page and local-file script and refresh the offline cache before publishing. Install the development dependencies once with `npm ci`.
 
 ```sh
 npm run build:local
