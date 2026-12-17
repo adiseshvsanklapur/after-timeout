@@ -133,9 +133,9 @@ export function createModeBoards(db, now, makeId) {
     }
     if (rules !== MATCH_RULES)
       throw rankedError(409, "UPDATE_REQUIRED", "Reopen the game to play a new ranked match.");
-    // Preserve a v9 match still being played or waiting in another tab's
-    // outbox. Its fixture can award points once across both versions.
-    if (existing?.spec && existing.started > time - DAY && !JSON.parse(existing.spec).rules)
+    // A fixture can only award once. Keep its older ticket available to
+    // the tab still playing, or to its pending submission.
+    if (existing?.spec && existing.started > time - DAY && JSON.parse(existing.spec).rules !== MATCH_RULES)
       throw rankedError(409, "MATCH_IN_PROGRESS", "This fixture has an earlier ranked game in progress.");
     // Bound abandoned tickets and rapid retries per identity. A normal comeback
     // takes at least 45 seconds and a new game can still replace a quit attempt.

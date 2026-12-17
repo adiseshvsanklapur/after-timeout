@@ -83,6 +83,7 @@ import {
   clearFranchiseTapes,
   canExtend,
   CHECKPOINT_KEY,
+  RANGE_CHECKPOINT_KEY,
   LANE_CHECKPOINT_KEY,
   SKILL_CHECKPOINT_KEY,
   AIM_CHECKPOINT_KEY,
@@ -749,8 +750,8 @@ function startGame(game) {
 }
 function practiceTip() {
   if (config.type === "practice" && practice.spot === "heave")
-    return coarse.matches ? "Pull Shoot down to start the rise. Lift as the ball crosses the box."
-      : "Hold Shoot or K. The heave meter moves fast. Release as the ball crosses the box.";
+    return coarse.matches ? "Pull Shoot down. The ball rises fast from here. Lift as it crosses the box."
+      : "Hold Shoot or K briefly. Release as the ball crosses the box.";
   if (!coarse.matches) {
     return practice.spot === "dunk"
       ? "Hold K for a layup or Shift + K for a dunk. Release inside the box."
@@ -2516,7 +2517,7 @@ function frame(now) {
     else hub();
     return;
   }
-  if (drawRequested || now - lastDraw >= (playing ? 14 : 32)) {
+  if (drawRequested || (playing && match.state.shotPower != null) || now - lastDraw >= (playing ? 14 : 32)) {
     const releaseTarget = playing ? drawHud() : null;
     const highlight = playing ? visibleHighlight(match.state, match.state.elapsed) : null;
     showHighlight(highlight);
@@ -2769,6 +2770,7 @@ window.addEventListener("storage", (event) => {
     [
       ...FRANCHISE_SAVE_KEYS,
       CHECKPOINT_KEY,
+      RANGE_CHECKPOINT_KEY,
       LANE_CHECKPOINT_KEY,
       SKILL_CHECKPOINT_KEY,
       AIM_CHECKPOINT_KEY,

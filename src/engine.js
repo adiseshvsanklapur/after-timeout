@@ -171,15 +171,24 @@ export function aimShotGuide(player, pull, mode = "jump") {
 }
 
 const normalRise = Object.freeze({ duration: 0.78, timedWeight: 0, backcourt: 0 });
-export function shotTiming(player, mode = "jump") {
+export function shotTiming(player, mode = "jump", heaveRules = true) {
   if (!player || mode !== "jump") return normalRise;
   const range = distance(player, rim(player.team));
-  if (range <= 8.25) return normalRise;
-  // The regulation arc and both Daily Five wings keep their analog draw.
-  // Reach full clock control by the center stripe, then quicken to the baseline.
-  const timedWeight = clamp((range - 8.25) / (RIM_X - 8.25), 0, 1);
-  const backcourt = clamp((range - RIM_X) / RIM_X, 0, 1);
-  return { duration: 0.78 - 0.40 * timedWeight - 0.08 * backcourt, timedWeight, backcourt };
+  if (!heaveRules) {
+    // Version 10 tapes include direct keyboard holds as well as sampled swipes.
+    if (range <= 8.25) return normalRise;
+    const timedWeight = clamp((range - 8.25) / (RIM_X - 8.25), 0, 1);
+    const backcourt = clamp((range - RIM_X) / RIM_X, 0, 1);
+    return { duration: 0.78 - 0.40 * timedWeight - 0.08 * backcourt, timedWeight, backcourt };
+  }
+  if (range <= 8) return normalRise;
+  // All normal wings use the original stroke. The next metre blends into a
+  // timed shot, then the sweep keeps accelerating all the way into the far corners.
+  const timedWeight = clamp(range - 8, 0, 1);
+  const toMidcourt = clamp((range - 9) / (RIM_X - 9), 0, 1);
+  const backcourt = clamp((range - RIM_X) / (27 - RIM_X), 0, 1);
+  const duration = normalRise.duration - 0.30 * timedWeight - 0.22 * toMidcourt - 0.12 * backcourt;
+  return { duration, timedWeight, backcourt };
 }
 
 export function timedShotPower(elapsed, timing = normalRise) {
@@ -198,7 +207,7 @@ export function keyboardShotPower(elapsed, timing = normalRise) {
 
 // Thumb travel and keyboard charge share one scale. The authoritative shot
 // and the backboard target use the same depth and lateral limits.
-export function skillReleaseCue(state, p, mode, power, guide = null, deepRules = true) {
+export function skillReleaseCue(state, p, mode, power, guide = null, deepRules = true, heaveRules = true) {
   const range = distance(p, rim(p.team));
   const level = normalizeDifficulty(state.difficulty);
   const margin = { easy: 0.23, medium: 0.16, hard: 0.095 }[level];
@@ -224,7 +233,7 @@ export function skillReleaseCue(state, p, mode, power, guide = null, deepRules =
     gap >= 1.5 &&
     state.assistCatchAt != null &&
     state.elapsed - state.assistCatchAt <= 2;
-  let start, end;
+  let start, end, perkScale = 1;
   if (finish) {
     // Even a short natural downward stroke finishes an open layup. A dunk
     // needs more extension. Reaching all the way always remains a valid takeoff.
@@ -238,12 +247,22 @@ export function skillReleaseCue(state, p, mode, power, guide = null, deepRules =
       0.04,
       0.28,
     );
-    const timing = deepRules ? shotTiming(p, mode) : normalRise;
+    const timing = deepRules ? shotTiming(p, mode, heaveRules) : normalRise;
     if (timing.timedWeight > 0) {
-      // Leave room to overshoot on every difficulty. Even at the far baseline
-      // the narrowest window contains at least two 60 Hz ticks.
-      const heaveWidth = clamp(0.064 + margin * 0.22 + rating * 0.3 - pressure * 0.02 - timing.backcourt * 0.025, 0.06, 0.13);
-      target += (0.82 - target) * timing.timedWeight;
+      let heaveTarget, heaveWidth;
+      if (heaveRules) {
+        heaveTarget = 0.80 - 0.15 * timing.backcourt;
+        // Width is a fraction of the sweep on either side. Keep even a
+        // contested Hard attempt readable for at least one 60 Hz frame.
+        const minimumSeconds = { easy: 0.026, medium: 0.021, hard: 0.018 }[level];
+        const minimumWidth = minimumSeconds / (2 * timing.duration);
+        heaveWidth = Math.max(minimumWidth, 0.074 + (margin - 0.16) * 0.30 + rating * 0.25 - pressure * 0.016);
+        perkScale -= 0.9 * timing.timedWeight;
+      } else {
+        heaveTarget = 0.82;
+        heaveWidth = clamp(0.064 + margin * 0.22 + rating * 0.3 - pressure * 0.02 - timing.backcourt * 0.025, 0.06, 0.13);
+      }
+      target += (heaveTarget - target) * timing.timedWeight;
       width += (heaveWidth - width) * timing.timedWeight;
     }
     start = target - width;
@@ -267,7 +286,7 @@ export function skillReleaseCue(state, p, mode, power, guide = null, deepRules =
     if (state.careerPerks.gameWinner && goAhead) perk = "Game Winner";
     else if (state.careerPerks.catchAndShoot && freshCatch) perk = "Catch & Shoot";
     if (perk) {
-      const extra = perk === "Game Winner" ? 0.035 : 0.02;
+      const extra = (perk === "Game Winner" ? 0.035 : 0.02) * perkScale;
       start = Math.max(0, start - extra);
       end = Math.min(1, end + extra);
     }
@@ -492,6 +511,7 @@ export function createMatch({
   let skillShooting = true;
   let laneRules = true;
   let deepRules = true;
+  let heaveRules = true;
   const recentSprint = new Map();
   // Only one player can gather the ball, but each controller owns its own edges.
   const humanTeams = multiplayer ? [0, 1] : [0];
@@ -705,7 +725,7 @@ export function createMatch({
   }
 
   function keyPower(p, mode) {
-    return deepRules ? keyboardShotPower(chargeTime, shotTiming(p, mode)) : clamp(chargeTime / 0.92, 0, 1);
+    return deepRules ? keyboardShotPower(chargeTime, shotTiming(p, mode, heaveRules)) : clamp(chargeTime / 0.92, 0, 1);
   }
 
   function setPossession(team, clock = SHOT_CLOCK) {
@@ -955,7 +975,7 @@ export function createMatch({
     const form = guide
       ? 1 - clamp(quality.error / 2.2, 0, 1)
       : 1 - clamp(releaseError / 0.57, 0, 1);
-    const skillCue = humanSkill ? skillReleaseCue(state, p, mode, power, guide, deepRules) : null;
+    const skillCue = humanSkill ? skillReleaseCue(state, p, mode, power, guide, deepRules, heaveRules) : null;
     if (halfCourtRun && skillCue?.blocked) {
       const blocker = byId.get(skillCue.blocker);
       if (blocker.tightOn === p.id) actionAnim(blocker, "block", 0.57);
@@ -1807,6 +1827,7 @@ export function createMatch({
                 : keyPower(p, gatherMode),
               state.shotGuide,
               deepRules,
+              heaveRules,
             )
           : assistedShooting
             ? releaseCueFor(p, gatherMode, chargeTime)
@@ -1903,6 +1924,7 @@ export function createMatch({
     skillShooting = directionalShooting && !homeInput.legacySkill;
     laneRules = skillShooting && !homeInput.legacyPassing;
     deepRules = laneRules && !homeInput.legacyRange;
+    heaveRules = deepRules && !homeInput.legacyHeave;
     if (!assistedShooting && state.elapsed === 0) updateBall();
     chemistryEnabled = !practice && !homeInput.legacyPhysics;
     pressureEnabled =

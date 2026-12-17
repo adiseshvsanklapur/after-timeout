@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createProfileStore } from "../src/profile.js";
 import { createWorldClient } from "../src/world-client.js";
+import { MATCH_RULES, newTape } from "../src/checkpoint.js";
+import { trackRankedMatch } from "../src/ranked-play.js";
 
 function device() {
   const data = new Map();
@@ -23,6 +25,31 @@ function device() {
     },
   };
 }
+
+test("ranked tipoff requires both an all-current recording and a matching server ruleset", async () => {
+  const today = "2026-12-16";
+  const fixture = { type: "daily", dateKey: today, receiptId: "e".repeat(24), difficulty: "medium" };
+  const tape = newTape(fixture, { revision: 0 });
+  let starts = 0, rules = 10;
+  const world = { configured: true, ready: async () => {},
+    async startMatch(kind, spec) {
+      starts++;
+      assert.equal(kind, "comeback");
+      assert.equal(spec.rules, MATCH_RULES);
+      return { id: "issued", rules };
+    },
+  };
+  for (const checkpoint of [{ ...tape, v: 10 }, { ...tape, heaveFrom: 40 }]) {
+    const tracked = trackRankedMatch(world, fixture, checkpoint, today);
+    assert.match(tracked.note, /earlier ruleset/);
+    assert.equal(tracked.ticket, null);
+  }
+  assert.equal(starts, 0);
+  assert.equal(await trackRankedMatch(world, fixture, tape, today).ticket, null);
+  rules = MATCH_RULES;
+  assert.equal((await trackRankedMatch(world, fixture, tape, today).ticket).id, "issued");
+  assert.equal(starts, 2);
+});
 
 test("public portraits, offline name edits and ranked credentials survive a browser reload", async () => {
   const storage = device();

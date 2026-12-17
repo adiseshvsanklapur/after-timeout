@@ -10,7 +10,7 @@ export function trackRankedMatch(world, fixture, tape, today) {
   let note;
   if (world.rankedPlayUrl?.(kind)) note = "Local result saved. Open the leaderboard to play ranked online.";
   if (kind === "comeback" && fixture.dateKey !== today) note = "Practice game · archived challenge.";
-  if (tape.v !== MATCH_RULES || tape.rangeFrom !== 0) note = "This saved game uses an earlier ruleset.";
+  if (tape.v !== MATCH_RULES || tape.heaveFrom !== 0) note = "This saved game uses an earlier ruleset.";
   const ticket = note ? null : (async () => {
     try {
       await world.ready();

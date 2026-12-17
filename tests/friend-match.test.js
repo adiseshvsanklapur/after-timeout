@@ -22,7 +22,7 @@ const fixture = { home: TEAMS[0], away: TEAMS[1], multiplayer: true, seed: 104, 
 const asWire = (m) => JSON.parse(JSON.stringify(m));
 
 test("a guest backcourt heave has the host's sweep, release band and final score despite delayed transport", () => {
-  for (const [elapsed, made] of [[0.25, true], [0.52, false]]) {
+  for (const [elapsed, made] of [[0.106, true], [0.25, false], [0.52, false]]) {
     const host = createMatch(fixture), s = host.state;
     s.shotClock = 0.001;
     host.update(1 / 60);

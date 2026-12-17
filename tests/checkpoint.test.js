@@ -11,6 +11,8 @@ import {
   clearTape,
   clearFranchiseTapes,
   CHECKPOINT_KEY,
+  MATCH_RULES,
+  RANGE_CHECKPOINT_KEY,
   LANE_CHECKPOINT_KEY,
   SKILL_CHECKPOINT_KEY,
   AIM_CHECKPOINT_KEY,
@@ -25,6 +27,7 @@ import {
 test("deleting a club clears its current and archived fixtures without touching a different save", () => {
   const data = new Map([
     [CHECKPOINT_KEY, JSON.stringify({ fixture: "backspin-17-3-final-0-backspin-crosscut", revision: 31 })],
+    [RANGE_CHECKPOINT_KEY, JSON.stringify({ fixture: "backspin-17-2-regular-2-backspin-highrail", revision: 18 })],
     [LANE_CHECKPOINT_KEY, JSON.stringify({ fixture: "backspin-17-2-final-1-backspin-crosscut", revision: 22 })],
     [LEGACY_CHECKPOINT_KEY, JSON.stringify({ fixture: "davis-17-1-regular-0-davis-oakland", revision: 0 })],
     [SKILL_CHECKPOINT_KEY, JSON.stringify({ fixture: "backspin-170-2-final-0-backspin-crosscut", revision: 20 })],
@@ -45,6 +48,7 @@ test("a saved v9 deep shooting possession keeps its original flight and upgrades
   for (let i = 0; i < 24; i++) golden.update(STEP, { ...recordStep(old, {}), legacyRange: true });
   old.v = 9;
   delete old.rangeFrom;
+  delete old.heaveFrom;
   assert.equal(golden.state.lastEvent.release, "On target");
   const data = new Map([[LANE_CHECKPOINT_KEY, JSON.stringify(old)]]);
   const storage = {getItem:key=>data.get(key), setItem:(key, value)=>data.set(key,value)};
@@ -63,6 +67,39 @@ test("a saved v9 deep shooting possession keeps its original flight and upgrades
   fresh.update(STEP, release);
   for (let i = 0; i < 104; i++) fresh.update(STEP, {});
   assert.equal(fresh.state.players[0].fgm, 0);
+});
+
+test("the v10 backcourt meter restores its exact release and flight before migrating the next tick", () => {
+  const career = createFranchise("crosscut", 42);
+  const fixture = { ...nextFixture(career), difficulty: "medium", practiceSpot: { x: -12.4, z: 0 } };
+  const old = {
+    ...newTape(fixture, career), v: 10, tick: 39, changes: [[0, 0, 0, 1], [14, 0, 0, 0]],
+  };
+  delete old.heaveFrom;
+  const values = new Map([[RANGE_CHECKPOINT_KEY, JSON.stringify(old)]]);
+  const storage = { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) };
+  const tape = readTape(storage, fixture, career);
+  const match = createMatch(fixture);
+  restoreMatch(match, tape);
+  assert.equal(match.state.lastEvent.release, "On target");
+  assert.equal(match.state.lastEvent.power, 0.7777777777777777);
+  assert.deepEqual(match.state.ball, {
+    x: -3.7983606557377065, y: 6.6150930156170675, z: 0.09877049180327868, holder: null,
+  });
+  for (let n = 0; n < 80; n++) match.update(STEP, recordStep(tape, {}));
+  assert.equal(tape.v, MATCH_RULES);
+  assert.equal(tape.rangeFrom, 0);
+  assert.equal(tape.heaveFrom, old.tick);
+  assert.equal(match.state.players[0].fgm, 1);
+  assert.equal(saveTape(storage, tape), true);
+  assert.equal(saveTape(storage, { ...tape, heaveFrom: 0 }), false);
+  const fresh = createMatch(fixture);
+  restoreMatch(fresh, readTape(storage, fixture, career));
+  assert.deepEqual(fresh.state, match.state);
+  for (const heaveFrom of [-1, tape.tick + 1, 10.5, undefined]) {
+    values.set(CHECKPOINT_KEY, JSON.stringify({ ...tape, heaveFrom }));
+    assert.equal(readTape(storage, fixture, career).v, 10);
+  }
 });
 
 test("resuming a franchise rebuilds the same ball, players, clock and random sequence", () => {
@@ -163,7 +200,7 @@ test("a v1 taped match resumes, accepts pull input, and restores the analog flig
   live.update(STEP, recordStep(tape, { pullShot: { phase: "release", power: 0.808, aim: -0.06 } }));
   assert.equal(live.state.lastEvent.type, "shot");
   assert.equal(live.state.lastEvent.power, 0.808);
-  assert.equal(tape.v, 10);
+  assert.equal(tape.v, MATCH_RULES);
   assert.equal(tape.difficultyFrom, old.tick);
   assert.equal(tape.chemistryFrom, old.tick);
   assert.deepEqual(tape.changes[0], old.changes[0]);
@@ -218,7 +255,7 @@ test("defensive edges upgrade a legacy tape and replay contest and steal distinc
     assert.equal(delivered.steal, !!inputs.steal);
     live.update(STEP, delivered);
   }
-  assert.equal(tape.v, 10);
+  assert.equal(tape.v, MATCH_RULES);
   assert.equal(tape.chemistryFrom, 0);
   assert.ok(tape.changes.some((row) => row[3] === 64));
   assert.ok(tape.changes.some((row) => row[3] === 128));
@@ -343,7 +380,7 @@ test("a v3 save with an extended shot gather resumes its exact ball and chemistr
   assert.equal(match.state.shotPressure, null);
   const input = { pullShot: { phase: "aim", power: 0.67, aim: 0 } };
   match.update(STEP, recordStep(tape, input));
-  assert.equal(tape.v, 10);
+  assert.equal(tape.v, MATCH_RULES);
   assert.equal(tape.chemistryFrom, 0);
   assert.equal(tape.pressureFrom, old.tick);
   assert.ok(match.state.shotPressure.remaining > 1.5);
@@ -354,7 +391,7 @@ test("a v3 save with an extended shot gather resumes its exact ball and chemistr
   assert.equal(saveTape(storage, { ...tape, pressureFrom: 0 }), false);
   // An older tab can still write to v3, but cannot rewind the upgraded match.
   values.set(CHEMISTRY_CHECKPOINT_KEY, JSON.stringify({ ...old, tick: old.tick + 10 }));
-  assert.equal(readTape(storage, fixture, career).v, 10);
+  assert.equal(readTape(storage, fixture, career).v, MATCH_RULES);
   clearTape(storage, fixture.id, career.revision);
   assert.equal(values.size, 0);
 });
@@ -551,7 +588,7 @@ test("v6 wing inputs replay their published outcome, then migrate to steerable a
     ],
   );
   for (let i = 0; i < 360; i++) m.update(STEP, recordStep(tape, { shoot: i % 97 < 22, z: 0.32 }));
-  assert.equal(tape.v, 10);
+  assert.equal(tape.v, MATCH_RULES);
   assert.equal(tape.aimFrom, old.tick);
   assert.equal(tape.difficulty, "hard");
   assert.equal(saveTape(storage, tape), true);
@@ -612,7 +649,7 @@ test("v7 franchise tapes reproduce the published shots and switch to skill on th
     m.update(STEP, decoded);
   }
   assert.equal(tape.skillFrom, old.tick);
-  assert.equal(tape.v, 10);
+  assert.equal(tape.v, MATCH_RULES);
   assert.ok(saveTape(storage, tape));
   assert.equal(saveTape(storage, { ...tape, skillFrom: 1 }), false);
   const again = createMatch(fixture);

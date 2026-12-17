@@ -34,7 +34,7 @@ Jump shots shared a fixed-duration button meter. A touch player could stop movin
 4. Verify timings and deterministic makes/misses, repeat scoring events, blocked shots, final horn, old saves and ranked receipts. Inspect the actual camera composition on phones and desktops and check that audio is present in a rendered mix.
 5. Rebuild the downloadable game and offline shell, then exercise the release on Cloudflare and GitHub Pages. Supply direct practice links so someone can test the result in one possession.
 
-## Playtest results
+## 0.21.0 playtest results
 
 | Question | Observation |
 | --- | --- |
@@ -48,3 +48,20 @@ Jump shots shared a fixed-duration button meter. A touch player could stop movin
 The automated suite covers all nine game types, ordinary attempts, qualifying makes and misses, mirrored baskets, player lock, defensive input, audio interruption, old saves and ranked replays. The separate live-game checks exercise the actual input controls and rendered court. The direct Shootaround links in the README give players the same two stations.
 
 A returning browser still displayed the previous “Rim finishes” station after both hosts deployed the new files. The online play link now loads a matching screen and game script outside that earlier offline cache. It can also request the update for the next installed launch. An updated worker opens the same link from its saved game shell when offline.
+
+## 0.22.0 shooting playtest
+
+In 0.21.0 the same 251 ms release could score from 62, 78, 81 and 88 ft. A thumb parked at a useful depth for 1.5 seconds could also score from 33 ft. The revised meter blends from thumb travel to timing between 8 and 9 metres, then accelerates all the way to the far corner. A deep drag starts the clock when the downward motion crosses its arming threshold. The player can steer throughout the gather.
+
+These scoring intervals come from releasing the actual controls with centered aim on Medium. The shooter had a 78 shooting rating and an open look. Times start when the key goes down or the touch draw arms.
+
+| Distance from the basket | 0.22.0 release interval |
+| --- | --- |
+| 26 ft wing | 406–646 ms on the button. Touch controls the ball’s height directly. |
+| 33 ft | 302–363 ms |
+| 41 ft, center stripe | 189–227 ms |
+| 62 ft | 137–166 ms |
+| 78 ft, heave station | 102–126 ms |
+| 88 ft, far corner | 82–102 ms |
+
+Touch and keyboard produced the same results at every listed station from 33 ft out. The 78 ft shot missed at the previous 240 ms timing. Holding a drag for 1.5 seconds missed at all 89 tested thumb depths at each sampled distance beyond 8 metres. Across difficulty, ratings, defensive pressure and the Game Winner perk, all 360 checks at and around the release boundaries agreed with the visible cue. The shortest valid interval measured 18 ms. A 60 Hz display can show it for one frame. A slower display can pass over it between frames.

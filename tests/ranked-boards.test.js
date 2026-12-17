@@ -5,7 +5,7 @@ import { openWorldDatabase } from "../backend/sqlite.js";
 import { gradeMatch, rankedGame } from "../backend/match-grading.js";
 import { createMatch } from "../src/engine.js";
 import { dailyFixture } from "../src/challenge.js";
-import { newTape, recordStep, STEP } from "../src/checkpoint.js";
+import { MATCH_RULES, newTape, recordStep, STEP } from "../src/checkpoint.js";
 import { comebackAward, rankedFixture } from "../src/ranked.js";
 import {
   TEAMS,
@@ -65,7 +65,7 @@ function api(t) {
   return { db, req, advance: (n) => (time += n) };
 }
 
-function play(game, idle = false, legacyRange = false) {
+function play(game, idle = false) {
   const tape = newTape(game, { revision: 0 });
   const match = createMatch(game);
   const s = match.state;
@@ -81,32 +81,39 @@ function play(game, idle = false, legacyRange = false) {
           contest: tape.tick % 133 === 0,
           steal: tape.tick % 130 === 0,
         };
-    match.update(STEP, { ...recordStep(tape, input), legacyRange });
+    match.update(STEP, recordStep(tape, input));
   }
   assert.equal(s.phase, "final");
   return { state: s, body: { tick: tape.tick, changes: tape.changes } };
 }
 
-test("v9 tickets already issued by the published server accept a delayed v9 finish; new matches use v10", async t => {
-  const e = api(t);
-  const { self } = await e.req("POST", "players", A);
-  const game = daily(), current = rankedFixture(game);
-  const oldSpec = rankedFixture(game, 9);
-  const oldId = "d".repeat(32), started = Date.parse(date + "T23:58:00Z");
-  e.db.exec("INSERT INTO match_tickets (id,player_id,kind,day,fixture_id,spec,started) VALUES (?,?,?,?,?,?,?)",
-    oldId, self.id, "comeback", date, oldSpec.id, JSON.stringify(oldSpec), started);
-  const retry = await e.req("POST", "matches", A, { kind: "comeback", fixture: oldSpec });
-  assert.equal(retry.id, oldId);
-  assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: current })).code, "MATCH_IN_PROGRESS");
-  const played = play(game, false, true);
-  e.advance(110_000);
-  const receipt = await e.req("POST", "matches/" + oldId, A, { ...played.body, rules: 10 });
-  assert.equal(receipt.status, 200);
-  assert.equal(receipt.self.margin, played.state.score[0] - played.state.score[1]);
-  const next = { ...oldSpec, id: "f".repeat(24) };
-  assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: next })).code, "UPDATE_REQUIRED");
-  assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: { ...next, rules: current.rules } })).rules, 10);
-});
+// At the far baseline this exact stroke missed in the v9 game and counted
+// in the published v10 game, changing the time and box score at the horn.
+for (const [rules, tick, expectedXP] of [[9, 2750, 14], [10, 2850, 13]]) {
+  test("a pending v" + rules + " ticket survives an upgrade and is scored with the rules issued at tipoff", async t => {
+    const e = api(t);
+    const { self } = await e.req("POST", "players", A);
+    const game = daily(), current = rankedFixture(game);
+    const oldSpec = rankedFixture(game, rules);
+    const oldId = "d".repeat(32), started = Date.parse(date + "T23:58:00Z");
+    e.db.exec("INSERT INTO match_tickets (id,player_id,kind,day,fixture_id,spec,started) VALUES (?,?,?,?,?,?,?)",
+      oldId, self.id, "comeback", date, oldSpec.id, JSON.stringify(oldSpec), started);
+    const retry = await e.req("POST", "matches", A, { kind: "comeback", fixture: oldSpec });
+    assert.equal(retry.id, oldId);
+    assert.equal(retry.rules, rules);
+    assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: current })).code, "MATCH_IN_PROGRESS");
+    const played = { tick, changes: [[0, -100, 0, 16], [110, 0, 0, 0, 2, 0.82, 0], [111, 0, 0, 0]] };
+    e.advance(110_000);
+    const receipt = await e.req("POST", "matches/" + oldId, A, { ...played, rules: MATCH_RULES });
+    assert.equal(receipt.status, 200);
+    assert.equal(receipt.self.margin, -3);
+    assert.equal(receipt.gained, expectedXP);
+    assert.equal((await e.req("POST", "matches/" + oldId, A, played)).self.games, 1);
+    const next = { ...oldSpec, id: "f".repeat(24) };
+    assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: next })).code, "UPDATE_REQUIRED");
+    assert.equal((await e.req("POST", "matches", A, { kind: "comeback", fixture: { ...next, rules: current.rules } })).rules, MATCH_RULES);
+  });
+}
 
 test("a verified comeback uses margin, teamwork, difficulty and turnover penalties, counting each real repeat once", async (t) => {
   const e = api(t),

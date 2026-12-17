@@ -4,8 +4,9 @@ import { canonicalFixtureId } from "./league-ids.js";
 import { normalizeDifficulty } from "./engine.js";
 
 export const STEP = 1 / 60;
-export const MATCH_RULES = 10;
-export const CHECKPOINT_KEY = "rimwake.match.v10";
+export const MATCH_RULES = 11;
+export const CHECKPOINT_KEY = "rimwake.match.v11";
+export const RANGE_CHECKPOINT_KEY = "rimwake.match.v10";
 export const LANE_CHECKPOINT_KEY = "rimwake.match.v9";
 export const SKILL_CHECKPOINT_KEY = "rimwake.match.v8";
 export const AIM_CHECKPOINT_KEY = "rimwake.match.v7";
@@ -30,6 +31,7 @@ const flags = [
 export function newTape(fixture, career) {
   return {
     v: MATCH_RULES,
+    heaveFrom: 0,
     rangeFrom: 0,
     lanesFrom: 0,
     skillFrom: 0,
@@ -53,6 +55,7 @@ const aimStart = (tape) => (tape.v >= 7 ? tape.aimFrom : Infinity);
 const skillStart = (tape) => (tape.v >= 8 ? tape.skillFrom : Infinity);
 const lanesStart = (tape) => (tape.v >= 9 ? tape.lanesFrom : Infinity);
 const rangeStart = (tape) => (tape.v >= 10 ? tape.rangeFrom : Infinity);
+const heaveStart = (tape) => (tape.v >= 11 ? tape.heaveFrom : Infinity);
 function encode(input) {
   const quantize = (n) => Math.round(100 * Math.max(-1, Math.min(1, Number(n) || 0)));
   const sample = [
@@ -122,6 +125,10 @@ export function recordStep(tape, input) {
   }
   if (tape.v === 9) {
     tape.rangeFrom = tape.tick;
+    tape.v = 10;
+  }
+  if (tape.v === 10) {
+    tape.heaveFrom = tape.tick;
     tape.v = MATCH_RULES;
   }
   const sample = encode(input);
@@ -140,6 +147,7 @@ export function recordStep(tape, input) {
 export function readTape(storage, fixture, career) {
   return (
     readFrom(CHECKPOINT_KEY) ??
+    readFrom(RANGE_CHECKPOINT_KEY) ??
     readFrom(LANE_CHECKPOINT_KEY) ??
     readFrom(SKILL_CHECKPOINT_KEY) ??
     readFrom(AIM_CHECKPOINT_KEY) ??
@@ -196,6 +204,10 @@ export function readTape(storage, fixture, career) {
           (!Number.isInteger(tape.rangeFrom) ||
             tape.rangeFrom < tape.lanesFrom ||
             tape.rangeFrom > tape.tick)) ||
+        (tape.v >= 11 &&
+          (!Number.isInteger(tape.heaveFrom) ||
+            tape.heaveFrom < tape.rangeFrom ||
+            tape.heaveFrom > tape.tick)) ||
         !Array.isArray(tape.changes) ||
         !tape.changes.length ||
         tape.changes.length > tape.tick
@@ -257,6 +269,7 @@ export function canExtend(saved, tape) {
     skillStart,
     lanesStart,
     rangeStart,
+    heaveStart,
   ]) {
     if (Math.min(boundary(saved), saved.tick) !== Math.min(boundary(tape), saved.tick))
       return false;
@@ -296,6 +309,7 @@ export function clearFranchiseTapes(storage, career) {
 function removeTapes(storage, matches) {
   for (const key of [
     CHECKPOINT_KEY,
+    RANGE_CHECKPOINT_KEY,
     LANE_CHECKPOINT_KEY,
     SKILL_CHECKPOINT_KEY,
     AIM_CHECKPOINT_KEY,
@@ -323,6 +337,7 @@ export function restoreMatch(match, tape) {
   const firstSkillTick = skillStart(tape);
   const firstLaneTick = lanesStart(tape);
   const firstRangeTick = rangeStart(tape);
+  const firstHeaveTick = heaveStart(tape);
   match.state.difficulty = normalizeDifficulty(tape.v >= 6 ? tape.difficulty : null);
   let next = 0,
     input = {};
@@ -336,10 +351,11 @@ export function restoreMatch(match, tape) {
     }
     match.update(
       STEP,
-      t < firstRangeTick
+      t < firstHeaveTick
         ? {
             ...input,
-            legacyRange: true,
+            legacyHeave: true,
+            legacyRange: t < firstRangeTick,
             legacyPassing: t < firstLaneTick,
             legacyPhysics: t < firstChemistryTick,
             legacyPressure: t < firstPressureTick,

@@ -102,32 +102,51 @@ export function createInputs({
 
   // The final power sample from this gather drives the preview, the shot and
   // its replay. Network delay never charges a friend's shot for them.
-  function timedSample() {
+  function eventTime(event) {
+    // A busy render can deliver the lift after the entire heave window.
+    // Native event timestamps and performance.now use the same clock on modern browsers.
     const time = now();
+    const stamp = event.timeStamp;
+    return event.isTrusted && Number.isFinite(stamp) && stamp > 0 && stamp <= time ? stamp : time;
+  }
+
+  function timedAimAt(time) {
+    if (timed.kind === "dunk") return timed.sideways;
+    const seconds = Math.max(0, time - timed.lastTime) / 1000;
+    return clampAim(timed.aim + timed.sideways * 1.3 * seconds);
+  }
+
+  // Only a real change of direction commits aim. Preview frames can read
+  // ahead of a queued release without changing where the shot was aimed.
+  function updateSteering(time = now()) {
+    if (!timed) return;
     const lateral = lateralAxis();
     if (Math.abs(lateral) < 0.05) timed.canSteer = true;
     const sideways = timed.canSteer ? lateral : 0;
-    timed.aim = timed.kind === "dunk"
-      ? sideways
-      : clampAim(timed.aim + sideways * 1.3 * (time - timed.lastTime) / 1000);
-    timed.lastTime = time;
-    const elapsed = (time - timed.start) / 1000;
+    if (sideways === timed.sideways) return;
+    timed.aim = timedAimAt(time);
+    timed.lastTime = Math.max(time, timed.lastTime);
+    timed.sideways = sideways;
+  }
+
+  function timedSample(time = now()) {
+    const elapsed = Math.max(0, time - timed.start) / 1000;
     const expired = elapsed > timed.timing.duration + 0.08;
     const power = timedShotPower(elapsed, timed.timing);
     return {
       kind: timed.kind,
       power,
       expired,
-      aim: timed.aim,
+      aim: timedAimAt(time),
       armed: true,
       timed: true,
     };
   }
 
-  function endTimed(source, release) {
+  function endTimed(source, release, time) {
     if (!keyShots.delete(source) || keyShots.size || !timed) return;
     if (release && valid(timed)) {
-      releasedShot = { owner: timed.owner, value: shotCommand(timedSample(), "release") };
+      releasedShot = { owner: timed.owner, value: shotCommand(timedSample(time), "release") };
     } else {
       cancelKeyShot = true;
     }
@@ -144,21 +163,22 @@ export function createInputs({
       queuedDefense = { action, id: p.id, expires: now() + 230 };
   }
 
-  function press(action, source) {
+  function press(action, source, start) {
     if (action === "shoot" && getPossession() === 0) {
       const owner = getShooterId();
       if (drawing || passing || owner == null) return;
       if (!timed) {
         const sprint = heldKeys.has("ShiftLeft") || heldKeys.has("ShiftRight");
         const kind = getShotMode() === "dunk" ? (sprint ? "dunk" : "layup") : "jump";
-        const start = now();
+        const lateral = lateralAxis();
+        const canSteer = kind === "dunk" || Math.abs(lateral) < 0.05;
         // A held movement direction before the gather should never pull an
         // otherwise straight shot off line. Steer after planting the feet.
         timed = {
           owner, kind, start, timing: getShotTiming(kind),
           lastTime: start,
           aim: getShotCenter(kind),
-          canSteer: kind === "dunk" || Math.abs(lateralAxis()) < 0.05,
+          canSteer, sideways: canSteer ? lateral : 0,
         };
       }
       keyShots.add(source);
@@ -190,23 +210,24 @@ export function createInputs({
       onPause?.();
       return;
     }
-    if (timed) timedSample();
+    const time = eventTime(e);
     heldKeys.add(e.code);
+    updateSteering(time);
     showKey(action, true);
-    press(action, e.code);
+    press(action, e.code, time);
   });
   listen(win, "keyup", (e) => {
-    if (timed) timedSample();
     if (heldKeys.delete(e.code)) {
+      const time = eventTime(e);
+      updateSteering(time);
       const action = BINDINGS.get(e.code);
       if (![...heldKeys].some(code => BINDINGS.get(code) === action)) showKey(action, false);
       if (isActive()) e.preventDefault();
-      endTimed(e.code, true);
+      endTimed(e.code, true, time);
     }
   });
 
   function updateStick(e) {
-    if (timed) timedSample();
     const { centerX, centerY, radius, travel } = stickGeometry;
     if (!radius) return;
     const x = (e.clientX - centerX) / radius;
@@ -215,6 +236,7 @@ export function createInputs({
       scale = Math.max(1, length);
     stickX = length < 0.13 ? 0 : x / scale;
     stickZ = length < 0.13 ? 0 : z / scale;
+    updateSteering(eventTime(e));
     knob.style.transform = `translate(-50%,-50%) translate(${stickX * travel}px,${stickZ * travel}px)`;
   }
 
@@ -229,11 +251,11 @@ export function createInputs({
     }
   }
 
-  function drop(pointerId, released = false) {
+  function drop(pointerId, released = false, time) {
     const element = pointers.get(pointerId);
     if (!element) return;
     pointers.delete(pointerId);
-    endTimed(pointerId, released);
+    endTimed(pointerId, released, time);
     if (![...pointers.values()].includes(element)) delete element.dataset.held;
     if (drawing?.id === pointerId) drawing = null;
     if (passing?.id === pointerId) passing = null;
@@ -241,6 +263,7 @@ export function createInputs({
       stickId = null;
       stickGeometry = null;
       stickX = stickZ = 0;
+      updateSteering(time);
       knob.style.transform = "";
     }
     if (element.hasPointerCapture?.(pointerId)) element.releasePointerCapture(pointerId);
@@ -301,7 +324,7 @@ export function createInputs({
       if (action === "shoot" && getPossession() === 0) {
         if (e.pointerType === "mouse") {
           capture(e, button);
-          press(action, e.pointerId);
+          press(action, e.pointerId, eventTime(e));
         } else beginShot(e, button);
       } else if (action === "pass" && getPossession() === 0) {
         const owner = getShooterId();
@@ -322,7 +345,7 @@ export function createInputs({
         };
       } else {
         capture(e, button);
-        press(action, e.pointerId);
+        press(action, e.pointerId, eventTime(e));
       }
     }
   });
@@ -335,18 +358,19 @@ export function createInputs({
     listen(shotSurface, "lostpointercapture", (e) => drop(e.pointerId));
   }
 
-  function pointerSample() {
+  function pointerSample(time = now()) {
     const value = drawing.value;
     if (value.kind === "dunk") return value;
     const aim = clampAim(drawing.center + value.aim);
     const { timedWeight, duration } = drawing.timing;
     if (!timedWeight) return { ...value, aim };
-    // The first deliberate downward movement starts the rise. At the center
-    // stripe timing supplies all the power; the finger is still free to steer.
-    const elapsed = drawing.armedAt == null ? 0 : (now() - drawing.armedAt) / 1000;
-    const rise = Math.min(1, elapsed / duration);
-    return { ...value, aim, power: value.power + (rise - value.power) * timedWeight,
-      timed: timedWeight >= 0.5 && value.armed };
+    // Keep the analog part near the arc. Once the timed sweep finishes, any
+    // stationary armed drag must travel past the box, even in the transition.
+    const elapsed = drawing.armedAt == null ? 0 : Math.max(0, time - drawing.armedAt) / 1000;
+    const travel = elapsed / duration;
+    const blended = value.power + (Math.min(1, travel) - value.power) * timedWeight;
+    const power = Math.min(1, blended + Math.max(0, travel - 1));
+    return { ...value, aim, power, timed: value.armed && (timedWeight >= 0.5 || travel >= 1) };
   }
 
   function shotCommand({ kind, power, aim }, phase) {
@@ -385,7 +409,7 @@ export function createInputs({
       } else {
         drawing.value = measurePull(originX, originY, e.clientX, e.clientY, travel, kind);
       }
-      if (drawing.value.armed) drawing.armedAt ??= now();
+      if (drawing.value.armed) drawing.armedAt ??= eventTime(e);
       else drawing.armedAt = null;
     } else if (e.pointerId === passing?.id) {
       if (!valid(passing)) {
@@ -403,25 +427,25 @@ export function createInputs({
     // coordinate only present on pointerup. Queue it until the next sim tick.
     if (e.pointerId === drawing?.id || e.pointerId === passing?.id) move(e);
     if (e.pointerId === drawing?.id && valid(drawing) && drawing.value.armed) {
-      releasedShot = { owner: drawing.owner, value: shotCommand(pointerSample(), "release") };
+      releasedShot = { owner: drawing.owner, value: shotCommand(pointerSample(eventTime(e)), "release") };
     }
     if (e.pointerId === passing?.id && valid(passing)) {
       releasedPass = { owner: passing.owner, aim: passing.value.direction };
     }
-    drop(e.pointerId, true);
+    drop(e.pointerId, true, eventTime(e));
   });
-  listen(win, "pointercancel", (e) => drop(e.pointerId));
-  listen(touchRoot, "lostpointercapture", (e) => drop(e.pointerId));
+  listen(win, "pointercancel", (e) => drop(e.pointerId, false, eventTime(e)));
+  listen(touchRoot, "lostpointercapture", (e) => drop(e.pointerId, false, eventTime(e)));
   listen(touchRoot, "click", (e) => {
     const button = e.target.closest?.("[data-input]");
     if (!button || button.disabled || e.detail !== 0 || !isActive()) return;
     // Switches and screen readers can activate a button without a pointer
     // or keyup. Two activations give the player control of the release.
     if (button.dataset.input === "shoot" && keyShots.has("activation")) {
-      endTimed("activation", true);
+      endTimed("activation", true, eventTime(e));
       return;
     }
-    press(button.dataset.input, "activation");
+    press(button.dataset.input, "activation", eventTime(e));
   });
 
   function clear() {

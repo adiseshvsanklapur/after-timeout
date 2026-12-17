@@ -79,12 +79,32 @@ function controls() {
   return { context, inputs, root, win, doc, stick, shoot, pass, canvas, down, move, up };
 }
 
+test("the meter keeps its regulation pace through the wing and accelerates to both far corners", () => {
+  for (const team of [0, 1]) {
+    const direction = team === 0 ? 1 : -1;
+    const wing = { team, x: direction * (12.4 - 8), z: 0 };
+    const normal = shotTiming(wing);
+    assert.equal(normal.timedWeight, 0);
+    assert.equal(normal.duration, 0.78);
+    let previous = normal.duration;
+    for (const [x, z] of [[3.9, 0], [3.4, 0], [0, 0], [-8, 0], [-12.4, 0], [-13.4, 6.8]]) {
+      const player = { team, x: direction * x, z };
+      const timing = shotTiming(player);
+      assert.ok(timing.duration < previous);
+      assert.deepEqual(shotTiming(player, "layup"), normal);
+      assert.deepEqual(shotTiming(player, "dunk"), normal);
+      previous = timing.duration;
+    }
+    assert.ok(previous < 0.15);
+  }
+});
+
 test("deep shots accelerate and pass through the band once on the grip, court, dock and keyboard", () => {
   for (const difficulty of ["easy", "medium", "hard"]) {
     for (const device of ["touch", "pen", "mouse", "keyboard"]) {
       const windows = [];
       const drag = device === "touch" || device === "pen";
-      for (const range of [7, 12.4, 24.8]) {
+      for (const range of [7, 9, 12.4, 18, 24.8]) {
         const h = controls();
         const m = createMatch({ home: TEAMS[0], away: TEAMS[1], seed: 7, difficulty,
           practiceSpot: { x: 12.4 - range, z: 0 } });
@@ -108,7 +128,7 @@ test("deep shots accelerate and pass through the band once on the grip, court, d
         if (range > 7 || !drag) {
           assert.equal(entries, 1);
           assert.equal(open, false);
-          assert.ok(readyAt.length >= 2, "at least two 60Hz frames to release");
+          assert.ok(readyAt.length >= 1, "the band must be visible on a 60 Hz display");
           assert.equal(readyAt.at(-1) - readyAt[0] + 1, readyAt.length);
         }
         windows.push(readyAt);
@@ -122,17 +142,21 @@ test("deep shots accelerate and pass through the band once on the grip, court, d
         }
         h.inputs.destroy();
       }
-      assert.ok(windows[2][0] < windows[1][0]);
-      assert.ok(windows[2].length <= windows[1].length);
-      if (!drag) assert.ok(windows[1][0] < windows[0][0] && windows[1].length < windows[0].length);
+      for (let i = 2; i < windows.length; i++) {
+        assert.ok(windows[i][0] < windows[i - 1][0], "distance requires an earlier release");
+        assert.ok(windows[i].length <= windows[i - 1].length);
+      }
+      if (!drag) assert.ok(windows[0].length > windows[1].length);
+      assert.ok(windows.at(-1).length <= 2, "the backcourt band closes quickly");
     }
   }
 });
 
 test("a parked heave follows the clock and an aligned lift at the displayed target scores", () => {
   for (const [range, ms, shouldMake] of [
-    [24.8, 0, false], [24.8, 100, false], [24.8, 250, true], [24.8, 520, false],
-    [12.4, 316, true], [12.4, 550, false],
+    [24.8, 0, false], [24.8, 75, false], [24.8, 106, true], [24.8, 150, false],
+    [24.8, 250, false], [24.8, 520, false],
+    [12.4, 106, false], [12.4, 208, true], [12.4, 316, false],
   ]) {
     const h = controls();
     const m = createMatch({ home: TEAMS[0], away: TEAMS[1], seed: 53, difficulty: "hard",
@@ -154,6 +178,73 @@ test("a parked heave follows the clock and an aligned lift at the displayed targ
     assert.equal(p.fgm, Number(shouldMake));
     h.inputs.destroy();
   }
+});
+
+test("parking a thumb at a good depth beyond the wing cannot freeze the release window", () => {
+  for (const range of [8.1, 8.5, 9, 10, 12.4]) {
+    for (const depth of [0.45, 0.64, 0.82]) {
+      const h = controls();
+      const m = createMatch({ home: TEAMS[0], away: TEAMS[1], seed: 53,
+        practiceSpot: { x: 12.4 - range, z: 0 } });
+      const p = h.context.player = m.state.players[0];
+      const y = 450 + depth * 86;
+      h.down(h.shoot, 1, 130, 450);
+      h.move(h.shoot, 1, 130, y);
+      m.update(1 / 60, h.inputs.poll());
+      h.context.time = 1500;
+      assert.equal(h.inputs.getPullGesture().power, 1);
+      h.up(h.shoot, 1, 130, y);
+      m.update(1 / 60, h.inputs.poll());
+      for (let t = 0; t < 110; t++) m.update(1 / 60);
+      assert.deepEqual([p.fgm, p.fga], [0, 1]);
+      h.inputs.destroy();
+    }
+  }
+});
+
+test("heaves use the physical release time when browser input delivery is delayed", () => {
+  for (const device of ["keyboard", "mouse", "touch"]) {
+    const h = controls();
+    const m = createMatch({ home: TEAMS[0], away: TEAMS[1], seed: 53, difficulty: "hard",
+      practiceSpot: { x: -12.4, z: 0 } });
+    const p = h.context.player = m.state.players[0];
+    const pointer = { pointerId: 1, pointerType: device, button: 0, target: h.shoot, clientX: 130, clientY: 450 };
+    const key = { code: "KeyK" };
+    h.context.time = 1020;
+    if (device === "keyboard") h.win.send("keydown", { ...key, isTrusted: true, timeStamp: 1000 });
+    else {
+      h.root.send("pointerdown", { ...pointer, isTrusted: true, timeStamp: device === "touch" ? 986 : 1000 });
+      if (device === "touch") {
+        pointer.clientY = 537;
+        h.win.send("pointermove", { ...pointer, isTrusted: true, timeStamp: 1000 });
+      }
+    }
+    m.update(1 / 60, h.inputs.poll());
+    // Event handlers ran 132 ms apart, but the player released after 106 ms.
+    h.context.time = 1152;
+    if (device === "keyboard") h.win.send("keyup", { ...key, isTrusted: true, timeStamp: 1106 });
+    else h.win.send("pointerup", { ...pointer, isTrusted: true, timeStamp: 1106 });
+    m.update(1 / 60, h.inputs.poll());
+    for (let t = 0; t < 110; t++) m.update(1 / 60);
+    assert.deepEqual([p.fgm, p.fga], [1, 1], device);
+    h.inputs.destroy();
+  }
+});
+
+test("a late keyup uses the aiming direction at lift even after a later frame was drawn", () => {
+  const h = controls();
+  h.context.time = 1012;
+  h.win.send("keydown", { code: "KeyK", isTrusted: true, timeStamp: 1000 });
+  h.context.time = 1023;
+  h.win.send("keydown", { code: "KeyD", isTrusted: true, timeStamp: 1020 });
+  h.context.time = 1150;
+  assert.ok(h.inputs.getPullGesture().aim > 0.16);
+  h.context.time = 1160;
+  h.win.send("keyup", { code: "KeyK", isTrusted: true, timeStamp: 1106 });
+  const shot = h.inputs.poll().pullShot;
+  assert.ok(Math.abs(shot.aim - 1.3 * 0.086) < 1e-9);
+  assert.equal(shot.power, 0.106 / 0.78);
+  h.inputs.destroy();
 });
 
 test("draw length controls power, sideways movement directly steers the ball, and returning to origin disarms", () => {
