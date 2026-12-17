@@ -30,10 +30,18 @@ export async function postRankedMatch(world, match, status) {
   if (match.note) return status(match.note);
   status("Checking your result…");
   const ticket = await match.ticket;
-  if (!ticket) return status("Local result · no ranked ticket was available at tipoff.");
-  try {
-    const { tick, changes } = match.tape;
-    const { self, gained } = await world.finishMatch(ticket.id, { tick, changes });
+  if (!ticket) return status("Unranked · Couldn’t connect to standings at tipoff.");
+  // A leaderboard visit can settle the queued ticket while the initial
+  // response is still pending. Display a confirmed receipt only once.
+  let settled = false;
+  function showReceipt(result, error) {
+    if (settled) return;
+    if (!result?.self) {
+      status(error?.message || "This result could not be ranked.");
+      settled = true;
+      return;
+    }
+    const { self, gained } = result;
     const place = "Ranked #" + self.rank;
     if (match.kind === "career") {
       status(place + " worldwide · " + self.xp + " verified career XP");
@@ -41,7 +49,13 @@ export async function postRankedMatch(world, match, status) {
       const unit = match.kind === "comeback" ? "Comeback XP" : gained === 1 ? "league point" : "league points";
       status("+" + gained + " " + unit + " · " + place + " · " + self.xp + " total");
     }
+    settled = true;
+  }
+  try {
+    const { tick, changes } = match.tape;
+    showReceipt(await world.finishMatch(ticket.id, { tick, changes }, showReceipt));
   } catch (error) {
+    if (settled) return;
     if (!error.status || error.status >= 500 || error.status === 429 || error.code === "TOO_EARLY")
       status("Saved for submission. Open the leaderboard when connected.");
     else status(error.message || "This result could not be ranked.");

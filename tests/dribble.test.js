@@ -91,6 +91,7 @@ function recordAudioSources(t, decodeAudioData) {
   const node = () => ({ connect() {}, disconnect() {} });
   globalThis.AudioContext = class {
     state = "running";
+    async close() { this.state = "closed"; }
     currentTime = 0;
     sampleRate = 8000;
     decodeAudioData = decodeAudioData;
@@ -197,4 +198,23 @@ test("entrance sound follows the visual jets and stops when the player skips", (
   special.age = 1;
   audio.syncWalkout(special);
   assert.equal(sources.length, 4, "unmuting after ignition leaves elapsed cues silent");
+});
+
+test("title sounds wait for a gesture, debounce navigation and respect mute", (t) => {
+  const sources = recordAudioSources(t);
+  const audio = createAudio();
+  audio.menu(true);
+  assert.equal(sources.length, 0);
+  audio.unlock();
+  audio.menu(true);
+  assert.equal(sources.length, 4);
+  audio.menu(false);
+  assert.equal(sources.length, 4);
+  audio.setEnabled(false);
+  assert.ok(sources.every(source => source.stops.at(-1) === 0.025));
+  audio.destroy();
+  audio.setEnabled(false);
+  audio.unlock();
+  audio.menu(false);
+  assert.equal(sources.length, 4);
 });

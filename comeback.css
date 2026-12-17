@@ -1,0 +1,325 @@
+/* The daily score and the changing lead share a single broadcast graphic. */
+#resultsView[data-mode="daily"],
+#modal:has(.dailyBrief) {
+  --star: #ff925f;
+  --comeback-line: #343f63;
+  --comeback-muted: #bac5e3;
+  --accent: #94aaff;
+  --club: var(--accent);
+  --rule: var(--comeback-line);
+  --on-dark-muted: var(--comeback-muted);
+  color: #f4f6ff;
+}
+
+#modal:has(.dailyBrief) {
+  background: #10162b;
+  border-color: var(--comeback-line);
+}
+
+.dailyBrief .sheetKicker,
+#resultsView[data-mode="daily"] .eyebrow {
+  color: var(--accent);
+  font: 700 .89rem/1.2 var(--score);
+  text-transform: uppercase;
+  letter-spacing: .085em;
+  margin: 0;
+}
+
+.dailyBrief .fixtureBoard,
+#resultsView[data-mode="daily"] .resultScore {
+  position: relative;
+  align-items: stretch;
+  isolation: isolate;
+  background: linear-gradient(115deg, #243363 0%, #19203e 51%, #151b36 51.1%, #10172c 100%);
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.dailyBrief .fixtureBoard::before,
+#resultsView[data-mode="daily"] .resultScore::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-inline: 3px solid var(--accent);
+  border-right-color: var(--star);
+}
+
+.dailyBrief .fixtureBoard dt small,
+#resultsView[data-mode="daily"] .resultTeam dt small {
+  display: block;
+  margin-top: 3px;
+  color: #c1cdff;
+}
+
+.dailyBrief .nextPossession {
+  margin: 14px 0 10px;
+}
+
+.dailyBrief .fixtureClock {
+  font-size: .95rem;
+}
+
+.dailyBrief .playCommand {
+  margin-top: 14px;
+}
+
+.dailyBrief .sheetUtilities {
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.dailyBrief .sheetUtilities button {
+  font-size: .81rem;
+}
+
+.comebackChase {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-block: 1px solid var(--comeback-line);
+}
+
+.comebackChase .goalStar {
+  font: 2rem/1 system-ui, sans-serif;
+  color: var(--star);
+}
+
+.comebackChase small,
+.comebackNext,
+.comebackWeek > span {
+  display: block;
+  color: var(--comeback-muted);
+  font: 550 .77rem/1.35 var(--display);
+}
+
+.comebackChase strong,
+.comebackWeek strong {
+  display: block;
+  margin-top: 1px;
+  font: 700 1.27rem/1.1 var(--score);
+}
+
+.comebackNext {
+  grid-column: 2;
+  color: #ced6ff;
+}
+
+.comebackWeek {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: clamp(8px, 3vw, 24px);
+  padding: 12px 0 2px;
+}
+
+.comebackWeek strong {
+  color: #f4f6ff;
+}
+
+.comebackWeek ol {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  list-style: none;
+  text-align: center;
+  padding: 0;
+  margin: 0;
+}
+
+.comebackWeek li {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  color: #aeb9d9;
+  font: 700 .74rem/1 var(--score);
+}
+
+.comebackWeek li b {
+  font: 1.2rem/1.15 system-ui, sans-serif;
+  color: #7783a5;
+}
+
+.comebackWeek li.earned b {
+  color: var(--star);
+}
+
+.comebackWeek li:last-child {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.comebackWeek li:last-child b {
+  color: var(--star);
+}
+
+body:has(#resultsView[data-mode="daily"]:not([hidden])) {
+  background: radial-gradient(ellipse at 50% 0%, #1c2652, transparent 54%), #0b1020;
+}
+
+#resultsView[data-mode="daily"] {
+  max-width: 672px;
+}
+
+#resultsView[data-mode="daily"] .resultNav {
+  border-color: var(--comeback-line);
+}
+
+#resultsView[data-mode="daily"] .resultHeader {
+  margin-top: clamp(12px, 3vh, 24px);
+}
+
+#resultsView[data-mode="daily"] h1 {
+  font-size: clamp(2.65rem, 11vw, 4.7rem);
+  margin: 4px 0 12px;
+}
+
+#resultsView[data-mode="daily"] .resultScore {
+  padding-block: 11px 14px;
+  margin: 0;
+}
+
+#resultsView[data-mode="daily"] .resultTeam dd {
+  font: italic 800 clamp(3.5rem, 14vw, 5rem)/.93 Broadcast, var(--score);
+  font-variant-numeric: tabular-nums;
+}
+
+#resultsView[data-mode="daily"] .resultTeam dt {
+  font-size: 1.2rem;
+}
+
+#resultsView[data-mode="daily"] .resultTeam dt small {
+  display: inline;
+}
+
+.comebackLead {
+  margin: 12px 0 15px;
+}
+
+.comebackLead canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 50px;
+}
+
+.comebackLead figcaption {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  color: var(--comeback-muted);
+  font: 700 .95rem/1.15 var(--score);
+}
+
+.comebackLead figcaption strong {
+  color: #f4f6ff;
+}
+
+.comebackLead .leadCall {
+  grid-area: 2 / 1 / 3 / 3;
+  color: #e7ebff;
+  font: 500 .87rem/1.35 var(--display);
+}
+
+.comebackLead .leadCall:empty {
+  display: none;
+}
+
+#resultsView[data-mode="daily"] .rankedReceipt {
+  padding-left: 0;
+  border: 0;
+  margin: 14px 0;
+  min-height: 1.2em;
+}
+
+#resultsView[data-mode="daily"] .rankedReceipt p {
+  color: #c1cfff;
+  font: 650 .87rem/1.3 var(--display);
+}
+
+#resultsView[data-mode="daily"] .buttons {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  margin-top: 12px;
+}
+
+#resultsView[data-mode="daily"] .buttons button {
+  width: 100%;
+  min-height: 48px;
+  padding-inline: 8px;
+  font: 700 1.16rem/1.1 var(--score);
+  border-radius: 6px;
+}
+
+#resultsView[data-mode="daily"] .secondary {
+  border: 1px solid #596995;
+  background: #18203b;
+  color: #f4f6ff;
+}
+
+#resultsView[data-mode="daily"] .secondary:hover {
+  background: #28365e;
+}
+
+#resultsView[data-mode="daily"] .boxDisclosure {
+  margin-top: 0;
+}
+
+#comebackSlip {
+  width: 100%;
+  padding: 12px;
+  font: inherit;
+  color: #f4f6ff;
+  background: #0b1020;
+  border: 1px solid #596995;
+}
+
+@media (min-width: 520px) {
+  .comebackChase {
+    grid-template-columns: auto 1fr auto;
+  }
+  .comebackNext {
+    grid-column: 3;
+  }
+  .comebackLead figcaption {
+    grid-template-columns: auto 1fr auto;
+    gap: 12px;
+  }
+  .comebackLead .leadCall {
+    grid-area: auto;
+    text-align: center;
+  }
+  .comebackLead figcaption strong {
+    grid-column: 3;
+  }
+}
+
+@media (max-width: 360px) {
+  .comebackWeek {
+    grid-template-columns: 1fr;
+  }
+  .comebackWeek > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .comebackWeek strong {
+    font-size: .95rem;
+  }
+  #resultsView[data-mode="daily"] .buttons button {
+    font-size: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .comebackLead canvas {
+    animation: revealLead .66s cubic-bezier(.2,.68,.3,1) both;
+  }
+  @keyframes revealLead {
+    from { clip-path: inset(0 100% 0 0); }
+    to { clip-path: inset(0); }
+  }
+}

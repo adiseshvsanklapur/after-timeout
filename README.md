@@ -1,10 +1,20 @@
 # Rimwake
 
-Take over a tied fourth quarter on Gate Court. Carry Backspin through six closing-time games to face the All-Court Five. Read the passing lane, hit the release and revisit the deciding possession in Film Room. Franchise puts a fictional roster in your hands in any of 30 basketball cities.
+Down three. 45 seconds left. Your ball. Take over today’s fourth quarter, chase a personal best on the rooftop or build a career in a 30-city league. Play on a phone or with a keyboard.
 
-**[Play Rimwake](https://rimwake.adivsanklapur.workers.dev/play.html)** · [Start The Run](https://rimwake.adivsanklapur.workers.dev/?mode=run) · [Play Daily Five](https://adiseshvsanklapur.github.io/after-timeout/?mode=rivals) · [Enter the player combine](https://adiseshvsanklapur.github.io/after-timeout/?mode=player) · [Quick game](https://adiseshvsanklapur.github.io/after-timeout/?mode=quick) · [Try the rivalry dunk](https://adiseshvsanklapur.github.io/after-timeout/play.html?mode=shootaround&spot=dunk) · [Shoot a backcourt heave](https://rimwake.adivsanklapur.workers.dev/play.html?mode=shootaround&spot=heave)
+**[Play Rimwake](https://rimwake.adivsanklapur.workers.dev/play)** · [Heat Check](https://rimwake.adivsanklapur.workers.dev/play?mode=heat) · [Today’s matchup](https://rimwake.adivsanklapur.workers.dev/play?mode=comeback) · [Open Court](https://rimwake.adivsanklapur.workers.dev/play?mode=shootaround&spot=open) · [All modes](https://rimwake.adivsanklapur.workers.dev/play?mode=modes)
 
-![A player swipes down for a layup, then up for a dunk from the same spot in Rimwake Shootaround](media/gameplay.webp)
+![Number 12 reaches for the rim above the city at sunset](media/cover.jpg)
+
+## Daily Comeback
+
+Start directly from Home. Open the matchup in the corner for your best score, the day’s extra objective and seven days of stars. Everyone plays the same UTC fixture. Win and meet the basketball objective to earn a star for the day. At the buzzer, the changing lead, deciding play and next target tell the story of the game. **Share result** sends the same starting position, difficulty and a score to beat. Invite scores are for comparison. Ranked XP uses verified play.
+
+## Heat Check
+
+Six spots, three lives. Nico Lin starts at the elbow and steps back after every make. On a phone, pull Shoot down and release when the ball reaches the box. On a keyboard, hold K and let go on the same cue. The last three shots need progressively faster releases. A canceled gather costs nothing. Miss three times and the run ends. Clear the far baseline with no misses for a perfect six.
+
+The rooftop course always uses Medium. A personal best is saved for the current browser profile. **Challenge a friend** shares the order of your makes and misses. Your friend sees how you did on each attempt and gets a side-by-side comparison at the finish. More makes wins, then fewer misses. These links are self-reported and separate from ranked XP.
 
 ## Fourth-quarter campaign · The Run
 
@@ -12,11 +22,11 @@ You control Backspin for the closing minutes of six games. At Gate Court you hav
 
 Each court has a different closing situation. Both teams check the ball at the arc after a change of possession. Keep an offensive rebound and play on. Score two unassisted threes with the same player and their defender will crowd the next perimeter gather. Drive, use a screen or move the ball to another shooter. Earn additional marks by completing the bonus and winning by the posted margin. Open **Court map** to see the rules, replay a cleared court or see your next opponent. Win Crown Court to hang a championship pennant and open the next circuit. All 18 marks earn a gold pennant. Difficulty rises within fixed bounds and objectives rotate. Court marks are saved in this browser. To start over, select the red **Restart The Run** in Timeout or on the court map. Confirm to clear your courts, marks and pennants and return Home.
 
-The live desktop player sheet sits to the right of the game. On a phone, open **Timeout → Player stats**. Select an athlete for their full line, role, tactical strengths and underlying ratings. Expand Reserves for each bench player’s role, OVR and DNP status. Overall is the rounded average of shooting, finishing, speed and defense. The same six role symbols appear over the athletes during play.
+The live desktop player sheet and shot chart sit to the right of the game. The chart records actual release locations once a shot resolves. On a phone, open **Timeout → Player stats**. Select an athlete for their full line, role, tactical strengths and underlying ratings. Expand Reserves for each bench player’s role, OVR and DNP status. Overall is the rounded average of shooting, finishing, speed and defense. The same six role symbols appear over the athletes during play.
 
 ## Ranked profile and leaderboards
 
-Select **Edit ranked profile** on Home to choose the display name and basketball logo shown beside your scores. All four competitions use that ranked identity. Your Player Career athlete has a separate name and customizable face. Restarting a career or franchise preserves your ranked record. Profiles and saves are specific to the browser and site where you play.
+Select **My profile** or your name on Home to choose the display name and basketball logo shown beside your scores. All four competitions use that ranked identity. Your Player Career athlete has a separate name and customizable face. Restarting a career or franchise preserves your ranked record. Profiles and saves are specific to the browser and site where you play.
 
 | Where to open the board | How to climb |
 | --- | --- |
@@ -73,7 +83,7 @@ Call **Screen** once per quarter. Watch the marked teammate plant. If the defend
 
 ### Signature book
 
-Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a night-night three or a power stomp. Open **Challenges → Signature book** or the book in Player career. Choose a move to reveal its guide. The first make marks it as discovered. In the dunk drill, try a full 45° upward swipe for an Eastbay. A live catch at the rim opens more options. A centered catch-and-shoot three can trigger a look-away even if the shot misses.
+Land an Eastbay, a spin dunk, the combined **360 Eastbay**, a look-away three, a night-night three or a power stomp. Open **All Modes → Signature book** or the book in Player career. Choose a move to reveal its guide. The first make marks it as discovered. In the dunk drill, try a full 45° upward swipe for an Eastbay. A live catch at the rim opens more options. A centered catch-and-shoot three can trigger a look-away even if the shot misses.
 
 ### Player entrances, live highlights and Film Room
 
@@ -89,16 +99,16 @@ Open **Timeout → Film Room** to scrub the current stretch of play or the three
 
 ## Game modes
 
-**Fourth-quarter campaign** opens the briefing on your first visit. Later visits launch your next court directly. **Game modes** opens Daily Comeback, Quick game, Franchise, Player Career, Daily Five and Shootaround. Campaign map and Signature book sit beneath those choices. A saved career gets a direct Continue action on the title screen. Leaderboard and Settings sit above the court preview.
+**All Modes** opens Shootaround, Heat Check, Quick Game, The Run, Player Career, Franchise, Daily Comeback and Daily Five. Campaign map and Signature book sit beneath those choices. A saved career or franchise gets a direct Continue action on Home. Open the trophy for standings, the speaker for sound and the gear for settings. On a keyboard, use Up or Down and Enter to pick a mode.
 
-The daily matchup shows your personal target for the selected difficulty. After a win, try to improve your winning margin. After a loss, narrow the gap. Ranked finishes also earn Comeback XP from the team’s performance. Open each mode’s leaderboard to see the actual player ahead of you and the points needed to outscore them. A ranked player can share a snapshot of their standing. [Menu design review and release plan](DESIGN_REVIEW.md)
+The daily matchup shows your personal target for the selected difficulty. After a win, try to improve your winning margin. After a loss, narrow the gap. Ranked finishes also earn Comeback XP from the team’s performance. Open each mode’s leaderboard to see the actual player ahead of you and the points needed to outscore them. A ranked player can share a snapshot of their standing. [Design critique, references and playtest plan](DESIGN_PLAN.md)
 
 | Mode | What carries over |
 | --- | --- |
 | **The Run** | Clear six fourth-quarter courts per circuit. Earn up to three marks per court, then replay or advance. |
 | **Player career** | Create a named guard, choose a face, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play opens the next appearance. Select **Edit face** to change skin tone, hair or facial hair on your existing athlete. Progress shows Shooting, Finishing, Speed and Defense as current rating / potential, the exact ratings used on court, and your next upgrade. Each build can develop eight points in each rating. Career totals, ranks and the Signature book are available there. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
 | **Shootaround** | In Open Court, dribble to a spot, pull up for a jumper or drive to the rim for a layup or dunk. The ball comes back to you after each attempt. Use the mode selector for close jumpers, elbows, wing threes, backcourt heaves or rivalry dunks. Each session tracks makes and attempts. [Play Open Court](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=open) |
-| **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Challenge a friend** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
+| **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Share result** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the clubs, quarter length and difficulty. Tied games go to overtime. |
 | **Franchise** | In **Season**, play or resume the next fixture and expand the schedule to see your opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. Eight city teams play for the title. A fixture in progress keeps its original difficulty when resumed. |
 
@@ -151,7 +161,7 @@ node --test
 ## Implementation
 
 - A seeded match simulation advances ten players, the ball and the clocks at a fixed 60 Hz. Career checkpoints store changes to **world-space input**. Camera orientation and thumb preferences apply before recording. New records can include the analog draw, aim and explicit release. Old four-field samples still replay. See [engine.js](src/engine.js) and [checkpoint.js](src/checkpoint.js).
-- A perspective Canvas renderer trails the offense, eases passes and turns at a change of ends. A live highlight can cut to a baseline or sideline lens that follows the same players and ball. The mark, court texture and environment are generated locally. The arena draws in CSS coordinates at up to three physical pixels per axis, capped at three million pixels. Court lines are projected at the displayed resolution. Active play targets 60 Hz and the home preview targets 30 Hz. See [arena.js](src/arena.js) and [court.js](src/court.js).
+- A perspective Canvas renderer trails the offense, eases passes and turns at a change of ends. A live highlight can cut to a baseline or sideline lens that follows the same players and ball. The mark, court texture and environment are generated locally. The arena draws in CSS coordinates at up to three physical pixels per axis, capped at three million pixels. Court lines are projected at the displayed resolution. Active play targets 60 Hz. The title screen uses layered original illustrations and runs no match simulation. See [arena.js](src/arena.js) and [court.js](src/court.js).
 - The city league pairs every club for ten regular-season fixtures, followed by seeded playoffs. Club development changes ratings used on the court. See [franchise.js](src/franchise.js).
 - The browser generates dated fixtures, result images and challenges. On supported devices the share button opens the native sheet, with clipboard and manual-link fallbacks. The service worker caches the scoped game shell and leaves other sites and projects alone. See [invite.js](src/invite.js) and [sw.js](sw.js).
 

@@ -101,18 +101,8 @@ function lensFor(frames) {
   return { center: 0, span: 28, aspect: 25 / 14 };
 }
 
-function drawCourt(canvas, film, clip, index, lens) {
-  const ctx = canvas.getContext("2d");
-  const width = canvas.clientWidth || 450;
-  const height = width / lens.aspect;
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
-  const pixels = Math.round(width * dpr);
-  if (canvas.width !== pixels || canvas.height !== Math.round(height * dpr)) {
-    canvas.width = pixels;
-    canvas.height = Math.round(height * dpr);
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, width, height);
+// The scouting chart and the replay share a metre-accurate court projection.
+export function drawCourtDiagram(ctx, width, height, lens = { span: 28, center: 0 }) {
   const scale = Math.min((width - 16) / lens.span, (height - 12) / 15);
   const x = (v) => width / 2 + (v - lens.center) * scale;
   const z = (v) => height / 2 + v * scale;
@@ -128,21 +118,42 @@ function drawCourt(canvas, film, clip, index, lens) {
     ctx.stroke();
   }
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "#52636c";
+  ctx.strokeStyle = "#586689";
   ctx.strokeRect(x(-14), z(-7.5), 28 * scale, 15 * scale);
   line(0, -7.5, 0, 7.5);
   circle(0, 0, 1.8);
+  const cornerAngle = Math.acos(6.6 / 6.75);
+  const cornerX = 12.4 - 6.75 * Math.sin(cornerAngle);
   for (const side of [-1, 1]) {
     const start = side === 1 ? Math.PI / 2 : -Math.PI / 2;
-    ctx.strokeRect(x(side === 1 ? 8.2 : -14), z(-2.45), 5.8 * scale, 4.9 * scale);
+    const keyStart = x(side === 1 ? 8.2 : -14);
+    ctx.fillStyle = "#92a4ff1c";
+    ctx.fillRect(keyStart, z(-2.45), 5.8 * scale, 4.9 * scale);
+    ctx.strokeRect(keyStart, z(-2.45), 5.8 * scale, 4.9 * scale);
     circle(side * 8.2, 0, 1.8, start, start + Math.PI);
-    circle(side * 12.4, 0, 6.6, start, start + Math.PI);
-    for (const corner of [-6.6, 6.6]) line(side * 14, corner, side * 12.4, corner);
-    ctx.strokeStyle = "#a6b7be";
+    circle(side * 12.4, 0, 6.75, start + cornerAngle, start + Math.PI - cornerAngle);
+    for (const corner of [-6.6, 6.6]) line(side * 14, corner, side * cornerX, corner);
+    ctx.strokeStyle = "#dce3ff";
     line(side * 12.9, -0.9, side * 12.9, 0.9);
     circle(side * 12.4, 0, 0.29);
-    ctx.strokeStyle = "#52636c";
+    ctx.strokeStyle = "#586689";
   }
+  return { scale, x, z, line, circle };
+}
+
+function drawCourt(canvas, film, clip, index, lens) {
+  const ctx = canvas.getContext("2d");
+  const width = canvas.clientWidth || 450;
+  const height = width / lens.aspect;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const pixels = Math.round(width * dpr);
+  if (canvas.width !== pixels || canvas.height !== Math.round(height * dpr)) {
+    canvas.width = pixels;
+    canvas.height = Math.round(height * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const { scale, x, z, line, circle } = drawCourtDiagram(ctx, width, height, lens);
   const frame = clip.frames[index];
   if (clip.lane && frame.time >= clip.lane.time) {
     ctx.strokeStyle = "#f3c3a4";

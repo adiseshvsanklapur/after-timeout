@@ -257,6 +257,20 @@ export function createAudio() {
     return floorContact;
   }
 
+  // A short floor tap for moving through the menu. Tipoff answers it
+  // with a higher, softer note. No hover noise or idle soundtrack.
+  function menu(tipoff) {
+    if (!available() || voices.size > VOICE_LIMIT - 4) return;
+    if (ctx.currentTime - (lastCue.get("menu") ?? -Infinity) < 0.065) return;
+    lastCue.set("menu", ctx.currentTime);
+    tone("sine", 214, 84, 0.08, 0.17);
+    breath("bandpass", 1300, 1.6, 0.035, 0.12);
+    if (tipoff) {
+      tone("triangle", 392, 392, 0.13, 0.09, { delay: 0.025 });
+      tone("sine", 587, 587, 0.19, 0.08, { delay: 0.085 });
+    }
+  }
+
   function event(record, { highlight = false, rivalry = false } = {}) {
     if (!record || !available() || !Object.hasOwn(spacing, record.type)) return;
     const now = ctx.currentTime;
@@ -333,5 +347,5 @@ export function createAudio() {
     ctx = master = noise = crowdBuffer = null;
     resetDribble();
   }
-  return { unlock, setEnabled, event, syncDribble, syncWalkout, resetDribble, stopCrowd, destroy };
+  return { unlock, setEnabled, menu, event, syncDribble, syncWalkout, resetDribble, stopCrowd, destroy };
 }

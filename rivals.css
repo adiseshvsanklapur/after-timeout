@@ -1,10 +1,9 @@
-/* Challenge menus share the title screen’s dark field, condensed score type and white Play control. */
-body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
+/* Keep the course map legible on a flat field and the playable fixture in the skyline. */
 .rivalsRoom, .runMap {
-  --challenge-line: #35434d;
+  --challenge-line: var(--hub-line);
   color: var(--paper);
   color-scheme: dark;
-  width: min(100%, 740px);
+  width: min(100%, 820px);
   min-height: 100svh;
   margin-inline: auto;
   padding: max(8px, env(safe-area-inset-top)) max(clamp(16px, 4vw, 34px), env(safe-area-inset-right))
@@ -32,6 +31,15 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
 :is(.challengeNav, .rivalsNav, .runPager) button:hover,
 :is(.rivalsToday, .runReplay, .slipShare):hover { color: var(--paper); text-decoration: underline; }
 .runMapHero, .rivalsHead { margin-block: clamp(16px, 3.5vw, 32px) 14px; }
+.rivalsHead {
+  display: flex;
+  align-items: center;
+  min-height: clamp(112px, 17vw, 175px);
+  padding: clamp(16px, 3vw, 28px);
+  background: var(--hub-city);
+  border-radius: 10px;
+  text-shadow: 0 2px 6px #0b1020a6;
+}
 .runMapHero h1, .rivalsHead h1 {
   margin: 3px 0 0;
   font: italic 800 clamp(3.2rem, 8vw, 5.1rem)/.94 Broadcast, var(--score);
@@ -46,9 +54,18 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
   color: var(--accent);
 }
 .runSpotlight, .rivalsCourse {
-  border-block: 1px solid var(--challenge-line);
-  background: linear-gradient(110deg, #1e2c36, #18232b 67%, #151e25);
-  padding: clamp(14px, 2.8vw, 24px);
+  border: 1px solid var(--challenge-line);
+  border-radius: 10px;
+  background: var(--hub-surface);
+  padding: clamp(16px, 3vw, 28px);
+}
+.runSpotlight {
+  background: var(--hub-city);
+  --on-dark-muted: #e6ebff;
+}
+.runSpotlight > :not(button) {
+  text-shadow: 0 2px 6px #0b1020a6;
+  max-width: 44ch;
 }
 .runSpotlight h2, .rivalsCourse h2 {
   margin: 5px 0 6px;
@@ -68,7 +85,7 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
 }
 .runScoreLine b { font: italic 800 2.2rem/.95 Broadcast, var(--score); font-variant-numeric: tabular-nums; }
 .runScoreLine .runGap { color: var(--accent); font-size: .98rem; }
-.runSpotlight > .challengePlay { margin-top: 13px; }
+.runSpotlight > .challengePlay { margin-top: 18px; }
 .challengePlay {
   display: flex;
   align-items: center;
@@ -80,7 +97,7 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
   border: 1px solid transparent;
   border-radius: 7px;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--hub-action);
   font: 700 1.32rem/1.1 var(--score);
   text-align: left;
 }
@@ -92,8 +109,11 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
   background: currentColor;
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
-@media (hover: hover) { .challengePlay:hover { background: #d6e9f5; } }
-.challengePlay:active { background: var(--accent); }
+@media (min-width: 621px) {
+  .challengePlay { max-width: 19rem; }
+}
+@media (hover: hover) { .challengePlay:enabled:hover { background: var(--hub-hover); } }
+.challengePlay:active { background: #f47039; }
 
 .runRoute { margin: 22px 0 0; }
 .runRouteHead, .dailyWeek {
@@ -105,9 +125,9 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
 .runRouteHead h2, .dailyWeek h2 { font: 700 1.3rem/1.15 var(--score); }
 .runRouteHead span, .dailyWeek b { color: var(--on-dark-muted); font: 700 .98rem/1.3 var(--score); }
 .runTrack { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 8px 0; }
-.runTrack i { height: 4px; border-radius: 3px; background: #38444e; }
+.runTrack i { height: 4px; border-radius: 3px; background: var(--hub-line); }
 .runTrack .cleared { background: var(--accent); }
-.runTrack .current { background: var(--paper); }
+.runTrack .current { background: var(--hub-action); }
 .runCourts { list-style: none; margin: 0; padding: 0; }
 .runCourts li {
   display: grid;
@@ -121,7 +141,11 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
 .runCourtNumber { font: italic 800 1.6rem/1 Broadcast, var(--score); color: var(--on-dark-muted); }
 .runCourts h3 { margin: 0; font: 700 1.23rem/1.12 var(--score); }
 .runCourts small { color: var(--on-dark-muted); display: block; font: 450 .77rem/1.38 var(--display); }
-.runCourts .runNext, .runCurrent .runCourtNumber { color: var(--accent); }
+.runCourts .runNext, .runCurrent .runCourtNumber { color: var(--hub-action); }
+.runCourts .runCurrent {
+  background: linear-gradient(90deg, var(--hub-surface), transparent);
+  padding-inline-start: 8px;
+}
 .runCourts .runNext, .runCourts .runLocked { font: 700 .91rem/1.2 var(--score); }
 .runCourts .runBonus::first-letter { text-transform: uppercase; }
 .runReplay { min-width: 44px; }
@@ -163,12 +187,12 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
   align-items: center;
 }
 .rivalsMap { width: 100%; max-height: 166px; }
-.rivalsMap .courtFloor { fill: #18232c; stroke: #71838e; }
-.rivalsMap .courtPaint { fill: #263944; stroke: #71838e; }
-.rivalsMap .courtLines, .rivalsMap .courtHoop { fill: none; stroke: #71838e; }
+.rivalsMap .courtFloor { fill: #151e39; stroke: #7082b4; }
+.rivalsMap .courtPaint { fill: #27396d; stroke: #7082b4; }
+.rivalsMap .courtLines, .rivalsMap .courtHoop { fill: none; stroke: #7082b4; }
 .rivalsMap .courtHoop { stroke: var(--paper); stroke-width: 2; }
-.rivalsMap .shotSpot { fill: #273b49; stroke: #a4b6c2; stroke-width: 1.7; }
-.rivalsMap .shotSpot.lit { fill: var(--accent); stroke: var(--ink); }
+.rivalsMap .shotSpot { fill: #354982; stroke: #becdff; stroke-width: 1.7; }
+.rivalsMap .shotSpot.lit { fill: var(--hub-action); stroke: var(--ink); }
 .rivalsMap text { fill: var(--paper); font: 700 20px/1 var(--score); }
 .rivalsMap text.lit { fill: var(--ink); }
 .rivalsActions { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 15px; }
@@ -194,12 +218,12 @@ body:has(:is(.rivalsRoom, .runMap):not([hidden])) { background: var(--ink); }
 .dailyWeek li { text-align: center; color: var(--on-dark-muted); font: 700 .82rem/1.4 var(--score); }
 .dailyWeek li span { display: block; height: 18px; font: 700 .9rem/1.2 var(--display); }
 .dailyWeek li.played { color: var(--accent); }
-.dailyWeek li[aria-current] { color: var(--paper); }
+.dailyWeek li[aria-current] { color: var(--hub-action); }
 .rivalsArchive { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-block: 8px; }
 .rivalsArchive label { color: var(--on-dark-muted); font: 700 1.04rem/1.2 var(--score); }
 .rivalsArchive select {
   min-height: 44px; min-width: 0; width: auto; flex: 0 1 auto;
-  color: var(--paper); background-color: #202c36; border-color: var(--challenge-line); font-size: .87rem;
+  color: var(--paper); background-color: var(--hub-surface); border-color: var(--challenge-line); font-size: .87rem;
 }
 #dailySlip { width: 100%; padding: 12px; font: inherit; color: var(--ink); background: var(--paper); }
 

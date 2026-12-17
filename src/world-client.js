@@ -125,9 +125,9 @@ export function createWorldConnection({
       await ready();
       return client.startMatch(kind, fixture);
     },
-    async finishMatch(id, replay) {
+    async finishMatch(id, replay, onRetry) {
       await ready();
-      return client.finishMatch(id, replay);
+      return client.finishMatch(id, replay, onRetry);
     },
     async syncProfile() {
       await ready();
@@ -150,6 +150,8 @@ export function createWorldClient({ endpoint, storage, profile, fetcher = global
   const memory = new Map();
   let joinedHash = null;
   const drains = new Map();
+  // Only the latest result screen can be revisited. Keep its callback out of storage.
+  let displayedReceipt = null;
   let syncing = null;
   let joinedSelf = null;
 
@@ -170,6 +172,7 @@ export function createWorldClient({ endpoint, storage, profile, fetcher = global
     }
   }
   function forget(key) {
+    if (displayedReceipt?.key === key) displayedReceipt = null;
     memory.delete(key);
     try {
       storage?.removeItem(key);
@@ -334,11 +337,14 @@ export function createWorldClient({ endpoint, storage, profile, fetcher = global
         forget(key);
         continue;
       }
+      const display = displayedReceipt?.key === key ? displayedReceipt.onRetry : null;
       try {
-        await submit(box, key, payload);
+        const receipt = await submit(box, key, payload);
+        if (display) queueMicrotask(() => display(receipt));
       } catch (error) {
         if (error.code === "TOO_EARLY") waiting = error;
         else if (error.status === 0 || error.status >= 500 || error.status === 429) throw error;
+        else if (display) queueMicrotask(() => display(null, error));
       }
     }
     return waiting;
@@ -397,10 +403,11 @@ export function createWorldClient({ endpoint, storage, profile, fetcher = global
       await flushPending(matchOutbox).catch(() => {});
       return request("POST", "matches", await playerForMatch(), { kind, fixture });
     },
-    async finishMatch(id, replay) {
+    async finishMatch(id, replay, onRetry) {
       if (!TICKET.test(id) || !Number.isInteger(replay?.tick) || !Array.isArray(replay.changes))
         throw problem("This ranked match is incomplete.", "INVALID_MATCH", 400);
       const key = matchOutbox + id;
+      displayedReceipt = onRetry ? { key, onRetry } : null;
       const payload = { tick: replay.tick, changes: replay.changes };
       save(key, JSON.stringify(payload));
       return submit(matchOutbox, key, payload);

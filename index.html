@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-    <meta name="theme-color" content="#101419" />
+    <meta name="theme-color" content="#0b1020" />
     <meta
       name="description"
-      content="Play The Run, a six-court basketball circuit. Take the last shot, challenge a friend, or build a career."
+      content="Down three with 45 seconds left. Play today’s five-on-five basketball comeback, test your range in Heat Check, or build a career."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Rimwake Basketball" />
     <meta
       property="og:description"
-      content="Win the fourth quarter. Six courts to clear. Move, shoot and pass in a five-on-five basketball game for phone and desktop."
+      content="Down three. 45 seconds. Your ball. Play the same five-on-five basketball challenge as your friends, every day."
     />
     <meta
       property="og:image"
@@ -20,13 +20,15 @@
     />
     <meta
       property="og:image:alt"
-      content="Rimwake Basketball. A guard rises for a dunk at Gate Court."
+      content="Rimwake. Number 12 reaches for the rim on a rooftop court at sunset."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Rimwake · Basketball</title>
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="media/apple-touch.png" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="preload" href="fonts/BarlowCondensed-ExtraBoldItalic.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="media/skyline.webp" as="image" />
     <link rel="stylesheet" href="game.css" />
     <link rel="stylesheet" href="shot-meter.css" />
     <link rel="stylesheet" href="franchise.css" />
@@ -35,6 +37,9 @@
     <link rel="stylesheet" href="rivals.css" />
     <link rel="stylesheet" href="stat-sheet.css" />
     <link rel="stylesheet" href="film-room.css" />
+    <link rel="stylesheet" href="comeback.css" />
+    <link rel="stylesheet" href="title.css" />
+    <link rel="stylesheet" href="heat-check.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -43,10 +48,19 @@
         <a id="homeIdentity" class="homeIdentity" href="?mode=profile" data-act="identity">
           <canvas width="48" height="48" class="profileLogo" aria-hidden="true"></canvas>
           <span><bdi>Your profile</bdi><small>Edit ranked profile</small></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l4 4M4 20l5-1L21 7l-4-4L5 15Z"/></svg>
         </a>
         <nav aria-label="Player menu">
-          <a class="homeProfile" data-act="profile" href="?mode=leaderboard">Leaderboard</a>
-          <a class="homeSettings" data-act="settings" href="?mode=settings" aria-haspopup="dialog" aria-label="Settings"><span>Settings</span><svg class="homeSettingsIcon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h7m4 0h7M3 12h13m4 0h1M3 18h2m4 0h12"/><circle cx="12" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></a>
+          <a class="homeProfile" data-act="profile" href="?mode=leaderboard" aria-label="Leaderboard" title="Leaderboard">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v4c0 5-2.5 9-6 9s-6-4-6-9ZM6 5H2c0 5 2 7 5.5 7M18 5h4c0 5-2 7-5.5 7M12 16v4m-4 1h8"/></svg>
+            <span>Leaderboard</span>
+          </a>
+          <button class="homeSound" type="button" data-act="sound" aria-label="Sound" aria-pressed="true" title="Sound">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path class="soundOn" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="soundOff" d="M16 9l6 6m-6 0 6-6"/></svg>
+          </button>
+          <a class="homeSettings" data-act="settings" href="?mode=settings" aria-haspopup="dialog" aria-label="Settings" title="Settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.3"/><path d="M9.7 2h4.6l.6 2.4 2.1 1.2 2.5-.6 2.3 4-1.9 1.8v2.4l1.9 1.8-2.3 4-2.5-.6-2.1 1.2-.6 2.4H9.7l-.6-2.4L7 18.4l-2.5.6-2.3-4 1.9-1.8v-2.4L2.2 9l2.3-4 2.5.6 2.1-1.2Z"/></svg>
+          </a>
         </nav>
       </div>
     </header>
@@ -54,26 +68,51 @@
       <div id="arenaView">
         <section id="stage" aria-label="Rimwake court">
           <div class="cover" id="cover">
-            <div class="menuTitle">
-              <h1>Rimwake</h1>
+            <div class="rooftop" aria-hidden="true">
+              <div class="skyline"></div>
+              <div class="takeoff">
+                <img class="glassHoop" src="media/backboard.webp" alt="" width="2860" height="2000">
+                <img class="jumper" src="media/takeoff.webp" alt="" width="1920" height="2000" fetchpriority="high">
+              </div>
+              <div class="sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
             </div>
-            <nav id="hubModes" class="modeMenu" aria-label="Game modes">
-              <a class="modeMain featuredMode" data-act="run" href="?mode=run">
-                <span><b id="runCardTitle">Fourth-quarter campaign</b><small id="runCardText">The Run · Court 1 of 6 · Gate Court</small></span>
-                <span class="modeArrow playGlyph" aria-hidden="true">▶</span>
+            <div class="homeSelection">
+              <h1><img src="media/wordmark.webp" width="2055" height="546" alt="Rimwake" fetchpriority="high"></h1>
+              <nav id="hubModes" class="modeMenu" aria-label="Game modes">
+                <a class="modeMain featuredMode" data-act="startToday" href="?mode=comeback">
+                  <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 3 25 14 5 25Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/></svg>
+                  <span><b>Daily Comeback</b><small id="dailySituation">Down 3. 45 seconds. Your ball.</small></span>
+                </a>
+                <a class="modeMain savedMode" data-act="franchise" href="?mode=franchise" hidden>
+                  <span><b id="careerCardTitle">Continue Franchise</b><small id="careerCardText"></small></span>
+                </a>
+                <a class="modeMain savedMode" data-act="player" href="?mode=player" hidden>
+                  <span><b id="playerCardTitle">Continue Player Career</b><small id="prospectCardText"></small></span>
+                </a>
+                <a class="modeMain" data-act="heat" href="?mode=heat">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21C1 18 4 11 7 8q-1 4 2 5c3-2 5-7 3-11 6 3 10 10 7 16a8 8 0 0 1-5 4c2-3 0-5-1-6 0 3-4 3-2 6Z"/></svg>
+                  <b>Heat Check</b><small id="heatPersonal"></small>
+                </a>
+                <a class="modeMain" data-act="quick" href="?mode=quick" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4m-13.4 0L18.7 5.3M3 12a9 9 0 0 1 9 9M12 3a9 9 0 0 0 9 9"/></svg>
+                  <b>Quick Game</b>
+                </a>
+                <a class="modeMain" data-act="modes" href="?mode=modes" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z"/></svg>
+                  <b>All Modes</b>
+                </a>
+              </nav>
+            </div>
+            <div class="homeFoot">
+              <button data-act="controls" aria-haspopup="dialog">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h6c3 0 5 1 6 7s-1 8-6 3H9c-5 5-7 3-6-3s3-7 6-7Z M8 9v4m-2-2h4M15 12h.2M17.5 10h.2"/></svg>
+                How to play
+              </button>
+              <a href="?mode=comeback" data-act="playToday" class="todayBrief" aria-haspopup="dialog">
+                <span><small id="dailyBonus">Today’s matchup</small><b id="todayMatch"></b></span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.3"/></svg>
               </a>
-              <a class="modeMain otherModes" data-act="modes" href="?mode=modes" aria-haspopup="dialog">
-                <b>Game modes</b><span class="modeArrow" aria-hidden="true">›</span>
-              </a>
-              <a class="modeMain savedMode" data-act="franchise" href="?mode=franchise" hidden>
-                <span><b id="careerCardTitle">Continue Franchise</b><small id="careerCardText"></small></span>
-                <span class="modeArrow" aria-hidden="true">›</span>
-              </a>
-              <a class="modeMain savedMode" data-act="player" href="?mode=player" hidden>
-                <span><b id="playerCardTitle">Continue player career</b><small id="prospectCardText"></small></span>
-                <span class="modeArrow" aria-hidden="true">›</span>
-              </a>
-            </nav>
+            </div>
           </div>
           <div id="courtWindow">
             <canvas
@@ -88,10 +127,6 @@
               <div class="broadcastCaption"><small id="broadcastSub"></small><strong id="broadcastTitle"></strong></div>
               <button id="skipBroadcast" type="button">Skip</button>
             </div>
-            <a id="arenaCredit" href="?mode=comeback" data-act="playToday" aria-haspopup="dialog">
-              <span class="previewLabel">Daily comeback</span>
-              <b><span id="todayMatch"></span> <span aria-hidden="true">›</span></b>
-            </a>
           </div>
           <div id="liveHud" hidden>
             <div class="practiceHud" id="practiceHud" hidden>
@@ -99,6 +134,7 @@
                 <span id="practiceTitle">Shootaround</span
                 ><b id="practiceLine" aria-live="polite">No shots yet</b>
               </div>
+              <span id="heatChances" hidden></span>
               <select id="practiceSpot" aria-label="Shootaround mode">
                 <option value="open">Open Court</option>
                 <option value="rim">Close jumper</option>
@@ -110,12 +146,13 @@
             </div>
             <div class="scoreWrap" id="matchScore">
               <span id="modeLabel">Exhibition</span>
-              <div class="scorebug" aria-label="Scoreboard">
+              <div class="scorebug" role="group" aria-label="Scoreboard">
                 <span id="homeTag"></span><strong id="homePts">0</strong><span id="awayTag"></span
                 ><strong id="awayPts">0</strong>
                 <div><b id="clock">0:45</b><small id="period">Q1</small></div>
                 <div class="shotclock"><b id="shotClock">24</b><small>SHOT</small></div>
               </div>
+              <span id="possessionStatus"></span>
               <span id="runLiveGoal" hidden></span>
               <div class="chemHud" id="chemHud" role="group" aria-label="Team chemistry">
                 <span class="chemTitle">Chemistry</span>
@@ -159,7 +196,7 @@
                 <span aria-hidden="true">Ⅱ</span>
               </button>
             </div>
-            <div id="courtCall" class="courtCall" hidden aria-hidden="true">
+            <div id="courtCall" class="courtCall" hidden role="status">
               <b id="callPhrase"></b><small id="callCredit"></small>
             </div>
             <div id="feedback" class="feedback" role="status"></div>

@@ -61,7 +61,7 @@ export function headSprite(key, angle, appearance) {
     : style * 5 + angle;
   if (heads.has(id)) return heads.get(id);
   const sprite = document.createElement("canvas");
-  const resolution = appearance ? 3 : 1;
+  const resolution = appearance ? 3 : 2;
   sprite.width = 64 * resolution;
   sprite.height = 76 * resolution;
   const c = sprite.getContext("2d");
@@ -72,7 +72,7 @@ export function headSprite(key, angle, appearance) {
   const shadow = tint(skin, -0.32),
     light = tint(skin, 0.21),
     dark = tint(skin, -0.46);
-  const hair = ["#29221f", "#30231f", "#33241f", "#272421", "#382d27"][cut];
+  const hair = ["#211c25", "#291e23", "#322329", "#231e23", "#35272b"][cut];
   const plane = (color, ...coords) => {
     c.beginPath();
     c.moveTo(coords[0], coords[1]);
@@ -136,12 +136,22 @@ export function headSprite(key, angle, appearance) {
     plane(dark, mid, 45, mid + 6, 43, mid + 5, 46, mid + 1, 47);
     plane(shadow, mid - 6, 51, mid + 6, 50, mid + 5, 52, mid - 5, 53);
     plane(light, mid - 4, 55, mid + 5, 54, mid + 4, 56, mid - 2, 58);
-    const brow = (x, w) => {
-      plane(hair, x, 34, x + w * 0.62, 32, x + w, 34, x + w * 0.86, 36, x + 1, 36);
-      plane(dark, x + 1, 38, x + w * 0.8, 36.8, x + w * 0.7, 39, x + 2, 39);
+    // The lid, iris and single catchlight sit inside the brow shadow. Looking
+    // toward the turn keeps one gaze as the head rotates into profile.
+    const eye = (x, width, side) => {
+      const top = 33.5;
+      plane(hair, x, top - side, x + width * .5, top - .5,
+        x + width, top + side, x + width - .3, top + 2.5, x + 1, top + 2);
+      plane(dark, x, 37.6, x + width * .48, 36.2, x + width, 37.4,
+        x + width * .83, 40.1, x + width * .31, 39.8);
+      plane("#dfcdc0", x + 1, 38, x + width * .44, 37.4, x + width - .65, 37.8,
+        x + width * .76, 39.5, x + width * .3, 39.4);
+      const gaze = x + width * (.49 + turn * .14);
+      ellipse(c, gaze, 38.1, 1.55, 1.5, "#191421");
+      ellipse(c, gaze + .44, 37.68, .38, .39, "#fff8e8");
     };
-    brow(mid - 13, 10);
-    if (angle < 2) brow(mid + 3, 9 - turn * 3);
+    eye(mid - 13, 10, 1);
+    if (angle < 2) eye(mid + 3, 9 - turn * 3, -1);
     if (beard === 1)
       plane(
         dark,
@@ -285,6 +295,17 @@ export function headSprite(key, angle, appearance) {
   } else {
     plane(RIMWAKE.paper, 11, 24, 26, 21, 43, 21, 51, 24, 51, 27, 42, 25, 25, 25, 11, 29);
   }
+  // The left key and the cool edge of the arena lights wrap the same face
+  // used in the career portrait. They are cached with each silhouette.
+  c.globalCompositeOperation = "source-atop";
+  const edge = c.createLinearGradient(9, 28, 53, 32);
+  edge.addColorStop(0, "#99b5ff66");
+  edge.addColorStop(.17, "#a2b8ff00");
+  edge.addColorStop(.78, "#2e1b2500");
+  edge.addColorStop(1, "#20112257");
+  c.fillStyle = edge;
+  c.fillRect(0, 0, 64, 76);
+  c.globalCompositeOperation = "source-over";
   // Editors can preview numerous combinations. Keep the cache bounded even
   // during a long session of switching teams and trying faces.
   if (heads.size >= 220) heads.delete(heads.keys().next().value);

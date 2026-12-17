@@ -1,0 +1,179 @@
+/* The course readout fits alongside both pause buttons on a portrait court. */
+.playing #practiceHud:has(#heatChances:not([hidden])) .practiceTop {
+  min-width: 0;
+  padding: 7px 10px;
+}
+#heatChances {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  margin-right: 10px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid #465581;
+  color: #ffd0b6;
+  font: 700 .94rem/1 var(--score);
+  white-space: nowrap;
+}
+#heatChances i {
+  display: block;
+  width: 48px;
+  height: 5px;
+  transform: skewX(-14deg);
+  background: linear-gradient(to right, #ff8d52 var(--remaining, 100%), #475473 0);
+  clip-path: polygon(0 0,30% 0,30% 100%,35% 100%,35% 0,65% 0,65% 100%,70% 100%,70% 0,100% 0,100% 100%,0 100%);
+}
+#heatChances[data-lives="2"] { --remaining: 65%; }
+#heatChances[data-lives="1"] { --remaining: 30%; }
+#heatChances[data-lives="0"] { --remaining: 0%; }
+#heatChances small {
+  display: grid;
+  position: absolute;
+  inset: 0 auto auto calc(100% + 6px);
+  background: var(--hud);
+  border-radius: 7px;
+  padding: 8px;
+  color: #f4f6ff;
+  font-size: .98rem;
+}
+#heatChances small span { grid-area: 1 / 1; }
+#heatChances .heatPace {
+  color: #ffd0b6;
+  animation: heat-pace 3s step-end both;
+}
+#heatChances small:has(.heatPace) span:first-child { animation: heat-target 3s step-end both; }
+@keyframes heat-pace { from { visibility: visible; } to { visibility: hidden; } }
+@keyframes heat-target { from { visibility: hidden; } to { visibility: visible; } }
+/* Avoid visibility inheritance from the timed message during an active gather. */
+.playing:has(#releaseStatus:not([hidden])) #heatChances small { opacity: 0; }
+@media (max-width: 760px) {
+  #heatChances small {
+    position: static;
+    color: #c7d3ff;
+    background: transparent;
+    padding: 0;
+    font-size: .74rem;
+    white-space: normal;
+  }
+  .playing #practiceHud:has(#heatChances:not([hidden])) .practiceTop { padding-inline: 7px; }
+  #heatChances { margin-right: 7px; padding-inline-start: 7px; }
+  #heatChances:has(small) { padding-block: 5px; }
+  .playing #practiceHud:has(#heatChances:not([hidden]) small) .practiceTop b { white-space: normal; }
+}
+.pauseSheet .heatPause { font-size: .89rem; color: #cbd5f8; margin: 6px 0 12px; }
+.heatResult {
+  max-width: 520px;
+  margin-inline: auto;
+  color: #f4f6ff;
+  font: 650 1.08rem/1.18 var(--score);
+}
+.heatResult .resultNav { border-color: #344167; color: #b6c6ff; }
+.heatResult header {
+  padding: clamp(13px, 2.9vh, 28px) 0 8px;
+  margin: 8px 0 12px;
+  background:
+    linear-gradient(0deg,#0b1020 0%,#0b1020c7 17%,transparent 53%),
+    linear-gradient(90deg,#0b1020 1%,#0b10208f 35%,#0b102020 88%),
+    url("media/skyline.webp") 78% 52% / cover no-repeat;
+  border-radius: 8px;
+  text-shadow: 0 2px 7px #080d25;
+}
+.heatResult header p { margin: 0; color: #dce2ff; text-wrap: balance; }
+.heatResult h1 { font-size: clamp(2.45rem, 10vw, 4rem); margin: 0; }
+.heatTotal {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 10px 0;
+  font: italic 800 2.2rem/.98 Broadcast, var(--score);
+}
+.heatTotal strong { color: #ff9058; font-size: clamp(4.5rem, 14vw, 6.4rem); }
+.heatTotal b { font: 700 1.3rem/1 var(--score); color: #d5deff; }
+.heatTrace {
+  display: flex;
+  justify-content: flex-start;
+  gap: clamp(4px, 1.4vw, 9px);
+  margin: 20px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.heatTrace li {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  flex: 0 1 48px;
+  height: 60px;
+  gap: 3px;
+  border-bottom: 3px solid;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.heatTrace li b { font: bold 1.16rem/1.05 var(--display); }
+.heatTrace .heatMake { background: #202b54; color: #bbcaff; }
+.heatTrace .heatMiss { background: #362331; color: #ffab7c; }
+.heatDuel {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: #c8d3f5;
+  font: 700 1rem/1.12 var(--score);
+  font-variant-numeric: tabular-nums;
+}
+.heatDuel :is(th,td) { padding: 4px 3px; text-align: center; border-bottom: 1px solid #2d385a; }
+.heatDuel thead th {
+  background: #1e2745;
+  color: #f4f6ff;
+  padding-block: 7px;
+  font-size: 1rem;
+  letter-spacing: .025em;
+}
+.heatDuel tr th:first-child { width: 16%; color: #a3b1d6; font-size: .88rem; }
+.heatDuel tr > :nth-child(3) { border-left: 1px solid #2d385a; }
+.heatDuel th span { margin-left: 6px; }
+.heatDuel .heatWinner { background: #a8b8ff; color: #101637; }
+.heatDuel td b { display: inline-block; width: 16px; margin-right: 3px; font: 700 .85rem/1 var(--display); }
+.heatDuel .heatMake { color: #b7c7ff; }
+.heatDuel .heatMiss { color: #ffab7c; }
+.heatDuel + .heatSummary { margin: 5px 0 10px; }
+.heatSummary { margin: 16px 0 22px; }
+.heatSummary p { margin: 0; padding: 8px 0; display: flex; justify-content: space-between; gap: 12px; }
+.heatSummary b { color: #b8c7ff; text-align: end; }
+.heatButtons { display: grid; grid-template-columns: 1fr 1.22fr; gap: 10px; }
+.heatButtons :is(.primary,.actionButton) { width: 100%; padding-inline: 8px; }
+.heatReview { margin-top: 20px; border-top: 1px solid #344167; }
+.heatReview summary { padding-block: 14px; min-height: 48px; color: #bbccff; cursor: pointer; }
+#heatPlayers .playerSheet { padding: 10px; border-radius: 8px; }
+#heatSlip { width: 100%; color: #f4f6ff; background: #0b1020; padding: 10px; font: inherit; }
+@media (max-width: 410px) {
+  .heatButtons { grid-template-columns: 1fr; }
+}
+@media (max-height: 680px) {
+  .heatResult .heatTotal strong { font-size: 3.4rem; }
+  .heatResult header { padding-top: 8px; margin-bottom: 5px; }
+  .heatDuel :is(th,td) { padding-block: 3px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .heatResult header, .heatTrace { animation: heat-in .24s ease-out both; }
+  .heatTrace { animation-delay: .08s; }
+  @keyframes heat-in { from { opacity: 0; transform: translateY(6px); } }
+}
+
+/* A permanent gold flame on Home, and a one-time foil sweep on a clean six. */
+.modeMain:has(.perfect) svg { color: #ffd58f; fill: #ff864c; }
+.modeMain #heatPersonal.perfect { color: #ffdd9f; }
+.heatResult[data-finish="perfect"] .heatTotal strong { color: #ffd694; }
+.heatResult[data-finish="perfect"] .heatTrace .heatMake {
+  color: #ffdfaa;
+  background: #392a32;
+}
+.heatResult[data-finish="perfect"] header { position: relative; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .heatResult[data-finish="perfect"] header::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(109deg,transparent 34%,#ffdf9845 48%,#fff5dc5c 51%,transparent 62%);
+    animation: foil 1.1s ease-out .14s both;
+  }
+  @keyframes foil { from { transform: translateX(-75%); } to { transform: translateX(80%); } }
+}

@@ -1,5 +1,6 @@
 import { node } from "./career-menu.js";
 import { ARCHETYPES, SCOUT_RATINGS, archetypeIcon, scoutingReport } from "./scouting.js";
+import { drawCourtDiagram } from "./film-room.js";
 
 const BOX = [
   ["points", "PTS", "Points"],
@@ -11,6 +12,169 @@ const BOX = [
 function setText(cell, value) {
   const text = value == null ? "—" : String(value);
   if (cell.textContent !== text) cell.textContent = text;
+}
+
+// Practice re-creates the simulation at each fixed spot. Own the session
+// totals here and resolve the pending release only on the actual rim event.
+export function createShotLog(events = []) {
+  const log = { pending: null, recent: [], fga: 0, fgm: 0, points: 0, threes: 0, streak: 0, best: 0 };
+  for (const event of events) recordShot(log, event);
+  return log;
+}
+
+export function recordShot(log, event) {
+  if (event.type === "shot") {
+    log.pending = event.team === 0 ? event : null;
+    return;
+  }
+  if (!log.pending || !["score", "miss", "block"].includes(event.type)) return;
+  const made = event.type === "score";
+  const shot = log.pending;
+  log.pending = null;
+  log.fga++;
+  if (made) {
+    log.fgm++;
+    log.points += event.points;
+    if (event.points === 3) log.threes++;
+  }
+  log.streak = made ? log.streak + 1 : 0;
+  log.best = Math.max(log.best, log.streak);
+  log.recent.push({ ...shot, made, result: event.type, settledAt: event.time });
+  if (log.recent.length > 12) log.recent.shift();
+}
+
+export function shotAdvice(shot) {
+  if (!shot) return "";
+  if (shot.result === "block") return "Blocked · Create space";
+  if (Number.isInteger(shot.releaseMs) && shot.releaseMs !== 0)
+    return Math.abs(shot.releaseMs) + " ms " + (shot.releaseMs < 0 ? "early" : "late");
+  if (shot.release === "Left of rim") return "Left · Aim right";
+  if (shot.release === "Right of rim") return "Right · Aim left";
+  if (shot.release === "Long") return "Long · Release earlier";
+  if (shot.release === "Short") {
+    if (shot.power === 0 && shot.range <= 8) return "Release inside the box";
+    if (shot.dunk) return "Short · Extend the dunk";
+    return shot.range >= 9 ? "Short · Hold longer" : "Short · Add power";
+  }
+  return "";
+}
+
+// Fixed practice spots often produce identical release coordinates. Keep
+// the true location and show one makes/attempts badge for that stack.
+export function chartLocations(shots) {
+  const groups = new Map();
+  for (const shot of shots) {
+    if (!Array.isArray(shot.spot) || shot.spot.length !== 2 || !shot.spot.every(Number.isFinite)) continue;
+    const key = shot.spot.join(",");
+    const group = groups.get(key) ?? { spot: shot.spot, makes: 0, attempts: 0 };
+    group.attempts++;
+    if (shot.made) group.makes++;
+    group.latest = shot;
+    groups.delete(key);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
+function paintChart(canvas, shots) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(3, 0, 0, 3, 0, 0);
+  ctx.clearRect(0, 0, 224, 124);
+  const { x, z } = drawCourtDiagram(ctx, 224, 124);
+  ctx.lineCap = "round";
+  for (const { latest: shot, makes, attempts } of chartLocations(shots)) {
+    const cx = x(shot.spot[0]), cy = z(shot.spot[1]);
+    if (attempts > 1) {
+      const label = makes + "/" + attempts;
+      ctx.font = "700 14px Score, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const width = Math.ceil(ctx.measureText(label).width) + 8;
+      const left = Math.max(1, Math.min(223 - width, cx - width / 2));
+      const top = Math.max(1, Math.min(105, cy - 9));
+      ctx.fillStyle = "#0b1020";
+      ctx.fillRect(left, top, width, 18);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = shot === shots.at(-1) ? "#f4f6ff" : "#596893";
+      ctx.strokeRect(left, top, width, 18);
+      ctx.fillStyle = shot.made ? "#bcc9ff" : "#ffad82";
+      ctx.fillText(label, left + width / 2, top + 9);
+      continue;
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5.6, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b1020";
+    ctx.fill();
+    if (shot === shots.at(-1)) {
+      ctx.strokeStyle = "#f4f6ff";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    if (shot.made) {
+      ctx.fillStyle = "#94aaff";
+      ctx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = "#ff9561";
+      ctx.lineWidth = 2;
+      ctx.moveTo(cx - 2.5, cy - 2.5);
+      ctx.lineTo(cx + 2.5, cy + 2.5);
+      ctx.moveTo(cx + 2.5, cy - 2.5);
+      ctx.lineTo(cx - 2.5, cy + 2.5);
+      ctx.stroke();
+    }
+  }
+}
+
+function shotChart(doc, log, practice) {
+  const details = node(doc, "details", undefined, "shotChart");
+  details.open = true;
+  const title = node(doc, "summary", practice ? "Shot chart" : "Team shots");
+  const line = node(doc, "b");
+  title.append(line);
+  const graph = node(doc, "div", undefined, "shotDiagram");
+  const canvas = node(doc, "canvas");
+  canvas.width = 672;
+  canvas.height = 372;
+  canvas.setAttribute("role", "img");
+  const key = node(doc, "div", undefined, "shotLegend");
+  key.append(node(doc, "span", "Made", "madeKey"), node(doc, "span", "Missed", "missedKey"));
+  const streak = node(doc, "b");
+  if (practice) key.append(streak);
+  const last = node(doc, "p");
+  graph.append(canvas, key);
+  details.append(title, graph, last);
+  let attempts = -1;
+  function update() {
+    if (attempts === log.fga) return;
+    attempts = log.fga;
+    const shots = log.recent;
+    const latest = shots.at(-1);
+    const makes = shots.filter(shot => shot.made).length;
+    const count = practice ? log.fga : shots.length;
+    const total = practice ? log.fgm : makes;
+    const ratio = count ? total + "/" + count + " · " + Math.round(total * 100 / count) + "%" : "";
+    setText(line, !practice && shots.length === 12 ? "Last 12 · " + ratio : ratio);
+    paintChart(canvas, shots);
+    canvas.setAttribute("aria-label", shots.length
+      ? shots.map(shot => (shot.made ? "Made" : "Missed") + (Number.isFinite(shot.range)
+          ? " from " + Math.round(shot.range * 3.28084) + " feet" : "")).join(". ")
+      : "No shots yet");
+    if (practice) {
+      streak.hidden = !log.best;
+      setText(streak, log.streak + " straight · Best " + log.best);
+    }
+    last.hidden = !latest;
+    if (latest) {
+      const distance = Number.isFinite(latest.range) ? Math.round(latest.range * 3.28084) + " ft" : "";
+      const result = latest.made ? "Made" : latest.result === "block" ? "Blocked" : "Missed";
+      const note = practice && !latest.made ? shotAdvice(latest) : "";
+      setText(last, ["Last shot", distance, note || result].filter(Boolean).join(" · "));
+    }
+  }
+  return { details, update };
 }
 
 export function scoutIdentity(doc, player) {
@@ -45,7 +209,7 @@ function reserveList(doc, team, participants) {
 // Uses the actual match roster, including a rotated starter or a drafted guard.
 // Both peers' team zero is their own team, even though the array order and the
 // IDs received over the wire still belong to the authoritative host.
-export function createStatSheet(root, state, config, { title, id, final = false }) {
+export function createStatSheet(root, state, config, { title, id, final = false, shotLog }) {
   const doc = root.ownerDocument;
   const content = node(doc, "div", undefined, "playerSheet");
   const practice = !!state.practiceShooterId;
@@ -67,6 +231,8 @@ export function createStatSheet(root, state, config, { title, id, final = false 
   if (config.start?.homeScore || config.start?.awayScore) {
     content.append(node(doc, "p", "Player stats cover this closing stretch.", "sheetSpanNote"));
   }
+  const chart = shotLog && shotChart(doc, shotLog, practice);
+  if (chart) content.append(chart.details);
 
   function detailLine(items, cls) {
     const line = node(doc, "dl", undefined, cls);
@@ -83,9 +249,12 @@ export function createStatSheet(root, state, config, { title, id, final = false 
   function detailNumbers() {
     if (!selected) return;
     const { player } = selected;
+    const totals = practice && shotLog ? shotLog : player;
     const { fields, shooting } = profileFields;
-    setText(shooting, player.fgm == null || player.fga == null ? null : player.fgm + "/" + player.fga);
-    for (const key of Object.keys(fields)) setText(fields[key], player[key]);
+    const inFlight = !practice && shotLog?.pending?.playerId === player.id;
+    const attempts = totals.fga == null ? null : Math.max(0, totals.fga - Number(inFlight));
+    setText(shooting, totals.fgm == null || attempts == null ? null : totals.fgm + "/" + attempts);
+    for (const key of Object.keys(fields)) setText(fields[key], totals[key] ?? player[key]);
   }
   function select(row) {
     const close = selected === row;
@@ -187,8 +356,9 @@ export function createStatSheet(root, state, config, { title, id, final = false 
     for (const { side, score } of groups) setText(score, state.score[side]);
     for (const { player, counts, line } of rows) {
       line.classList.toggle("controlled", !final && player.id === state.controlled);
-      BOX.forEach(([key], index) => setText(counts[index], player[key]));
+      BOX.forEach(([key], index) => setText(counts[index], practice && shotLog && key === "points" ? shotLog.points : player[key]));
     }
+    chart?.update();
     detailNumbers();
     lastEvent = event;
     lastControlled = state.controlled;

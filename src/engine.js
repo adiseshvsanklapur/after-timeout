@@ -1217,6 +1217,19 @@ export function createMatch({
         !modernShooting && dunk && !guide ? "At the rim" : label,
         green ? "good" : "neutral",
       );
+    // The chart faces the attacking hoop on both devices, including a guest's
+    // mirrored court. Capture the takeoff here before the shooter can move.
+    const facing = direction(p.team);
+    const spot = [facing * p.x, facing * p.z];
+    // Only a fully timed, unsaturated stroke has a measurable error in ms.
+    let releaseMs;
+    if (skillCue && heaveRules && mode === "jump" && power > 0 && power < 1 && !blocked && !green) {
+      const timing = shotTiming(p);
+      if (timing.timedWeight === 1 && skillCue.phase !== "set") {
+        const edge = skillCue.phase === "rising" ? skillCue.start : skillCue.end;
+        releaseMs = Math.sign(power - edge) * Math.ceil(Math.abs(power - edge) * timing.duration * 1000);
+      }
+    }
     event(
       "shot",
       surn(p) + (dunk ? " attacks the rim" : value === 3 ? " from three" : " pulls up"),
@@ -1225,6 +1238,8 @@ export function createMatch({
       {
         points: value,
         release: label,
+        spot,
+        ...(releaseMs !== undefined ? { releaseMs } : {}),
         ...(deepRules ? { range: Math.round(range * 100) / 100 } : {}),
         ...(skillCue?.perk ? { perk: skillCue.perk } : {}),
         ...(recordSkillInput && skillCue

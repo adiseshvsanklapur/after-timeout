@@ -3,7 +3,7 @@
   color-scheme: dark;
   overflow-wrap: anywhere;
   margin: 0 auto;
-  max-width: 800px;
+  max-width: 900px;
   min-height: 100svh;
   padding: max(12px, env(safe-area-inset-top))
     max(clamp(16px, 4vw, 40px), env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
@@ -73,15 +73,15 @@
   width: 100%;
   min-height: 44px;
   border-radius: 5px;
-  border: 1px solid #666a6d;
+  border: 1px solid #54658c;
   padding: 11px 12px;
-  background: #1f2326;
+  background: var(--hub-surface);
   color: var(--paper);
   font: inherit;
   font-size: 16px;
 }
 .playerForm input::placeholder {
-  color: #bcc0c3;
+  color: #a9b4d5;
 }
 .playerForm fieldset {
   display: grid;
@@ -116,20 +116,7 @@
 .playerRoom button {
   cursor: pointer;
 }
-.playerAction {
-  display: inline-block;
-  min-height: 45px;
-  padding: 10px 17px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--career-accent);
-  color: var(--ink);
-  font: 750 0.94rem/1.1 var(--display);
-  justify-self: start;
-}
-.playerAction:hover {
-  background: #dde1e4;
-}
+.playerAction { justify-self: start; }
 .playerFixture h2 {
   font:
     italic 800 clamp(2.15rem, 5vw, 3.6rem) / 1 Broadcast,
@@ -173,11 +160,12 @@
   height: 20px;
   width: 20px;
   border-radius: 50%;
-  background: #363a3d;
+  background: var(--hub-selected);
   font: 700 0.9rem var(--score);
 }
 .combineMarks i[data-made="true"] {
-  color: var(--career-accent);
+  background: var(--career-accent);
+  color: var(--ink);
 }
 .playerRoom .careerStats {
   display: grid;
@@ -243,11 +231,15 @@
 .buildChoice {
   border: 1px solid var(--career-line);
   border-radius: 7px;
-  background: #202427;
+  background: var(--hub-surface);
 }
 .buildChoice:has(input:checked) {
   border-color: var(--career-accent);
-  background: #2f3336;
+  background: var(--hub-selected);
+  box-shadow: inset 0 0 0 1px var(--career-accent);
+}
+@media (hover: hover) {
+  .buildChoice:hover { border-color: var(--career-accent); }
 }
 .buildScout {
   border-block: 1px solid var(--career-line);
@@ -295,9 +287,10 @@
 }
 .playerRoom .appearanceClock {
   display: inline-block;
-  background: #121619;
-  color: var(--career-accent);
-  padding: 2px 7px;
+  background: var(--ink);
+  color: var(--hub-action);
+  padding: 4px 8px;
+  border-radius: 4px;
   font: 700 1.05rem/1.15 var(--score);
   letter-spacing: 0.04em;
 }
@@ -321,7 +314,7 @@
   gap: 8px;
   padding: 2px 0;
   color: var(--paper);
-  border-bottom: 1px solid #a0b9c242;
+  border-bottom: 1px solid #94aaff55;
 }
 .appearanceScore span { font: 700 1.18rem/1.1 var(--score); }
 .appearanceScore b { font: 700 1.35rem/1.1 var(--score); font-variant-numeric: tabular-nums; }
@@ -362,14 +355,14 @@
   appearance: none;
   border: 0;
   border-radius: 6px;
-  background: #3a3e41;
+  background: var(--career-line);
   accent-color: var(--career-accent);
 }
 .ratingRow meter::-webkit-meter-bar {
   height: 6px;
   border: 0;
   border-radius: 6px;
-  background: #3a3e41;
+  background: var(--career-line);
 }
 .ratingRow meter::-webkit-meter-optimum-value {
   border-radius: 6px;
@@ -404,11 +397,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-left: 2px solid #4c5053;
+  border-left: 2px solid #54658c;
   border-bottom: 1px solid var(--career-line);
 }
 .rankLadder li[aria-current] {
-  background: #383c3f;
+  background: var(--hub-selected);
+  border-left-color: var(--hub-action);
 }
 .rankLadder .reached {
   border-left-color: var(--career-accent);
@@ -513,7 +507,7 @@
 .careerGoal progress::-webkit-progress-bar { background: var(--career-line); }
 .careerGoal progress::-webkit-progress-value { background: var(--career-accent); }
 .careerGoal progress::-moz-progress-bar { background: var(--career-accent); }
-.playerRoom .draftLine { max-width: 32ch; color: #dbe6ee; }
+.playerRoom .draftLine { max-width: 32ch; color: #e6ebff; }
 .prepDetails { margin-top: 14px; }
 .prepDetails summary { padding-block: 10px; }
 .prepDetails .gameDayBuffs { margin-block: 0; }
@@ -529,14 +523,20 @@
 }
 .faceFields { display: grid; gap: 8px; }
 .faceFields label { display: grid; gap: 3px; font-size: .8rem; font-weight: 600; }
-.faceFields select { width: 100%; min-height: 38px; }
+.faceFields select {
+  width: 100%;
+  min-height: 44px;
+  border-color: #54658c;
+  background-color: var(--hub-surface);
+  color: var(--paper);
+}
 .prospectPortrait {
   width: 100%;
   max-width: 128px;
   height: auto;
   display: block;
   margin-inline: auto;
-  background: radial-gradient(ellipse at 50% 85%, #334955, var(--ink) 75%);
+  background: radial-gradient(ellipse at 50% 85%, #5469a2, var(--ink) 75%);
   border-radius: 8px;
 }
 .editAppearance {
@@ -553,6 +553,8 @@
   cursor: pointer;
 }
 .editAppearance .prospectPortrait { width: 56px; }
+.editAppearance span { color: var(--career-accent); font: 700 .9rem/1.15 var(--score); }
+.editAppearance:hover span { text-decoration: underline; text-underline-offset: .15em; }
 .appearanceStudio { width: min(100%, 26rem); }
 .appearanceStudio .playerAction { margin-block-start: 10px; width: 100%; }
 
@@ -580,8 +582,8 @@
 }
 .chemRelation small { display: block; color: var(--career-muted); font-size: .78rem; line-height: 1.4; }
 .chemRelation.chemActive :is(b, small) { color: var(--career-accent); }
-.chemTrack { position: relative; margin-block: 9px; }
-.chemTrack::after {
+.chemRelation .chemTrack { position: relative; margin-block: 9px; }
+.chemRelation .chemTrack::after {
   content: "";
   position: absolute;
   left: 70%;
@@ -589,7 +591,7 @@
   width: 1px;
   background: var(--paper);
 }
-.chemTrack meter {
+.chemRelation .chemTrack meter {
   display: block;
   width: 100%;
   height: 6px;
@@ -598,11 +600,11 @@
   border-radius: 3px;
   background: var(--career-line);
 }
-.chemTrack meter::-webkit-meter-bar { height: 6px; border: 0; border-radius: 3px; background: var(--career-line); }
-.chemTrack meter::-webkit-meter-optimum-value { background: #94a7b4; border-radius: 3px; }
-.chemTrack meter::-moz-meter-bar { background: #94a7b4; border-radius: 3px; }
-.chemActive meter::-webkit-meter-optimum-value { background: var(--career-accent); }
-.chemActive meter::-moz-meter-bar { background: var(--career-accent); }
+.chemRelation .chemTrack meter::-webkit-meter-bar { height: 6px; border: 0; border-radius: 3px; background: var(--career-line); }
+.chemRelation .chemTrack meter::-webkit-meter-optimum-value { background: #7888b2; border-radius: 3px; }
+.chemRelation .chemTrack meter::-moz-meter-bar { background: #7888b2; border-radius: 3px; }
+.chemRelation.chemActive meter::-webkit-meter-optimum-value { background: var(--career-accent); }
+.chemRelation.chemActive meter::-moz-meter-bar { background: var(--career-accent); }
 .offCourtSession { margin-block: 18px; }
 .offCourtSession h2 { margin-bottom: 5px; }
 .activityChoices { margin-top: 12px; }
@@ -623,14 +625,14 @@
 .activityChoice strong { font: 650 1rem/1.2 var(--display); }
 .activityChoice small { grid-column: 1; color: var(--career-muted); font: 500 .82rem/1.4 var(--display); }
 .activityChoice span { grid-row: 1/3; grid-column: 2; color: var(--career-accent); font-size: 1.3rem; }
-.activityChoice:hover, .filmAnswer:hover { background: #242c32; }
+.activityChoice:hover, .filmAnswer:hover { background: var(--hub-selected); }
 .activityScene {
   width: 100%;
   height: auto;
   display: block;
   margin-block: 12px;
   border-radius: 4px;
-  background: #19232b;
+  background: var(--hub-surface);
 }
 .filmReadHead { align-items: center; }
 .filmReadHead h3 { margin: 0; font: 700 1.2rem/1.2 var(--score); }
@@ -644,7 +646,7 @@
   border: 1px solid var(--career-line);
   border-radius: 4px;
   padding: 9px 12px;
-  background: #1a2024;
+  background: var(--hub-surface);
   color: var(--paper);
   text-align: left;
   font: 600 .9rem/1.3 var(--display);

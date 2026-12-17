@@ -121,3 +121,10 @@ test("daily records keep each tier's best margin and retain older personal bests
   assert.equal(recordDailyFinish(updated, day, "hard", [74, 77]), updated);
   assert.equal(dailyBest({ [day]: { hard: { home: "<bad>", away: 77 } } }, day, "hard"), null);
 });
+
+test("loopback comeback links open the public game and keep only the intended challenge", () => {
+  for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+    const link = inviteUrl("2026-12-17", "http://" + host + ":8000/play.html?mode=comeback#stale", [83, 81], "hard");
+    assert.equal(link, "https://rimwake.adivsanklapur.workers.dev/?clutch=2026-12-17&beat=83-81&difficulty=hard");
+  }
+});

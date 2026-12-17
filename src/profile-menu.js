@@ -53,7 +53,7 @@ const tieRules =
 export function renderHomeProfile(link, player) {
   if (!link) return;
   const edit = link.ownerDocument.location.protocol === "file:" ? "Edit local profile" : "Edit ranked profile";
-  link.querySelector("bdi").textContent = player.name;
+  link.querySelector("bdi").textContent = player.rev ? player.name : "My profile";
   link.querySelector("small").textContent = edit;
   link.title = edit;
   link.setAttribute("aria-label", edit + " for " + player.name);

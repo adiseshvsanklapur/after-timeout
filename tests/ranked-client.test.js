@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createProfileStore } from "../src/profile.js";
-import { createWorldClient } from "../src/world-client.js";
+import { createWorldClient, createWorldConnection } from "../src/world-client.js";
 import { MATCH_RULES, newTape } from "../src/checkpoint.js";
-import { trackRankedMatch } from "../src/ranked-play.js";
+import { postRankedMatch, trackRankedMatch } from "../src/ranked-play.js";
 
 function device() {
   const data = new Map();
@@ -133,4 +133,34 @@ test("a pending match replays the original input receipt on the next board visit
   assert.deepEqual(submissions, [receipt, receipt]);
   assert.equal(paths.at(-1), "/v1/boards/franchise");
   await assert.rejects(client().board("other"), { code: "INVALID_BOARD" });
+});
+
+test("a leaderboard retry replaces the pending result with the matching server receipt", async () => {
+  const id = "a".repeat(32);
+  let attempts = 0;
+  const world = createWorldConnection({
+    pageUrl: "https://rimwake.adivsanklapur.workers.dev/",
+    storage: device(),
+    fetcher: async (url) => {
+      const path = new URL(url).pathname;
+      if (path === "/v1/matches") return Response.json({ id });
+      if (path === "/v1/matches/" + id) {
+        if (++attempts === 1) throw Error("Dropped response");
+        return Response.json({ self: { rank: 3, xp: 87 }, gained: 18, replayed: true });
+      }
+      return Response.json({ rows: [] });
+    },
+  });
+  const ticket = await world.startMatch("comeback", {});
+  const messages = [];
+  await postRankedMatch(world, { kind: "comeback", ticket, tape: { tick: 3000, changes: [] } },
+    message => messages.push(message));
+  assert.match(messages.at(-1), /Saved for submission/);
+  await world.board("dailyFive");
+  assert.equal(attempts, 1);
+  await world.board("comeback");
+  assert.equal(messages.at(-1), "+18 Comeback XP · Ranked #3 · 87 total");
+  await world.board("comeback");
+  assert.equal(attempts, 2);
+  assert.equal(messages.length, 3);
 });

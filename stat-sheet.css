@@ -1,10 +1,10 @@
 #liveStatSheet { display: none; }
 .playerSheet {
-  --sheet-paper: #f3f5f7;
-  --sheet-ink: #1c2023;
-  --sheet-muted: #53575a;
-  --sheet-rule: #babec1;
-  --sheet-accent: #4c5053;
+  --sheet-paper: #141c35;
+  --sheet-ink: #f4f6ff;
+  --sheet-muted: #b3c0df;
+  --sheet-rule: #344064;
+  --sheet-accent: #a9baff;
   min-width: 0;
   background: var(--sheet-paper);
   color: var(--sheet-ink);
@@ -14,7 +14,8 @@
 .playerSheet h2, .playerSheet h3, .playerSheet p, .playerSheet dl, .playerSheet dd { margin: 0; }
 .playerSheet h2 {
   padding: 0 0 9px;
-  font: 700 1.85rem/.96 var(--score);
+  font: italic 800 1.9rem/.96 Broadcast, var(--score);
+  text-transform: uppercase;
   letter-spacing: -.01em;
   color: var(--sheet-ink);
 }
@@ -24,8 +25,8 @@
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 1px 10px;
-  border-block: 2px solid var(--sheet-ink);
-  padding: 6px 3px;
+  border-bottom: 1px solid var(--sheet-rule);
+  padding: 5px 3px 7px;
 }
 .playerSheet .sheetTeamHead h3 {
   grid-column: 1;
@@ -41,6 +42,7 @@
   align-self: center;
   font: 700 1.7rem/1 var(--score);
 }
+.sheetTeam[data-side="0"] .sheetTeamHead :is(h3,b) { color: var(--sheet-accent); }
 .playerSheet .sheetTable {
   width: 100%;
   border: 0;
@@ -71,14 +73,17 @@
   padding-left: 3px;
 }
 .playerSheet .sheetTable .sheetRating { color: var(--sheet-accent); font-weight: 800; }
-.playerSheet .sheetTable .controlled { background: #d9dde0; }
+.playerSheet .sheetTable .controlled {
+  background: #27345d;
+  box-shadow: inset 2px 0 #94aaff;
+}
 .playerSheet .scoutPlayer {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-height: 39px;
   width: 100%;
-  padding: 2px 2px 2px 0;
+  padding: 2px;
   border: 0;
   border-radius: 2px;
   background: transparent;
@@ -88,7 +93,7 @@
 }
 .scoutPlayer > span { min-width: 0; }
 .playerSheet .scoutPlayer b, .playerSheet .scoutPlayer small { display: block; }
-.playerSheet .scoutPlayer b { font: 700 .81rem/1.17 var(--display); }
+.playerSheet .scoutPlayer b { font: 700 .96rem/1.12 var(--score); overflow-wrap: anywhere; }
 .playerSheet .scoutPlayer small { color: var(--sheet-muted); font: 500 .66rem/1.2 var(--display); }
 .playerSheet .scoutPlayer:focus-visible { outline: 2px solid var(--sheet-accent); outline-offset: -1px; }
 .playerSheet .scoutPlayer:hover b, .playerSheet .scoutPlayer[aria-expanded="true"] b { text-decoration: underline; }
@@ -107,7 +112,7 @@
   margin: 4px 0 6px;
   padding: 10px;
   border-left: 3px solid var(--sheet-accent);
-  background: #dbdfe2;
+  background: #202c51;
   color: var(--sheet-ink);
 }
 .scoutHeading { display: flex; gap: 7px; align-items: baseline; }
@@ -144,7 +149,10 @@
 .sheetReserves .scoutIdentity { grid-column: 1; color: var(--sheet-muted); font-size: .7rem; }
 .sheetReserves .archetypeIcon { width: 14px; height: 14px; color: var(--sheet-accent); }
 .sheetReserves abbr { grid-row: 1 / 3; grid-column: 2; font: 700 .79rem/1 var(--score); }
-#timeoutPlayers .playerSheet, #finalPlayers .playerSheet { padding: 8px clamp(6px, 2vw, 20px) 14px; }
+#timeoutPlayers .playerSheet, #finalPlayers .playerSheet {
+  padding: 8px clamp(6px, 2vw, 20px) 14px;
+  border-radius: 12px;
+}
 #timeoutPlayers .sheetTeam:first-child { margin-top: 0; }
 .teamNumbers { margin-top: 18px; }
 .teamNumbers > summary { min-height: 44px; padding-block: 12px; cursor: pointer; font-weight: 650; }
@@ -152,6 +160,81 @@
 .officePlayer .officePlayerName .scoutIdentity { font-size: .72rem; gap: 4px; }
 .officePlayerName .archetypeIcon { width: 14px; height: 14px; }
 .playerProgress > .scoutIdentity { margin-bottom: 12px; }
+.playerSheet .shotChart {
+  min-width: 0;
+  margin-top: 4px;
+  background: #0c132b;
+  border-radius: 9px;
+  border: 1px solid #324067;
+  overflow: hidden;
+}
+.playerSheet .shotChart summary {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  gap: 5px;
+  padding: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  color: #f4f6ff;
+  font: 700 1rem/1.1 var(--score);
+}
+.playerSheet .shotChart summary::-webkit-details-marker { display: none; }
+.playerSheet .shotChart summary b { margin-inline-start: auto; color: #b6c6ff; font-size: .9rem; }
+.playerSheet .shotChart summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid var(--sheet-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin: 0 2px 3px 4px;
+}
+.playerSheet .shotChart[open] summary::after { transform: rotate(225deg); margin-block: 3px 0; }
+.playerSheet .shotChart summary:focus-visible { outline-offset: -3px; outline-color: #b6c6ff; }
+.shotDiagram {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) minmax(54px,27%);
+  gap: 3px;
+  padding: 0 7px 6px 0;
+}
+.shotDiagram canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  background: radial-gradient(ellipse at 80% 48%, #33437b77, transparent 73%);
+}
+.shotLegend {
+  display: grid;
+  gap: 6px;
+  color: var(--sheet-muted);
+  font: 700 .81rem/1.12 var(--score);
+}
+.shotLegend span { display: flex; align-items: center; gap: 4px; }
+.shotLegend :is(.madeKey,.missedKey)::before {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+}
+.shotLegend .madeKey::before { border-radius: 50%; background: #94aaff; }
+.shotLegend .missedKey::before {
+  background: linear-gradient(45deg,transparent 40%,#ff9561 41% 59%,transparent 60%),
+    linear-gradient(-45deg,transparent 40%,#ff9561 41% 59%,transparent 60%);
+}
+.shotLegend b { color: #f4f6ff; line-height: 1.25; text-wrap: balance; }
+.playerSheet .shotChart p {
+  color: #d8e0ff;
+  font: 700 .87rem/1.2 var(--score);
+  padding: 5px 10px 8px;
+}
+@media (max-width: 480px) {
+  .playerSheet .shotChart summary { min-height: 44px; }
+  .playerSheet .scoutPlayer { min-height: 44px; }
+}
 @media (min-width: 960px) and (pointer: fine) and (hover: hover) {
   .inGame #arenaView {
     grid-template-columns: minmax(0, min(142dvh, 1280px)) clamp(292px, 24vw, 360px);
@@ -169,8 +252,10 @@
     overscroll-behavior: contain;
     scrollbar-width: thin;
     padding: clamp(12px, 1.1vw, 18px);
-    background: var(--paper);
-    border-top: 4px solid var(--accent);
+    background: #141c35;
+    border: 1px solid #324067;
+    border-radius: 14px;
+    scrollbar-color: #506193 transparent;
   }
   #finalPlayers .playerSheet {
     display: grid;
@@ -178,6 +263,6 @@
     align-items: start;
     gap: 10px 22px;
   }
-  #finalPlayers .sheetTeam { grid-row: 2; }
-  #finalPlayers .sheetSpanNote { grid-column: 1 / -1; }
+  #finalPlayers .shotChart { max-width: 415px; width: 100%; justify-self: center; }
+  #finalPlayers :is(.sheetSpanNote,.shotChart) { grid-column: 1 / -1; }
 }

@@ -1,5 +1,5 @@
 /* The visible target is projected over the basket in the court canvas. */
-#releaseStatus {
+#releaseStatus, #possessionStatus {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -7,3 +7,270 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The score strip owns both clocks. Secondary readouts can disappear during
+   a gather without moving the clocks or either side's touch targets. */
+.inGame #arenaView {
+  --hud: rgb(11 16 32 / 94%);
+  --hud-rule: #414e73;
+  --on-dark-muted: #bdc9e4;
+  --accent: #94aaff;
+  --court-panel: #222c50;
+  --paper: #f4f6ff;
+  --ink: #0b1020;
+  background: #0b1020;
+  color: var(--paper);
+}
+#stage.playing { box-shadow: none; }
+.playing .scoreWrap { gap: 3px; }
+.playing #modeLabel {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 6px 3px;
+  margin-bottom: -3px;
+  color: #d8dfff;
+  background: #222d52;
+  border-radius: 6px 6px 0 0;
+  font: 700 .76rem/1.15 var(--score);
+  letter-spacing: .06em;
+}
+.playing .scorebug, .playing .practiceHud {
+  box-shadow: 0 3px 12px #03081e48;
+  background: var(--hud);
+  border: 1px solid #a2b3f43b;
+  border-radius: 0 9px 9px 9px;
+}
+.playing .scorebug { white-space: nowrap; }
+.playing .scorebug > :is(span, strong) {
+  position: relative;
+  padding: 4px 6px;
+  font-variant-numeric: tabular-nums;
+}
+.playing :is(#homeTag,#homePts) { background: #94aaff; color: #0b1020; }
+.playing :is(#awayTag,#awayPts) { background: #242e50; color: #f4f6ff; }
+.playing .scorebug > span { padding-right: 0; font-size: 1rem; }
+.playing .scorebug > strong { font: italic 800 1.68rem/1 Broadcast, var(--score); padding-right: 12px; }
+.playing .scorebug > div { min-width: 46px; padding: 4px 7px; border-color: #a6b2e533; }
+.playing .scorebug > .shotclock { min-width: 38px; }
+.playing .scorebug b { font-size: 1.13rem; }
+.playing .scorebug small { font: 700 .66rem/1.1 var(--score); letter-spacing: .07em; }
+.playing .scorebug .clockUrgent { color: #ff986d; }
+#matchScore[data-possession="0"] #homePts::after,
+#matchScore[data-possession="1"] #awayPts::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  background: #ff783b;
+  box-shadow: 0 0 0 1px #0b1020;
+  border-radius: 50%;
+}
+.playing .chemHud {
+  order: 1;
+  border: 0;
+  background: rgb(11 16 32 / 88%);
+  padding: 4px 7px;
+}
+#matchScore #runLiveGoal:not([hidden]) {
+  display: block;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--hud);
+  color: #c9d3ff;
+  font: 700 .86rem/1.12 var(--score);
+  margin: 0;
+}
+.playing .chemTitle { font-size: .62rem; }
+.playing .chemTrack { height: 2px; margin-top: 2px; background: #526185; }
+.playing .chemTrack i { height: 2px; }
+.playing #chemHud:has(#homeChem[aria-valuenow="0"]):has(#awayChem[aria-valuenow="0"]) {
+  display: none;
+}
+.playing .courtTools { gap: 6px; }
+.playing .courtTools .mini {
+  color: var(--paper);
+  background: var(--hud);
+  border: 1px solid #a2b3f44d;
+  border-radius: 50%;
+  box-shadow: 0 3px 8px #03081e30;
+}
+.playing .courtTools .mini:active { background: var(--accent); color: var(--ink); }
+.playing .practiceHud {
+  padding: 0;
+  gap: 0;
+  border-radius: 10px;
+  max-width: calc(100% - 120px);
+}
+.playing .practiceTop { padding: 6px 10px; }
+.playing .practiceTop span { font: 700 .72rem/1 var(--score); color: #bbc8fc; }
+.playing .practiceTop b { font: 700 1.06rem/1.14 var(--score); white-space: nowrap; }
+.playing .practiceHud select {
+  min-width: 0;
+  background-color: #1e284a;
+  border-radius: 0 9px 9px 0;
+  font: 700 .94rem/1 var(--score);
+  color: #f4f6ff;
+}
+.playing .feedback {
+  order: 2;
+  padding: 6px 9px;
+  background: rgb(11 16 32 / 90%);
+  color: #eef2ff;
+  border-radius: 6px;
+  font: 600 .75rem/1.36 var(--display);
+  pointer-events: none;
+}
+.playing .feedback:is(.underPressure,.coachCue) {
+  font: 700 .96rem/1.1 var(--score);
+  color: #ffd3be;
+  border-left: 3px solid #ff783b;
+  border-radius: 0 6px 6px 0;
+}
+.playing .courtCall b { color: #f4f6ff; text-shadow: 2px 3px 0 #3a4897, 0 2px 12px #070b22; }
+.playing .courtCall[data-team="away"] b { text-shadow: 2px 3px 0 #41465c; }
+.playing .courtCall small, .playing #highlightLens {
+  font: 700 .84rem/1.1 var(--score);
+  color: #c4d0ff;
+  letter-spacing: .045em;
+}
+.playing .courtCall small { max-width: min(60vw, 20rem); text-wrap: balance; }
+.playing #highlightCaption { border-radius: 0 7px 7px 0; background: var(--hud); }
+@media (max-width: 480px) {
+  .playing #modeLabel { font-size: .67rem; }
+  .playing .scorebug > span { font-size: .91rem; }
+  .playing .scorebug > strong { font-size: 1.38rem; padding-left: 4px; padding-right: 11px; }
+  .playing .scorebug > div { min-width: 40px; padding: 3px 4px; }
+  .playing .scorebug > .shotclock { min-width: 34px; }
+  .playing .scorebug b { font-size: 1rem; }
+  .playing .practiceTop { padding-inline: 7px; }
+  .playing .practiceHud { max-width: calc(100% - 110px); }
+  .playing .practiceHud select { font-size: .86rem; }
+  .playing .scoreWrap:has(.feedback:not(:empty)) .chemHud { display: none; }
+}
+@media (max-width: 370px) {
+  .playing .practiceHud { max-width: calc(100% - 65px); }
+  .playing .courtTools { gap: 4px; }
+}
+/* A backcourt release sits near the top of a short court. Keep the small
+   training strip clear of the target until the shooter lets go. */
+@media (max-width: 760px) and (min-aspect-ratio: 1/2) {
+  .playing:has(#releaseStatus:not([hidden])) #practiceHud { visibility: hidden; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .playing #modeLabel, .playing .chemHud { display: none; }
+  .playing .scorebug { border-radius: 8px; }
+}
+
+/* Physical hit areas and the travel required for a full draw stay fixed. */
+#touchControls button {
+  color: #f4f6ff;
+  background: linear-gradient(#28345b, #1b2444);
+  border: 1px solid #4c5b87;
+  border-radius: 24px;
+  font-family: var(--score);
+  font-weight: 700;
+  font-style: normal;
+  text-transform: none;
+}
+#touchControls .shotGrip {
+  background: linear-gradient(150deg, #c3ceff, #94aaff 70%);
+  border-color: #ced8ff;
+  color: #0b1020;
+}
+#touchControls kbd {
+  display: inline-grid;
+  place-content: center;
+  min-width: 22px;
+  height: 22px;
+  color: var(--paper);
+  background: #0d142b;
+  border-color: #65729c;
+  border-radius: 6px;
+  font: 700 .88rem/1 var(--score);
+}
+#touchControls .shotGrip kbd { background: #17234c; color: #f4f6ff; border-color: transparent; }
+#touchControls button:is([data-held="true"],[data-key-held="true"],:active) {
+  color: #0b1020;
+  background: #c9d4ff;
+  box-shadow: inset 0 0 0 2px #f4f6ff;
+}
+#touchControls[data-release="ready"] .shotGrip {
+  background: #f4f6ff;
+  box-shadow: 0 0 0 3px #8394ff, 0 0 20px #94aaff99;
+}
+#touchControls:is([data-release="blocked"],[data-release="late"]) .shotGrip {
+  background: #ffab7c;
+  box-shadow: 0 0 0 2px #ff783b;
+}
+@media (pointer: coarse), (hover: none) {
+  #touchControls kbd { display: none; }
+  #touchControls .stick {
+    background: radial-gradient(circle, #131a3380 0 37%, #0b1020a6 38% 60%, #0e1638be 61%);
+    box-shadow: inset 0 0 0 3px #647ab457, 0 3px 10px #03081e4d;
+    border: 1px solid #e2e8ffab;
+  }
+  #stickKnob {
+    background: radial-gradient(circle at 35% 25%, #a8b7e6, #6a7db2 65%);
+    border-color: #ced8ff;
+    box-shadow: inset 0 -3px 3px #263c745c, 0 2px 8px #050d29b8;
+  }
+  #touchControls button, #touchControls #screenCall {
+    border-radius: 50%;
+    color: #f4f6ff;
+    background: radial-gradient(ellipse at 38% 15%, #293666f2, #10172de8 85%);
+    border: 1px solid #e2e8ffb8;
+    box-shadow: inset 0 0 0 3px #859cf42b, 0 4px 8px #050c2759;
+    font-size: clamp(1rem, 4vw, 1.13rem);
+  }
+  #touchControls #screenCall { font-size: .84rem; }
+  #touchControls #screenCall:is([data-held="true"],[data-phase="screen"],[data-phase="roll"]) {
+    background: #262f67;
+    border-color: #a6b7ff;
+    box-shadow: inset 0 0 0 3px #616ee3;
+  }
+  #touchControls .shotGrip {
+    background: radial-gradient(ellipse at 32% 12%, #dbe2ff, #96abff 64%, #7d92f7);
+    border: 2px solid #eef2ff;
+    color: #0b1020;
+    box-shadow: inset 0 0 0 3px #5968ca55, 0 4px 8px #050c2759;
+    font-size: clamp(1.06rem, 4.4vw, 1.24rem);
+  }
+  #touchControls[data-finish="finish"] #gripLabel { font-size: .97rem; }
+  #touchControls .ballGlyph { width: 16px; height: 16px; }
+  #touchControls .shotGrip:disabled { opacity: .58; }
+}
+
+/* Pause and the scoreboard use the same team order and color coding. */
+#modal .pauseSheet {
+  --rule: #334060;
+  --secondary: #bbc8e8;
+  color: #f4f6ff;
+}
+.pauseSheet .pauseHead p {
+  color: #bdc9ff;
+  font: 700 .9rem/1 var(--score);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.pauseSheet .pauseScore {
+  padding: 12px;
+  background: #0b1020;
+  border: 1px solid #333d64;
+  border-radius: 10px;
+}
+.pauseSheet .pauseScore > div { overflow-wrap: anywhere; }
+.pauseSheet .pauseScore strong { color: #94aaff; font: italic 800 2.6rem/1 Broadcast, var(--score); }
+.pauseSheet .pauseScore > div:nth-child(2) strong { color: #f4f6ff; }
+.pauseSheet .pauseScore > small { color: #dce3ff; }
+.pauseSheet .pauseLink, .pauseSheet .pauseLeave {
+  min-height: 46px;
+  padding: 7px 3px;
+  font: 700 1.13rem/1.1 var(--score);
+}
+.pauseSheet .pauseLink span { color: #94aaff; }
+.pauseSheet .pauseLeave { margin-top: 2px; color: #c1cce6; }
+.pauseSheet .pauseLeave:hover { color: #f4f6ff; }

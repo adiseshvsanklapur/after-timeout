@@ -2,13 +2,13 @@
   "id": "./",
   "name": "Rimwake",
   "short_name": "Rimwake",
-  "description": "Five-on-five basketball. Clear six courts in The Run, climb the leaderboard or lead a franchise.",
+  "description": "Five-on-five basketball. Win today’s comeback in 45 seconds or see how far you can shoot in Heat Check.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101419",
-  "theme_color": "#101419",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
   "categories": ["games", "sports"],
   "icons": [
     {
@@ -25,7 +25,7 @@
     }
   ],
   "shortcuts": [
-    { "name": "The Run", "url": "./?mode=run" },
+    { "name": "Heat Check", "url": "./?mode=heat" },
     { "name": "Player career", "url": "./?mode=player" },
     { "name": "Today's comeback", "short_name": "Daily comeback", "url": "./?clutch=today" },
     { "name": "Shootaround", "url": "./?mode=shootaround&spot=open" }

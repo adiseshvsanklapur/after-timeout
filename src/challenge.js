@@ -131,10 +131,10 @@ export function downloadScorecard({
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas drawing is unavailable.");
   const { ink, paper, accent, homeKit } = RIMWAKE;
-  const quiet = "#b6babd";
+  const quiet = "#bdc8ed";
   const date = utcDate(dateKey);
   const rule = (y) => {
-    ctx.fillStyle = "#44514f";
+    ctx.fillStyle = "#343f63";
     ctx.fillRect(62, y, 1076, 2);
   };
   const display = 'Broadcast, "Arial Narrow", Arial, sans-serif';
@@ -142,11 +142,24 @@ export function downloadScorecard({
 
   ctx.fillStyle = ink;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  drawWake(ctx, 90, 73, 78, accent);
-  ctx.save();
-  ctx.letterSpacing = "-3px";
-  displayText(ctx, "rimwake", 142, 88, 252, 56, 40, paper, "800", label);
-  ctx.restore();
+  // Reuse the decoded title art without delaying a mobile download gesture.
+  const art = (selector) => document.querySelector?.(selector);
+  const wordmark = art(".homeSelection h1 img");
+  const jumper = art(".jumper");
+  if (wordmark?.naturalWidth) {
+    ctx.drawImage(wordmark, 64, 25, 305, 81);
+  } else {
+    drawWake(ctx, 90, 73, 78, accent);
+    displayText(ctx, "RIMWAKE", 142, 88, 252, 56, 40, paper, "italic 800", display);
+  }
+  if (jumper?.naturalWidth) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(590, 0, 240, 235);
+    ctx.clip();
+    ctx.drawImage(jumper, 585, 8, 244, 254);
+    ctx.restore();
+  }
   ctx.save();
   ctx.textAlign = "right";
   displayText(ctx, date, 1136, 80, 290, 27, 24, quiet, "500", label);
@@ -154,10 +167,10 @@ export function downloadScorecard({
   rule(122);
 
   const mode = modeTitle.split(" · ")[0];
-  displayText(ctx, mode.toUpperCase(), 64, 198, 820, 58, 32, paper, "italic 800", display);
+  displayText(ctx, mode.toUpperCase(), 64, 198, 519, 58, 32, paper, "italic 800", display);
   ctx.save();
   ctx.textAlign = "right";
-  displayText(ctx, "FINAL", 1135, 193, 230, 29, 24, accent, "700", label);
+  displayText(ctx, "FINAL", 1135, 193, 230, 29, 24, "#ff975b", "700", label);
   ctx.restore();
 
   function row(team, points, side, y, won) {
@@ -186,7 +199,7 @@ export function downloadScorecard({
         "700",
         label,
       );
-      ctx.fillStyle = homeTeam ? "#4f5356" : "#c2c6c9";
+      ctx.fillStyle = homeTeam ? "#202b60" : "#bed0f7";
       ctx.fillRect(314, y + 155, 150, 9);
       ctx.fillStyle = trim;
       ctx.fillRect(314, y + 155, (150 * value) / 100, 9);

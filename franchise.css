@@ -1,22 +1,40 @@
-/* The franchise shares the title screen's colors and the court's scoreboard type. */
+/* Shared by the mode screens. Game overlays keep their own surface and contrast. */
+:where(.frontOffice, .playerRoom, .rivalsRoom, .runMap, .worldMenu) {
+  --hub-surface: #151b36;
+  --hub-line: #354263;
+  --hub-selected: #202d56;
+  --hub-action: #ff8149;
+  --hub-hover: #ff9b6c;
+  --hub-city:
+    linear-gradient(90deg, #10162d 25%, #10162dd9 43%, #10162d0a 78%),
+    linear-gradient(0deg, #0b1020b3, transparent 54%),
+    url("media/skyline.webp") right 51% / max(76%, 37rem) auto no-repeat,
+    var(--hub-surface);
+}
+@media (max-width: 680px) {
+  :where(.frontOffice, .playerRoom, .rivalsRoom, .runMap, .worldMenu) {
+    --hub-city:
+      linear-gradient(90deg, #10162df5, #10162dc9 47%, #10162d4d 93%),
+      linear-gradient(0deg, #0b1020c9, transparent 65%),
+      url("media/skyline.webp") 53% 52% / cover,
+      var(--hub-surface);
+  }
+}
+body:has(:is(.frontOffice, .playerRoom, .rivalsRoom, .runMap, #profileView):not([hidden])) {
+  background: radial-gradient(ellipse 67rem 32rem at 50% 0%, #151d3b, transparent), var(--ink);
+}
 .frontOffice,
 .playerRoom {
-  --career-bg: #101419;
-  --career-surface: #222629;
-  --career-line: #3d4144;
+  --career-surface: var(--hub-surface);
+  --career-line: var(--hub-line);
   --career-muted: var(--on-dark-muted);
   --career-light: var(--paper);
-  --career-accent: var(--accent, #94d7fa);
-  background: var(--career-bg);
+  --career-accent: var(--accent);
   color: var(--career-light);
   color-scheme: dark;
 }
-body:has(.frontOffice:not([hidden])),
-body:has(.playerRoom:not([hidden])) {
-  background: #101419;
-}
 .frontOffice {
-  max-width: 800px;
+  max-width: 900px;
   min-height: 100svh;
   padding: max(12px, env(safe-area-inset-top))
     max(clamp(16px, 4vw, 40px), env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
@@ -30,6 +48,18 @@ body:has(.playerRoom:not([hidden])) {
   align-items: center;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: clamp(10px, 2.5vw, 20px);
+}
+.officeHead:has(> div:only-child),
+.playerHeading:has(+ .playerForm) {
+  min-height: clamp(140px, 20vw, 205px);
+  padding: clamp(14px, 3.2vw, 32px);
+  background: var(--hub-city);
+  border-radius: 10px;
+  text-shadow: 0 2px 6px #0b1020a6;
+}
+.officeHead .officeNote,
+.playerRoom .playerHeading:has(+ .playerForm) .playerNote {
+  color: #e6ebff;
 }
 .officeKicker,
 .officeGroup {
@@ -92,32 +122,22 @@ body:has(.playerRoom:not([hidden])) {
   box-shadow: inset 0 -3px var(--career-accent);
 }
 .officeTabs button:hover {
-  background: #212528;
+  background: var(--hub-surface);
 }
 .officeSeason {
   display: grid;
   gap: 14px;
 }
 
-/* The playable matchup uses the same court, scoreboard type and white play key as Home. */
+/* One scenic surface per screen, behind the matchup or the onboarding title. */
 .matchPreview {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding: clamp(18px, 3.2vw, 32px);
-  background: #18232b;
-  border: 1px solid #394651;
-  border-radius: 8px;
+  padding: clamp(18px, 3.5vw, 36px);
+  background: var(--hub-city);
+  border: 1px solid var(--career-line);
+  border-radius: 10px;
 }
-.matchPreview::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: min(70%, 30rem);
-  pointer-events: none;
-  background: linear-gradient(90deg, #18232b, #18232bc4 35%, #10141945 82%),
-    linear-gradient(0deg, #10141988, transparent 50%), url("media/locker-court.webp") center 55% / cover;
+.matchPreview > :not(button) {
+  text-shadow: 0 2px 6px #0b1020a6;
 }
 .fixtureTeams h2,
 .fixtureOutcome {
@@ -132,13 +152,13 @@ body:has(.playerRoom:not([hidden])) {
 .fixtureTeams small {
   display: block;
   font: 700 .82rem/1 var(--score);
-  color: #bdcfda;
+  color: #dce4ff;
   margin-block-end: 5px;
 }
 .officeFixture .officeNote {
   position: relative;
   max-width: 72%;
-  color: #d4dfe6;
+  color: #e6ebff;
   margin: 0;
 }
 .officeFixture > .officePlay { margin-block-start: 15px; }
@@ -204,11 +224,11 @@ body:has(.playerRoom:not([hidden])) {
   font-size: 0.93rem;
 }
 .officePlayer[aria-expanded="true"] {
-  background: #313538;
+  background: var(--hub-selected);
 }
 @media (hover: hover) {
   .officePlayer:hover {
-    background: #313538;
+    background: var(--hub-selected);
   }
 }
 .officePlayer[aria-expanded="true"] {
@@ -275,7 +295,7 @@ body:has(.playerRoom:not([hidden])) {
   border-radius: 6px;
   padding: 5px 9px;
   color: var(--career-accent);
-  background: #313538;
+  background: var(--hub-selected);
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -306,7 +326,8 @@ body:has(.playerRoom:not([hidden])) {
   color: var(--career-accent);
 }
 .officeTable .yourTeam {
-  background: #313538;
+  background: var(--hub-selected);
+  box-shadow: inset 2px 0 var(--career-accent);
 }
 @media (max-width: 690px) {
   .officeSeason {
@@ -337,8 +358,9 @@ body:has(.playerRoom:not([hidden])) {
   padding: 1.07rem 0.25rem 0.3rem;
   align-content: center;
   justify-items: center;
-  color: #ebeff2;
-  background: linear-gradient(133deg, #94d7fa 0 13%, #4e5255 13% 49%, #414548 49% 90%, #94d7fa 90%);
+  color: var(--paper);
+  background: linear-gradient(133deg, var(--accent) 13%, #344995 13% 44%, #283778 44% 85%,
+    var(--hub-action) 85% 89%, var(--accent) 89%);
   clip-path: polygon(
     0 10%,
     25% 0,
@@ -397,8 +419,8 @@ body:has(.playerRoom:not([hidden])) {
   font: 700 .78rem/1 var(--score);
 }
 .seasonTrack li[data-result="W"] { border-color: var(--paper); color: var(--paper); }
-.seasonTrack li[data-result="L"] { border-color: #7e8a94; }
-.seasonTrack li[aria-current] { border-color: var(--career-accent); color: var(--career-accent); }
+.seasonTrack li[data-result="L"] { border-color: #7281a6; }
+.seasonTrack li[aria-current] { border-color: var(--hub-action); color: var(--hub-action); }
 .seasonCalendar,
 .combineCard {
   border-bottom: 1px solid var(--career-line);
@@ -500,7 +522,7 @@ body:has(.playerRoom:not([hidden])) {
   grid-area: scout;
   border: 1px solid var(--career-line);
   border-radius: 12px;
-  background: linear-gradient(116deg, #363a3d, #212528);
+  background: linear-gradient(116deg, #263562, var(--hub-surface));
   padding: clamp(16px, 4vw, 32px);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -563,13 +585,18 @@ body:has(.playerRoom:not([hidden])) {
   min-width: 0;
   min-height: 44px;
   margin: 0;
-  border: 1px solid #5b5f62;
+  border: 1px solid #54658c;
   border-radius: 6px;
-  background: #272b2e;
+  background: var(--hub-surface);
   color: var(--career-light);
 }
 .clubArrow {
   font: 700 1.6rem var(--score);
+  color: var(--career-accent);
+}
+.clubArrow:hover {
+  background: var(--hub-selected);
+  border-color: var(--career-accent);
 }
 .clubSelector select {
   font-size: 1rem;
@@ -622,12 +649,12 @@ body:has(.playerRoom:not([hidden])) {
 
 
 .careerNav { margin-bottom: clamp(14px, 2vw, 22px); flex-wrap: wrap; }
-.careerNav button { font: 650 .87rem/1.16 var(--display); }
+.careerNav button { font: 700 1.05rem/1.15 var(--score); }
 .careerTools {
   display: flex;
   align-items: center;
-  background: #151d24;
-  border: 1px solid #35424d;
+  background: var(--hub-surface);
+  border: 1px solid var(--hub-line);
   border-radius: 30px;
   overflow: hidden;
 }
@@ -639,7 +666,7 @@ body:has(.playerRoom:not([hidden])) {
   inset-inline-start: 0;
   width: 1px;
   height: 1em;
-  background: #47545e;
+  background: #54658c;
 }
 .careerTools button:focus-visible { outline-offset: -3px; }
 .frontOffice .officePlay,
@@ -654,14 +681,18 @@ body:has(.playerRoom:not([hidden])) {
   border: 0;
   border-radius: 7px;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--hub-action);
   font: 700 1.32rem/1.08 var(--score);
   text-align: left;
 }
 .frontOffice .officePlay::after,
-.playerRoom .playerAction::after { content: "▸" / ""; font: 700 1.1rem/1 var(--score); color: #345362; }
-.frontOffice .officePlay:hover,
-.playerRoom .playerAction:hover { background: #d9eefb; }
+.playerRoom .playerAction::after { content: "▸" / ""; font: 700 1.1rem/1 var(--score); color: currentColor; }
+@media (hover: hover) {
+  .frontOffice .officePlay:enabled:hover,
+  .playerRoom .playerAction:enabled:hover { background: var(--hub-hover); }
+}
+.frontOffice .officePlay:active,
+.playerRoom .playerAction:active { background: #f47039; }
 .appearanceStudio .playerAction::after { display: none; }
 .frontOffice .officeTabs button,
 .playerRoom .officeTabs button { font: 700 1.1rem/1 var(--score); }
@@ -678,7 +709,7 @@ body:has(.playerRoom:not([hidden])) {
 }
 .careerGoalHead h2 { margin: 0; font: 700 1.3rem/1.14 var(--score); }
 .careerGoalHead span { color: var(--career-muted); font-size: .79rem; font-variant-numeric: tabular-nums; }
-.careerGoal > p { margin: 4px 0 0; color: #d6e2ea; font-size: .9rem; line-height: 1.4; }
+.careerGoal > p { margin: 4px 0 0; color: #dce4ff; font-size: .9rem; line-height: 1.4; }
 @media (max-width: 620px) {
   .frontOffice .officePlay, .playerRoom .playerAction { width: 100%; }
   .careerNav { gap: 5px; }

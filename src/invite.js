@@ -88,7 +88,9 @@ export function compareFinish(score, target) {
 
 export function inviteUrl(dateKey, locationHref, score, difficulty) {
   let origin = new URL(locationHref);
-  if (origin.protocol === "file:")
+  if (["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname))
+    origin = new URL("https://rimwake.adivsanklapur.workers.dev/");
+  else if (origin.protocol === "file:")
     origin = new URL("https://adiseshvsanklapur.github.io/after-timeout/");
   origin.search = "";
   const url = new URL(challengeUrl(dateKey, origin.href));
