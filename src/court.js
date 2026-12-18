@@ -1,9 +1,10 @@
 import { drawWake, RIMWAKE } from "./mark.js";
 
-const LANE = "#6679d2";
-const INK = "#25263d";
+const LANE = "#364b99";
+const COPPER = "#ffa876";
+const INK = "#262037";
 const CHALK = RIMWAKE.paper;
-const LEDGE = "#171d3b";
+const LEDGE = "#10172f";
 const LATERAL_EXTENT = 9;
 const LENGTH_EXTENT = 16;
 const PX_PER_METRE = 64;
@@ -28,12 +29,12 @@ export function createCourtTexture() {
   c.beginPath();
   c.arc(0, 0, 1.8, 0, Math.PI * 2);
   c.fill();
-  c.strokeStyle = "#798afa";
+  c.strokeStyle = COPPER;
   c.lineWidth = .055;
   c.beginPath();
-  c.arc(0, 0, 1.59, 0, Math.PI * 2);
+  c.arc(0, 0, 1.66, 0, Math.PI * 2);
   c.stroke();
-  drawWake(c, 0, 0, 3.65, CHALK);
+  drawWake(c, 0, 0, 3.34, CHALK);
   for (const angle of [0, Math.PI]) {
     c.save();
     c.rotate(angle);
@@ -49,7 +50,7 @@ export function createCourtTexture() {
 // Draw the maple and its grain in metres. Staggered ends keep the direction
 // of play clear and the seeded grain stays still on camera cuts.
 function paintParquet(c) {
-  const maple = ["#d7af87", "#dbb68e", "#e1be97", "#e5c49c", "#dfb791", "#d5b089"];
+  const maple = ["#bb7952", "#c9885b", "#cc8656", "#d79765", "#c38057", "#c48158"];
   let state = 81;
   const random = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
   c.save();
@@ -89,26 +90,49 @@ function paintParquet(c) {
 function paintEnd(c) {
   // A lighter stain follows the exact short corner and arc from the rules.
   const angle = Math.acos(6.6 / 6.75);
-  c.fillStyle = "rgba(255,241,214,.25)";
+  c.fillStyle = "rgba(255,224,173,.49)";
   c.beginPath();
   c.moveTo(6.6, -14);
   c.arc(0, -12.4, 6.75, angle, Math.PI - angle);
   c.lineTo(-6.6, -14);
   c.fill();
 
+  // A fan of tapered inlays draws the eye toward midcourt. These low-
+  // contrast wood tones stay well below the contrast of every playing line.
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    c.beginPath();
+    c.rect(0, -5.6, 7.45, 5.6);
+    c.clip();
+    for (let i = 0; i < 3; i++) {
+      const shift = i * .52;
+      c.beginPath();
+      c.moveTo(1.45, -1.02);
+      c.bezierCurveTo(3.18, -1.17, 5.27, -1.45-shift, 7.5, -3.94-shift);
+      c.lineTo(7.5, -3.67-shift);
+      c.bezierCurveTo(5.33, -1.19-shift, 3.42, -.82, 1.45, -.95);
+      c.fillStyle = "#ffdbac3b";
+      c.fill();
+    }
+    c.restore();
+  }
+
   // A translucent wash in the key follows the natural boards below it.
   const paint = c.createLinearGradient(0, -14, 0, -8.2);
-  paint.addColorStop(0, "#344783");
+  paint.addColorStop(0, "#121c45");
   paint.addColorStop(.55, LANE);
-  paint.addColorStop(1, "#6377ce");
+  paint.addColorStop(1, "#4259a5");
   c.save();
-  c.globalAlpha = .92;
+  c.globalAlpha = .91;
   c.fillStyle = paint;
   // The separately projected side trim overlaps the texture by a handspan.
   c.fillRect(-2.36, -14, 4.72, 5.8);
   c.restore();
+  // A quiet engraving between the free-throw and restricted arcs.
+  drawWake(c, 0, -10.63, 1.44, "#c4cfff42");
   // Baseline apron. The interrupted stripes stay outside every official line.
-  c.fillStyle = RIMWAKE.accent;
+  c.fillStyle = COPPER;
   c.fillRect(-7.5, -14.16, 15, .08);
   c.fillStyle = LANE;
   c.fillRect(-7.5, -14.29, 15, .04);
@@ -125,7 +149,7 @@ function paintEnd(c) {
   c.save();
   c.transform(1, 0, -.32, 1, 4.2, -14.94);
   for (let i = 0; i < 8; i++) {
-    c.fillStyle = i < 3 ? RIMWAKE.accent : LANE;
+    c.fillStyle = i < 3 ? COPPER : LANE;
     c.fillRect(i * .32, -.31, .2, .62);
   }
   c.restore();
@@ -136,8 +160,8 @@ function paintEnd(c) {
 function varnish(c) {
   const sideLight = c.createLinearGradient(-9, 0, 9, 0);
   for (const [position, color] of [
-    [0, "#060b2499"], [.1, "#0c12312e"], [.31, "#fff3df14"], [.5, "#fff5e20a"],
-    [.69, "#fff3df14"], [.9, "#0c12312e"], [1, "#060b2499"],
+    [0, "#060b2499"], [.1, "#0c123144"], [.31, "#fff3df1a"], [.5, "#fff5e20a"],
+    [.69, "#fff3df18"], [.9, "#0c123144"], [1, "#060b2499"],
   ]) sideLight.addColorStop(position, color);
   c.fillStyle = sideLight;
   c.fillRect(-9, -16, 18, 32);
@@ -152,6 +176,24 @@ function varnish(c) {
       glow.addColorStop(1, "rgba(227,237,255,0)");
       c.fillStyle = glow;
       c.fillRect(-1.65, y - 1.65, 3.3, 3.3);
+    }
+    c.restore();
+  }
+  // Broken evening light in the two varnished wings. The long reflection
+  // changes shape naturally as it moves through the projection.
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, side);
+    const edge = c.createLinearGradient(1.8, 0, 6.3, 0);
+    edge.addColorStop(0, "#ffd1a300");
+    edge.addColorStop(.45, "#fff6d436");
+    edge.addColorStop(.72, "#ffe2b037");
+    edge.addColorStop(1, "#ffdc9900");
+    c.fillStyle = edge;
+    c.fillRect(1.8, -14, 4.5, 28);
+    for (let i = 0; i < 137; i++) {
+      c.fillStyle = i % 4 === 0 ? "#ffdca80d" : "#fffadc16";
+      c.fillRect(2.4 + (i * 3.72) % 1.8, -14 + 28 * i / 137, .54 + (i * .346) % 1.34, .125);
     }
     c.restore();
   }
@@ -170,12 +212,12 @@ function varnish(c) {
 // edges gives the near and far ends the right thickness at any screen density.
 // The wood can stay a texture without introducing stair steps in the three arc.
 const paintLines = [];
-function line(color, z0, x0, z1, x1, width = .056) {
+function line(color, z0, x0, z1, x1, width = .056, guide = false) {
   const half = width * 0.5 / Math.hypot(z1 - z0, x1 - x0);
   const dz = (x1 - x0) * half;
   const dx = (z0 - z1) * half;
   paintLines.push({
-    color,
+    color, guide,
     points: [
       [z0 + dz, x0 + dx],
       [z1 + dz, x1 + dx],
@@ -184,18 +226,18 @@ function line(color, z0, x0, z1, x1, width = .056) {
     ],
   });
 }
-function arc(color, x, sign, radius, from, to) {
+function arc(color, x, sign, radius, from, to, width = .056, guide = false) {
   const steps = Math.ceil((to - from) * Math.sqrt(radius) * 10);
   const points = [];
   for (const side of [1, -1]) {
-    const r = radius + side * 0.028;
+    const r = radius + side * width * .5;
     for (let i = 0; i <= steps; i++) {
       const t = side === 1 ? i / steps : 1 - i / steps;
       const a = from + (to - from) * t;
       points.push([r * Math.cos(a), x + sign * r * Math.sin(a)]);
     }
   }
-  paintLines.push({ color, points });
+  paintLines.push({ color, guide, points });
 }
 for (const sign of [-1, 1]) {
   const hoop = sign * 12.4;
@@ -207,19 +249,27 @@ for (const sign of [-1, 1]) {
   // These longitudinal stripes sit in world space. Keeping them out of the
   // scanline texture preserves a sharp edge on steep wing approaches.
   line(LEDGE, sign * 7.76, -14, sign * 7.76, 14, .62);
-  line(RIMWAKE.accent, sign * 7.62, -14.16, sign * 7.62, 14.16, .08);
+  line(COPPER, sign * 7.62, -14.16, sign * 7.62, 14.16, .08);
   line(LANE, sign * 7.78, -14.29, sign * 7.78, 14.29, .04);
   line(INK, sign * 7.47, -13.97, sign * 7.47, 13.97);
   line(CHALK, -2.42, elbow, 2.42, elbow);
   for (const side of [-1, 1]) {
-    line("#394897", side * 2.365, baseline, side * 2.365, elbow, .22);
-    line("#9eafff", side * 2.25, baseline, side * 2.25, elbow, .035);
+    line("#182455", side * 2.365, baseline, side * 2.365, elbow, .22);
+    line(COPPER, side * 2.25, baseline, side * 2.25, elbow, .035);
     line(CHALK, side * 2.42, baseline, side * 2.42, elbow);
     line(INK, side * 6.6, baseline, side * 6.6, corner);
     for (const at of [9.15, 10.05, 10.95, 11.85])
       line(INK, side * 2.45, sign * at, side * 2.62, sign * at);
   }
   arc(INK, hoop, -sign, 6.75, a, Math.PI - a);
+  // Only Last Look possessions that require a three light the attacking arc.
+  // Both layers share the exact corner/arc endpoints of the regulation line.
+  if (sign === 1) {
+    for (const [ink, width] of [[INK, .144], ["#fff6c4", .078]]) {
+      arc(ink, hoop, -sign, 6.75, a, Math.PI - a, width, true);
+      for (const z of [-6.6, 6.6]) line(ink, z, baseline, z, corner, width, true);
+    }
+  }
   arc(CHALK, hoop, -sign, 1.24, 0, Math.PI);
   arc(INK, elbow, -sign, 1.8, 0, Math.PI);
   for (let distance = 0; distance < Math.PI * 1.8; distance += 0.4)
@@ -229,10 +279,11 @@ line(INK, -7.47, 0, -1.8, 0);
 line(INK, 1.8, 0, 7.47, 0);
 arc(CHALK, 0, 1, 1.8, 0, Math.PI * 2);
 
-export function drawCourtLines(ctx, project) {
+export function drawCourtLines(ctx, project, needThree = false) {
   // The visible floor ends well before the near plane. Clip ribbons that cross
   // it so a line behind the camera can never fold back onto the playing field.
-  for (const { color, points } of paintLines) {
+  for (const { color, guide, points } of paintLines) {
+    if (guide && !needThree) continue;
     ctx.beginPath();
     let [lastZ, lastX] = points.at(-1);
     let lastDepth = project(lastX, 0, lastZ).depth;

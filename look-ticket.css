@@ -1,0 +1,123 @@
+/* The Last Look receipt uses an overhead play diagram and one scoring stub. */
+.lookTicket {
+  --slip-blue: #adbcff;
+  --slip-orange: #ff8049;
+  --slip-muted: #bcc7ea;
+  --slip-line: #374369;
+  color: #fff7e7;
+  font: 700 1rem/1 var(--score);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  min-width: 0;
+  container-type: inline-size;
+}
+.lookTicket :is(ul,ol) { list-style: none; margin: 0; padding: 0; }
+.ticketPlay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(29%, 88px);
+  background: #1b2b59;
+  border: 1px solid #405284;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ticketPlay svg {
+  width: 100%;
+  min-width: 0;
+  height: clamp(138px, 50cqi, 224px);
+  display: block;
+  align-self: center;
+}
+.ticketRoute { color: var(--slip-orange); }
+.ticketGuest { color: var(--slip-blue); }
+.ticketStats {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  background: #121e3f;
+  border-left: 1px dashed #5f709f;
+  padding-inline: clamp(9px, 4cqi, 24px) 5px;
+  gap: 4px;
+}
+.lookTicket span, .ticketDay {
+  color: var(--slip-muted);
+  display: block;
+  font: 750 clamp(.61rem, 2.6cqi, .7rem)/1.16 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.ticketStats strong, .ticketWeek strong {
+  display: block;
+  font: italic 800 clamp(1.25rem, 7cqi, 2rem)/1 Broadcast, var(--score);
+  letter-spacing: -.02em;
+}
+.ticketStats small {
+  display: block;
+  margin-top: 3px;
+  font: 600 clamp(.64rem, 3.2cqi, .82rem)/1.12 var(--display);
+}
+.ticketCompare span { color: var(--slip-orange); }
+.ticketCompare + .ticketCompare span { color: var(--slip-blue); }
+.ticketCompare span::before {
+  content: "";
+  display: inline-block;
+  width: .64em;
+  height: .64em;
+  background: currentColor;
+  margin-right: .46em;
+  border-radius: 100%;
+}
+.ticketCompare + .ticketCompare span::before {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  transform: rotate(45deg);
+}
+.ticketGoals { padding: 12px 0; }
+.ticketGoals > div, .ticketGoals ul, .ticketWeek, .ticketWeek ol {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.ticketGoals strong { font: 700 clamp(.94rem, 4.4cqi, 1.2rem)/1 var(--score); }
+.ticketGoals ul { flex-wrap: wrap; margin-top: 7px; }
+.ticketGoals li {
+  color: var(--slip-muted);
+  font-size: clamp(.84rem, 4.1cqi, 1.1rem);
+  white-space: nowrap;
+}
+.ticketGoals i { margin-right: .2em; font: 600 .82em/1 var(--display); }
+.ticketGoals .ticketEarned { color: var(--slip-orange); }
+.ticketWeek {
+  border-top: 1px solid var(--slip-line);
+  padding-top: 10px;
+  gap: 6%;
+}
+.ticketWeek strong { font-size: 1.11rem; margin-top: 2px; }
+.ticketWeek ol { flex: 1; text-align: center; }
+.ticketDay b { display: block; margin-top: 3px; font: 800 .88rem/1.1 var(--display); }
+.ticketDay.won b { color: var(--slip-orange); }
+.ticketDay.played b { color: var(--slip-blue); }
+@container (max-width: 290px) {
+  .ticketGoals ul:has(li:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+  .ticketWeek { gap: 3%; }
+  .ticketDay { letter-spacing: 0; }
+}
+@media (max-height: 680px) {
+  .ticketPlay svg { height: clamp(118px, 39cqi, 166px); }
+  .ticketStats strong { font-size: 1.22rem; }
+  .ticketGoals { padding: 8px 0; }
+  .ticketWeek { padding-top: 7px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticketTrail {
+    stroke-dasharray: 1;
+    animation: ticketDraw .47s ease-out both;
+  }
+  .ticketCatch, .ticketBall { animation: ticketPop .26s .37s both; }
+  .ticketAim { animation: ticketPop .22s .55s both; }
+  .ticketMake { animation: ticketRing .5s .7s both; }
+  @keyframes ticketDraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes ticketPop { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes ticketRing { from { r: .3; opacity: 0; } 40% { opacity: 1; } to { r: 1.35; opacity: 0; } }
+}

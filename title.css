@@ -173,8 +173,6 @@ body:has(#cover:not([hidden])) {
   text-shadow: 0 2px 7px #0b102049;
 }
 .modeMain small { display: block; font: 600 .83rem/1.25 var(--display); color: #c3cfef; margin-top: 2px; }
-.modeMain #heatPersonal { font: 700 1rem/1.1 var(--score); color: #ffb38c; margin-top: 0; }
-#heatPersonal:empty { display: none; }
 .savedMode { padding-block: 9px; }
 .savedMode b { font-size: clamp(1.1rem,1.66vw,1.48rem); }
 .savedMode small { font-size: .77rem; }
@@ -210,16 +208,6 @@ body:has(#cover:not([hidden])) {
 }
 .homeFoot { position: absolute; inset: auto 0 max(3dvh, env(safe-area-inset-bottom)) 0; }
 .homeFoot button { color: #d7def6; }
-.homeFoot .todayBrief { text-align: right; gap: 12px; }
-.todayBrief b, .todayBrief small { display: block; }
-.todayBrief b { font: 700 1.27rem/1.16 var(--score); }
-.todayBrief small {
-  margin-bottom: 3px;
-  font: 700 .69rem/1.2 var(--display);
-  letter-spacing: .09em;
-  color: #c1caff;
-  text-transform: uppercase;
-}
 .todayBrief svg { color: #c0cafa; }
 @media (min-width: 1760px) and (min-aspect-ratio: 2/1) {
   .homeSelection { margin-left: 12vw; }
@@ -230,7 +218,6 @@ body:has(#cover:not([hidden])) {
   .featuredMode { padding-inline: 17px; }
   .featuredMode small { font-size: .74rem; }
   .modeMain b { font-size: 1.38rem; }
-  .modeMain #heatPersonal { font-size: .91rem; }
   .featuredMode b { font-size: 1.54rem; }
   .savedMode b { font-size: 1.1rem; }
 }
@@ -284,8 +271,6 @@ body:has(#cover:not([hidden])) {
   .homeFoot button { font-size: .94rem; white-space: nowrap; }
   .homeFoot .todayBrief { gap: 5px; min-width: 0; }
   .homeFoot svg { width: 18px; height: 18px; }
-  .todayBrief b { font-size: 1rem; }
-  .todayBrief small { font-size: .58rem; text-wrap: balance; letter-spacing: .05em; }
 }
 @media (max-height: 550px) and (orientation: landscape) {
   .cover { justify-content: flex-start; align-items: center; padding: 60px 0 45px; }
@@ -305,20 +290,17 @@ body:has(#cover:not([hidden])) {
   .featuredMode { min-height: 52px; justify-content: flex-start; padding-left: 15px; }
   .featuredMode small { font-size: .7rem; }
   .homeFoot { bottom: 2px; }
-  .homeFoot > *, .todayBrief b { font-size: 1rem; }
 }
 
 
 @media (max-width: 350px), (max-height: 400px) and (max-width: 715px) {
   .modeMain { gap: 8px; padding-inline: 8px; }
   .modeMain b { font-size: 1.2rem; }
-  .modeMain #heatPersonal { font-size: .86rem; }
   .featuredMode b { font-size: 1.36rem; }
   .savedMode b { font-size: 1.03rem; }
   .featuredMode small, .savedMode small { font-size: .69rem; }
   .homeFoot { gap: 5px; }
   .homeFoot button svg { display: none; }
-  .todayBrief small { font-size: .55rem; }
 }
 @media (max-height: 620px) and (orientation: portrait) {
   .homeSelection h1 { width: min(80%, 36svh); margin-bottom: 6px; }
@@ -328,9 +310,8 @@ body:has(#cover:not([hidden])) {
 }
 @media (orientation: landscape) and (max-height: 550px) {
   .homeFoot > * { white-space: nowrap; }
-  .homeFoot .todayBrief small { white-space: normal; }
+  .homeFoot > * { font-size: 1rem; }
   .modeMain svg { width: 19px; height: 19px; }
-  .modeMain:has(#heatPersonal) small { font-size: .84rem; }
 }
 @media (max-width: 720px) and (orientation: landscape) and (max-height: 410px) {
   .homeSelection { width: 45vw; }

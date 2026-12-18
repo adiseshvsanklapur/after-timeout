@@ -1,14 +1,22 @@
 # Rimwake
 
-Down three. 45 seconds left. Your ball. Take over today’s fourth quarter, chase a personal best on the rooftop or build a career in a 30-city league. Play on a phone or with a keyboard.
+One possession to win. Find a way through today’s defense, send your route to a friend or build a career in a 30-city league. Play on a phone or with a keyboard.
 
-**[Play Rimwake](https://rimwake.adivsanklapur.workers.dev/play)** · [Heat Check](https://rimwake.adivsanklapur.workers.dev/play?mode=heat) · [Today’s matchup](https://rimwake.adivsanklapur.workers.dev/play?mode=comeback) · [Open Court](https://rimwake.adivsanklapur.workers.dev/play?mode=shootaround&spot=open) · [All modes](https://rimwake.adivsanklapur.workers.dev/play?mode=modes)
+**[Play Rimwake](https://rimwake.adivsanklapur.workers.dev/play)** · [Last Look](https://rimwake.adivsanklapur.workers.dev/play?mode=last-look) · [Heat Check](https://rimwake.adivsanklapur.workers.dev/play?mode=heat) · [Today’s matchup](https://rimwake.adivsanklapur.workers.dev/play?mode=comeback) · [Open Court](https://rimwake.adivsanklapur.workers.dev/play?mode=shootaround&spot=open) · [All modes](https://rimwake.adivsanklapur.workers.dev/play?mode=modes)
 
 ![Number 12 reaches for the rim above the city at sunset](media/cover.jpg)
 
+## Last Look
+
+Select **Play Last Look** on Home. The clock waits until you play. Down one, any basket wins. Down two, get behind the arc or find a teammate who is already there. Move, pass, screen or shoot with the regular controls. There is one shot per possession. A legal shot can land after the horn. Retry as often as you want. The result shows your actual route, first win, and a new way to solve the play.
+
+**Rewind & play** lets you scrub the actual possession at half or full speed. Take over from the last dribble before the selected moment. The pass, defender positions and remaining time stay intact. The clock waits again until you act. Each completed possession counts as another attempt, including a new finish after rewinding. Only the current play can be rewound.
+
+**This week’s plays** opens seven dated possessions, including preseason warmups in launch week. A new one starts at midnight UTC. Everyone plays the same set on Medium, independent of career perks and the default difficulty. A challenge link includes an anonymous route and finish for comparison after your attempt. It carries no ranked points. Your history is saved on this device by profile. See the [design review and playtest plan](LAST_LOOK.md).
+
 ## Daily Comeback
 
-Start directly from Home. Open the matchup in the corner for your best score, the day’s extra objective and seven days of stars. Everyone plays the same UTC fixture. Win and meet the basketball objective to earn a star for the day. At the buzzer, the changing lead, deciding play and next target tell the story of the game. **Share result** sends the same starting position, difficulty and a score to beat. Invite scores are for comparison. Ranked XP uses verified play.
+Select **Daily Comeback** on Home for your best score, the day’s extra objective and seven days of stars. Everyone plays the same UTC fixture. Win and meet the basketball objective to earn a star for the day. At the buzzer, the changing lead, deciding play and next target tell the story of the game. **Share result** sends the same starting position, difficulty and a score to beat. Invite scores are for comparison. Ranked XP uses verified play.
 
 ## Heat Check
 
@@ -22,7 +30,7 @@ The rooftop course always uses Medium. A personal best is saved for the current 
 
 A countdown marks the last five seconds of the shot clock and each quarter or overtime. The game clock takes priority when both are low. The horn sounds at zero. A shot already in the air still counts if it drops. Check **BLK** on the desktop stat sheet, under **Timeout → Player stats** or in the final box score.
 
-Every team game decided by **one to three points** ends with a scuffle, including overtime. The losing side shoves first, the winners push back and teammates step in. Select **Watch scuffle** on the result to replay it, even if automatic scenes are off. Wins by four or more get a teammate celebration. Tap **Results** or press Enter, Space or Escape to skip. Turn off **Postgame scenes** in game settings to go straight from the horn to the result. The game also honors reduced motion.
+Every full team game decided by **one to three points** ends with a scuffle, including overtime. The losing side shoves first, the winners push back and teammates step in. Select **Watch scuffle** on the result to replay it, even if automatic scenes are off. Wins by four or more get a teammate celebration. Tap **Results** or press Enter, Space or Escape to skip. Turn off **Postgame scenes** in game settings to go straight from the horn to the result. The game also honors reduced motion.
 
 ## Fourth-quarter campaign · The Run
 
@@ -107,7 +115,7 @@ Open **Timeout → Film Room** to scrub the current stretch of play or the three
 
 ## Game modes
 
-**All Modes** opens Shootaround, Heat Check, Quick Game, The Run, Player Career, Franchise, Daily Comeback and Daily Five. Campaign map and Signature book sit beneath those choices. A saved career or franchise gets a direct Continue action on Home. Open the trophy for standings, the speaker for sound and the gear for settings. On a keyboard, use Up or Down and Enter to pick a mode.
+**All Modes** groups the daily games and this week’s plays, Quick Game, The Run, Shootaround, Heat Check and both careers. Campaign map and Signature book sit beneath those choices. A saved career or franchise gets a direct Continue action on Home. Open the trophy for standings, the speaker for sound and the gear for settings. On a keyboard, use Up or Down and Enter to pick a mode.
 
 The daily matchup shows your personal target for the selected difficulty. After a win, try to improve your winning margin. After a loss, narrow the gap. Ranked finishes also earn Comeback XP from the team’s performance. Open each mode’s leaderboard to see the actual player ahead of you and the points needed to outscore them. A ranked player can share a snapshot of their standing. [Design critique, references and playtest plan](DESIGN_PLAN.md)
 
@@ -116,6 +124,7 @@ The daily matchup shows your personal target for the selected difficulty. After 
 | **The Run** | Clear six fourth-quarter courts per circuit. Earn up to three marks per court, then replay or advance. |
 | **Player career** | Create a named guard, choose a face, take nine combine attempts and sign with the club that drafts you. Play closing quarters as your guard. Play opens the next appearance. Select **Edit face** to change skin tone, hair or facial hair on your existing athlete. Progress shows Shooting, Finishing, Speed and Defense as current rating / potential, the exact ratings used on court, and your next upgrade. Each build can develop eight points in each rating. Career totals, ranks and the Signature book are available there. Your points, assists, rebounds and defensive plays earn XP. Each finished rep and appearance saves on this device. |
 | **Shootaround** | In Open Court, dribble to a spot, pull up for a jumper or drive to the rim for a layup or dunk. The ball comes back to you after each attempt. Use the mode selector for close jumpers, elbows, wing threes, backcourt heaves or rivalry dunks. Each session tracks makes and attempts. [Play Open Court](https://adiseshvsanklapur.github.io/after-timeout/?mode=shootaround&spot=open) |
+| **Last Look** | One possession from a set position. Pass, screen, finish and try a different ending with Rewind. |
 | **Daily comeback** | Start the fourth down 77–74 with 45 seconds left. Everyone playing that UTC date gets the same teams and starting seed. Your best margin is saved separately for each difficulty on this device. Choose **Share result** after the buzzer. Their link opens at the same difficulty, displays your score before tipoff, compares the two margins afterward, and lets them send back their own result. |
 | **Quick game** | Play solo against the CPU or head-to-head against a friend on a second device. **Matchup settings** selects the clubs, quarter length and difficulty. Tied games go to overtime. |
 | **Franchise** | In **Season**, play or resume the next fixture and expand the schedule to see your opponents. In **Roster**, swap starters and train individual players. **League** shows standings, the playoff bracket and past seasons. Eight city teams play for the title. A fixture in progress keeps its original difficulty when resumed. |

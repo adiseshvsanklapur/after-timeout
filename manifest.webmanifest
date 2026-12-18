@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Rimwake",
   "short_name": "Rimwake",
-  "description": "Five-on-five basketball. Win today’s comeback in 45 seconds or see how far you can shoot in Heat Check.",
+  "description": "One possession to win. Find a new five-on-five basketball play every day, share a route or build a career.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
@@ -25,6 +25,7 @@
     }
   ],
   "shortcuts": [
+    { "name": "Last Look", "url": "./?mode=last-look" },
     { "name": "Heat Check", "url": "./?mode=heat" },
     { "name": "Player career", "url": "./?mode=player" },
     { "name": "Today's comeback", "short_name": "Daily comeback", "url": "./?clutch=today" },

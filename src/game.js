@@ -109,6 +109,11 @@ import {
   LEGACY_CHECKPOINT_KEY,
   STEP,
 } from "./checkpoint.js";
+import { createLookReplay } from "./look-replay.js";
+import { mountRewind } from "./rewind.js";
+import { lastLookFixture, createLastLook } from "./last-look.js";
+import { createLookTrace, createLookBook, mountLookTicket, lookSlip } from "./look-ticket.js";
+import { edition, stakes, lookInvitation, lookPrompt, lookRecap, playbookRows } from "./playbook.js";
 
 const el = (id) => document.getElementById(id);
 const escapeHtml = (value) =>
@@ -208,6 +213,8 @@ let liveStats = null;
 let shotLog = null;
 let gameFilm = null;
 let comeback = null;
+let look = null;
+const lookBook = createLookBook(storage);
 let screen = "hub",
   accumulator = 0,
   lastFrame = 0,
@@ -337,7 +344,7 @@ const inputs = createInputs({
     const s = match?.state;
     return shotTiming(s?.players.find(p => p.id === s.controlled), mode);
   },
-  isActive: () => screen === "game" && !closing && match?.state.phase !== "final" && !modal.open && !document.hidden && !friend?.remotePaused,
+  isActive: () => screen === "game" && !closing && !look?.settled && match?.state.phase !== "final" && !modal.open && !document.hidden && !friend?.remotePaused,
   onPause: () => pause(),
   getPossession: () => match?.state.possession ?? 0,
 });
@@ -541,6 +548,8 @@ function showScreen(next) {
   lastCall = null;
   el("courtCall").hidden = true;
   document.body.classList.toggle("inGame", next === "game");
+  document.body.classList.toggle("inLook", next === "game" && !!look);
+  el("readPlay").hidden = next !== "game" || !look?.ready;
   document.querySelector(".mast").hidden = next !== "hub";
   updatePracticeControls();
   el("arenaView").hidden = !["hub", "game"].includes(next);
@@ -603,6 +612,7 @@ function hub(clearAddress = true) {
   tape = null;
   rankedMatch = null;
   practice = null;
+  look = null;
   // Home is an illustrated scene. Retire the previous simulation and its film.
   config = dailyFixture(undefined, TEAMS);
   match = gameFilm = finalState = null;
@@ -610,24 +620,23 @@ function hub(clearAddress = true) {
   showScreen("hub");
 }
 function updateHubCareers() {
-  const heatBest = heatStore.best(profile.publicProfile().id);
-  el("heatPersonal").classList.toggle("perfect", !!heatBest?.won && heatBest.misses === 0);
-  text(el("heatPersonal"), heatBest
-    ? (heatBest.won && !heatBest.misses ? "Perfect 6/6" : "Best " + heatScore(heatBest))
-    : "6 spots · 3 lives");
+  const fixture = lastLookFixture(utcToday());
+  const progress = lookBook.read(profile.publicProfile().id, fixture.dateKey);
+  const daysWon = progress.days.filter(day => day.wins).length;
+  text(el("currentEdition"), "Daily play " + edition(fixture));
+  text(el("playName"), fixture.title);
+  text(el("lookStart"), (progress.wins ? "Replay" : progress.attempts ? "Retry" : "Play") + " Last Look");
+  text(el("dailySituation"), lookPrompt(fixture, progress));
+  text(el("lookSeconds"), "0:0" + fixture.start.seconds);
+  el("lookSeconds").setAttribute("aria-label", fixture.start.seconds + " seconds left");
+  text(el("lookProgress"), daysWon ? daysWon + "/7" : "");
   renderHomeProfile(el("homeIdentity"), profile.identity());
   syncFranchise();
   const player = playerCareer.readSummary();
   const menu = el("hubModes");
   const choice = (mode) => menu.querySelector('[data-act="' + mode + '"]');
   const today = comebackHome();
-  const { home, away, start } = dailyFixture(today.day, TEAMS);
-  const goal = today.starred ? "★ Daily star earned" : "Bonus · " + today.objective;
-  text(el("dailyBonus"), goal);
-  text(el("todayMatch"), home.name + " vs " + away.name);
-  const firstPlay = "Down " + (start.awayScore - start.homeScore) + ". " + start.seconds + " seconds. Your ball.";
-  const best = today.best;
-  text(el("dailySituation"), best ? "Best " + best.home + "–" + best.away + " · " + nextMarginGoal(best) : firstPlay);
+  text(el("rankHint"), today.best ? "Best " + today.best.home + "–" + today.best.away : "Ranked · 45s");
   choice("franchise").hidden = !career;
   choice("player").hidden = !player;
   text(el("playerCardTitle"), player ? "Continue player career" : "Player career");
@@ -703,7 +712,7 @@ const runId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
-function startGame(game) {
+function startGame(game, target = null, prefix = []) {
   arena ??= createArena(el("arena"));
   if (game.type !== "friend") stopFriend();
   unlock();
@@ -715,14 +724,19 @@ function startGame(game) {
     ...fixtureAtmosphere(game),
     difficulty: normalizeDifficulty(saved ? saved.difficulty : (game.difficulty ?? difficulty)),
   };
-  if (!["practice", "rivals", "combine", "run", "heat"].includes(game.type))
+  if (!["practice", "rivals", "combine", "run", "heat", "lastLook"].includes(game.type))
     config.receiptId = (["career", "playerGame"].includes(game.type) ? game.id : null) ?? runId();
   if (game.type === "playerGame") {
     const xp = profile.read().xp;
     config.careerPerks = { gameWinner: xp >= 50, catchAndShoot: xp >= 150 };
     config.celebrationXP = xp;
   }
-  match = createMatch(config);
+  look = game.type === "lastLook" ? {
+    owner: profile.publicProfile().id, trace: createLookTrace(), ready: true, target, settled: null,
+    replay: createLookReplay(config), resumed: prefix.length > 0,
+  } : null;
+  match = look ? createLastLook(config) : createMatch(config);
+  look?.trace.capture(match.state);
   if (game.type === "friend" && friend.side === 1) {
     match = { state: viewForSide(match.state, 1) };
     config = { ...config, home: game.away, away: game.home };
@@ -752,18 +766,33 @@ function startGame(game) {
   lastEvent = match.state.lastEvent?.id ?? 0;
   shotLog = createShotLog(match.state.events);
   gameFilm = practice ? null : createGameFilm(match.state);
+  if (look && prefix.length) {
+    // A takeover inherits the real defense, clock and pass credit. Restore
+    // silently so only the new decision produces audio and live feedback.
+    for (const control of prefix) {
+      match.update(STEP, control);
+      captureLook(control);
+      gameFilm.capture(match.state);
+    }
+    lastEvent = match.state.lastEvent?.id ?? 0;
+  }
   audio.resetDribble();
-  feedbackText = practice
+  feedbackText = look ? "" : practice
     ? practiceTip()
     : game.type === "playerGame"
       ? "Use Call pass when a teammate has the ball."
-      : coarse.matches ? "Drag Shoot down. Lift when the ball enters the box." : "Hold K. Release when the ball enters the box.";
+      : !saved && ["quick", "daily", "career"].includes(game.type)
+        ? coarse.matches ? "Push the stick up to get closer first." : "Move toward the rim with W or ↑ first."
+        : coarse.matches ? "Drag Shoot down. Lift when the ball enters the box." : "Hold K. Release when the ball enters the box.";
   feedbackUntil = match.state.elapsed + (practice ? 7 : 4);
   showScreen("game");
   broadcast.begin(config, {motion: broadcastOn && !motion.matches, resumed: !!saved});
   syncBroadcast();
   drawRequested = true;
-  text(el("modeLabel"), config.label + " · " + difficultyName(config.difficulty));
+  text(el("modeLabel"), look
+    ? "Last Look " + edition(config) + " · " + stakes(config)
+    : config.label + " · " + difficultyName(config.difficulty));
+  if (look) showPlayCue();
   const courtGoal = el("runLiveGoal");
   courtGoal.hidden = game.type !== "run" && !comeback;
   if (comeback) text(courtGoal, comebackTask(config.dateKey).hud);
@@ -1132,6 +1161,157 @@ function openBook() {
       '<ul class="signatureList">' + guides.join("") + "</ul>",
   );
 }
+function openPlaybook() {
+  if (screen === "hub") replaceAddress(menuAddress("playbook"));
+  const today = utcToday();
+  const week = lookBook.read(profile.publicProfile().id, today);
+  const wins = week.days.filter(d => d.wins).length;
+  dialog(
+    '<h2>This week’s plays</h2><p class="weekGuide">Last Look · ' + wins +
+    ' of 7 won. A new play at midnight UTC.</p><nav class="weekRows" id="lookWeek" data-week-ending="' + today + '" aria-label="Play a date">' +
+    playbookRows(week) + '</nav>', () => {
+      for (const link of el("lookWeek").querySelectorAll("a[data-day]")) {
+        link.onclick = event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
+          event.preventDefault();
+          beginLook(link.dataset.day);
+        };
+      }
+    },
+  );
+}
+
+function beginLook(day = utcToday(), target = null, prefix = []) {
+  const address = menuAddress("last-look");
+  address.searchParams.set("day", day);
+  if (target?.dateKey === day) {
+    const play = new URL(location.href).searchParams.get("play");
+    if (play) address.searchParams.set("play", play);
+  }
+  replaceAddress(address);
+  startGame(lastLookFixture(day), target, prefix);
+}
+
+function captureLook(control) {
+  look.trace.capture(match.state);
+  look.replay.record(control, match.state);
+}
+
+function rewindLook() {
+  const { replay, target } = look;
+  const day = config.dateKey;
+  dialog('<h2>Rewind</h2><div id="rewind"></div>', () => {
+    mountRewind(el("rewind"), {
+      replay, config, motion,
+      onResume: controls => beginLook(day, target, controls),
+    });
+  });
+}
+
+function showPlayCue() {
+  const s = match.state;
+  const rim = shotMode(s.players.find(p => p.id === s.controlled)) === "dunk";
+  const tight = !look.resumed && config.start.formation.press;
+  const passOut = !look.resumed && config.title === "Kick Out";
+  const stepBack = !look.resumed && config.title === "Step Back";
+  let control;
+  if (tight) control = coarse.matches ? "Tap Screen or pass to the wing." : "Q sets a screen. J passes to a teammate.";
+  else if (stepBack) control = coarse.matches ? "Step back or flick Pass to the wing." : "Back up with S or aim a pass with WASD + J.";
+  else if (passOut) control = coarse.matches ? "Pass out for three. Pull Shoot down." : "Pass with J. Hold K and release in the box.";
+  else if (rim) control = coarse.matches ? "Swipe up to dunk or down for a layup." : "Hold K to lay it up or Shift + K to dunk.";
+  else control = coarse.matches ? "Pull Shoot down. Lift inside the box." : "Hold K. Release when the ball enters the box.";
+  const goal = lookBook.read(look.owner, config.dateKey);
+  if (!look.resumed && !look.target && !tight && goal.wins && !goal.styles.includes("Playmaker"))
+    control = coarse.matches ? "Flick Pass toward an open shooter." : "Aim with WASD and press J to pass.";
+  const title = look.resumed ? "Take over · " + stakes(config)
+    : tight ? "Guard up. Create some space."
+    : goal.wins && !look.target && !goal.styles.includes("Playmaker") ? "Can you win off a pass?"
+    : config.hint;
+  text(el("readTitle"), title);
+  text(el("readControl"), control);
+  text(el("readClock"), (look.target ? "Friend play · " : "") + "Clock waits for your first move");
+}
+
+function holdLastLook(now) {
+  const { state, result } = match;
+  if (!look.settled) {
+    inputs.clear();
+    accumulator = 0;
+    audio.resetDribble();
+    look.settled = { at: now, history: lookBook.record({ owner: look.owner, fixture: config, result }) };
+    drawHud();
+    el("touchControls").inert = el("liveHud").inert = true;
+    showHighlight(null);
+  }
+  const age = (now - look.settled.at) / 1000;
+  if (age >= (motion.matches ? 0.17 : result.won ? 1.12 : 0.74)) return finishLook();
+  arena.render(state, {
+    home: config.home, away: config.away, venue: config.venue, camera,
+    time: state.elapsed + age, reducedMotion: motion.matches,
+    lastLook: { ready: false, need: config.need, won: result.won },
+  });
+  requestDraw();
+}
+
+function finishedPlay() {
+  return { fixture: config, state: match.state, result: match.result,
+    trace: look.trace, history: look.settled.history, target: look.target };
+}
+
+function finishLook() {
+  const play = finishedPlay();
+  const { result, history } = play;
+  const [headline, advice] = lookRecap(result, shotLog.recent.at(-1), history);
+  const score = match.state.score;
+  const share = '<button data-act="lookShare" class="' + (result.won ? 'primary' : 'secondary') + '">Challenge a friend</button>';
+  const retry = '<button data-act="lookRetry" class="' + (result.won ? 'secondary' : 'primary') + '">Try again</button>';
+  el("touchControls").inert = el("liveHud").inert = false;
+  showScreen("results");
+  const view = el("resultsView");
+  view.dataset.mode = "lastLook";
+  view.innerHTML = `<nav class="lookNav">
+      <button data-act="hub"><span aria-hidden="true">‹</span> Home</button>
+      <b>Last Look ${edition(config)}</b>
+      <button data-act="playbook" aria-haspopup="dialog">This week <span aria-hidden="true">›</span></button>
+    </nav>
+    <div class="lookFinish" data-win="${result.won}">
+      <section class="lookVerdict">
+        <div class="lookKicker"><b>${escapeHtml(config.title)}</b> · Try ${history.attempts}</div>
+        <h1>${escapeHtml(headline)}</h1>
+        <div class="lookScore" aria-label="Your score ${score[0]}, opponent ${score[1]}">
+          <span>${escapeHtml(config.home.short)}</span> <b>${score[0]}</b><i>–</i><b>${score[1]}</b> <span>${escapeHtml(config.away.short)}</span>
+        </div>
+        <p>${escapeHtml(advice)}</p>
+      </section>
+      <div class="lookButtons">${result.won ? share + retry : retry + share}</div>
+      <div id="lookDiagram"></div>
+      <div class="lookMore">
+        <button data-act="rewind" aria-haspopup="dialog"><svg viewBox="0 0 24 18" width="19" height="16" aria-hidden="true"><path fill="currentColor" d="M1 9 12 1v16zm11 0L23 1v16z"/></svg>Rewind &amp; play</button>
+        ${result.won ? '<button data-act="startToday">Ranked Comeback ›</button>' : '<button data-act="practice">Shootaround ›</button>'}
+      </div>
+    </div>`;
+  const days = config.dateKey === utcToday() ? history.days : lookBook.read(look.owner, utcToday()).days;
+  mountLookTicket(el("lookDiagram"), { ...play, history: { ...history, days } });
+}
+
+async function shareLook() {
+  const challenge = look;
+  const slip = lookSlip({ ...finishedPlay(), url: location.href });
+  const result = await shareSlip(slip);
+  if (screen !== "results" || look !== challenge) return;
+  if (result.status === "copied") notify("Challenge copied. Your route appears after they play.");
+  if (result.status === "manual") {
+    dialog('<h2>Challenge a friend</h2><p>They’ll see your route after their attempt.</p>' +
+      '<textarea id="lookLink" aria-label="Result and link" rows="6" readonly></textarea>', () => {
+      const field = el("lookLink");
+      field.value = slip.text + "\n" + slip.url;
+      field.focus();
+      field.select();
+    });
+  }
+}
+
+
 function beginHeat(target = null) {
   if (!target) replaceAddress(menuAddress("heat"));
   practice = {
@@ -1179,6 +1359,12 @@ async function shareHeat() {
     });
   }
 }
+function practiceAddress(spot, mode) {
+  const url = menuAddress("shootaround");
+  url.searchParams.set("spot", spot);
+  if (mode !== difficulty) url.searchParams.set("difficulty", mode);
+  replaceAddress(url);
+}
 function beginPractice(spot = "open", mode = difficulty) {
   practice = {
     spot: Object.hasOwn(practiceSpots, spot) ? spot : "open",
@@ -1188,6 +1374,7 @@ function beginPractice(spot = "open", mode = difficulty) {
     feedback: "",
   };
   el("practiceSpot").value = practice.spot;
+  practiceAddress(practice.spot, mode);
   startGame({
     type: "practice",
     label: "Shootaround",
@@ -1247,6 +1434,8 @@ function quick(home, away, quarterSeconds) {
   startGame({ type: "quick", label: "Exhibition", seed: randomSeed(), home, away, quarterSeconds });
 }
 const modeSymbols = {
+  lastLook: "M2 12h4m12 0h4M12 2v4m0 12v4M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M10 12h4M12 10v4",
+  playbook: "M3 4h18v17H3ZM3 9h18M8 2v4m8-4v4M7 13h2m3 0h2m-7 4h2m3 0h2",
   practice: "M9 4h6M12 4v3M4 14a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 14l4-4M18 8l2-2",
   heat: "M8 21C1 18 4 11 7 8q-1 4 2 5c3-2 5-7 3-11 6 3 10 10 7 16a8 8 0 0 1-5 4c2-3 0-5-1-6 0 3-4 3-2 6Z",
   quick: "M2.5 12a9.5 9.5 0 1 0 19 0a9.5 9.5 0 1 0-19 0M5.3 5.3l13.4 13.4m-13.4 0L18.7 5.3M3 12a9 9 0 0 1 9 9M12 3a9 9 0 0 0 9 9",
@@ -1266,17 +1455,23 @@ function modesMenu() {
   const next = runFixture(runStore.next());
   const campaign = next.stage === 1 ? "Win six fourth quarters" :
     "Circuit " + next.circuit + " · Court " + next.court + " of " + CIRCUIT_SIZE;
+  const heatBest = heatStore.best(profile.publicProfile().id);
   replaceAddress(menuAddress("modes"));
   dialog(
     '<h2>All modes</h2><div class="modeChoices modeLibrary">' +
-      modeChoice("practice", "shootaround&amp;spot=open", "Shootaround", "Free play and shot drills") +
-      modeChoice("heat", "heat", "Heat Check", "Step back after each make") +
-      modeChoice("quick", "quick", "Quick Game", "Solo or against a friend") +
-      modeChoice("run", "run", "The Run", campaign) +
-      modeChoice("player", "player", "Player Career", el("prospectCardText").textContent) +
-      modeChoice("franchise", "franchise", "Franchise", career ? el("careerCardText").textContent : "Coach a city to the playoffs") +
+      '<h3>Daily games</h3>' +
+      modeChoice("lastLook", "last-look", "Last Look", "One possession to win") +
+      modeChoice("playbook", "playbook", "This week’s plays", "Replay the last seven days") +
       modeChoice("playToday", "comeback", "Daily Comeback", best ? nextMarginGoal(best) : "Down 3 with 45 seconds left") +
       modeChoice("rivals", "rivals", "Daily Five", "Five shots for precision") +
+      '<h3>On the court</h3>' +
+      modeChoice("quick", "quick", "Quick Game", "Solo or against a friend") +
+      modeChoice("run", "run", "The Run", campaign) +
+      modeChoice("practice", "shootaround&amp;spot=open", "Shootaround", "Free play and shot drills") +
+      modeChoice("heat", "heat", "Heat Check", heatBest ? "Best " + heatScore(heatBest) : "Six spots · Three lives") +
+      '<h3>Build a career</h3>' +
+      modeChoice("player", "player", "Player Career", el("prospectCardText").textContent) +
+      modeChoice("franchise", "franchise", "Franchise", career ? el("careerCardText").textContent : "Coach a city to the playoffs") +
       '</div><div class="sheetUtilities"><button data-act="runMap">Campaign map</button><button data-act="book">Signature book</button></div>',
   );
 }
@@ -1622,7 +1817,7 @@ function confirmFranchiseDeletion(selected) {
   ));
 }
 function gameSettings(onRestart, trigger) {
-  if (closing) return;
+  if (closing || (screen === "game" && look?.settled)) return;
   const selected = screen === "office" && onRestart ? career : null;
   const onCourt = screen === "game";
   if (onCourt) checkpoint();
@@ -1678,6 +1873,7 @@ function gameSettings(onRestart, trigger) {
           text(el("hubOdds"), releaseWindow[difficulty]);
           if (inPractice) {
             config.difficulty = match.state.difficulty = difficulty;
+            practiceAddress(practice.spot, difficulty);
             text(el("modeLabel"), config.label + " · " + difficultyName(difficulty));
           }
         };
@@ -1746,6 +1942,7 @@ function refreshControlGuide() {
     '</summary><dl class="guideRows">' + rows(advanced) + '</dl></details>';
 }
 const leaveActions = {
+  lastLook: "Return home",
   heat: "Leave Heat Check",
   career: "Save & return to franchise",
   playerGame: "Leave appearance",
@@ -1768,7 +1965,7 @@ function liveClock(seconds) {
 }
 
 function pause() {
-  if (screen !== "game" || modal.open || match?.state.phase === "final") return;
+  if (screen !== "game" || modal.open || look?.settled || match?.state.phase === "final") return;
   checkpoint();
   const s = match.state;
   const { type } = config;
@@ -1834,12 +2031,14 @@ function pause() {
       '<button class="primary pauseResume" data-act="resume">' +
       (practice?.result ? "See result" : practice ? "Resume session" : "Return to court") +
       "</button>" +
+      (look ? '<p class="runTimeoutGoal">' + escapeHtml(stakes(config)) + '. Everyone plays on Medium.</p>' : "") +
       (type === "run" ? '<p class="runTimeoutGoal"><b>Win to advance.</b> Bonus marks · ' + escapeHtml(config.objective) + ' · Win by ' + config.winMargin + '+.</p>' : "") +
       (bonus ? '<p class="runTimeoutGoal"><b>Come back and win.</b> Bonus star · ' +
         bonus.objective + ' · ' + bonus.progress + '</p>' : "") +
       link("matchStats", "Player stats & shot chart") +
       (gameFilm?.available ? link("film", "Film Room") : "") +
       link("settings", "Settings") +
+      (look && !look.ready ? '<button class="pauseLeave" data-act="lookRetry">Restart possession</button>' : '') +
       (type === "heat" && !practice.result && practice.attempts
         ? '<button class="pauseLeave" data-act="heatRetry">Start over</button>' : '') +
       '<button class="pauseLeave" data-act="quit">' +
@@ -1977,7 +2176,7 @@ function leaveDialog(target = "hub") {
     leaveCourt(target);
     return;
   }
-  if (type === "practice" || type === "rivals" || (type === "combine" && !lostCombineShot) ||
+  if (type === "lastLook" || type === "practice" || type === "rivals" || (type === "combine" && !lostCombineShot) ||
       (type === "heat" && (!practice.attempts || practice.result))) {
     leaveCourt(target);
     return;
@@ -2090,7 +2289,7 @@ function drawHud() {
   text(el("awayPts"), s.score[1]);
   text(el("clock"), liveClock(s.seconds));
   text(el("period"), periodName(s));
-  if (!practice) clocks.update(s);
+  if (!practice && !look?.ready) clocks.update(s);
   const score = el("matchScore");
   if (score.dataset.possession !== String(s.possession)) {
     score.dataset.possession = String(s.possession);
@@ -2685,6 +2884,7 @@ function frame(now) {
   lastFrame = now;
   if (!match || document.hidden || modal.open || screen !== "game") return;
   if (closing) return drawClosing(now);
+  if (look?.settled) return holdLastLook(now);
   if (match.state.phase === "final") {
     consumeEvents();
     return beginClosing(now);
@@ -2708,6 +2908,17 @@ function frame(now) {
         input.contest)
     )
       participated = true;
+    if (look?.ready) {
+      if (participated) {
+        look.ready = false;
+        el("readPlay").hidden = true;
+        // No time debt for studying the floor or the first cold render.
+        accumulator = STEP;
+      } else {
+        paintPassTrace(inputs.getPassGesture());
+        accumulator = 0;
+      }
+    }
     if (friend?.side === 1) {
       friend.guestSender.update(input, match.state, now);
       accumulator = 0;
@@ -2727,9 +2938,10 @@ function frame(now) {
       }
       match.update(STEP, control, remote);
       gameFilm?.capture(match.state);
+      if (look) captureLook(control);
       accumulator -= STEP;
       if (tape && tape.tick % 360 === 0) checkpoint();
-      if (match.state.phase === "final") break;
+      if (match.state.phase === "final" || (look && match.result)) break;
       if (
         input.pass ||
         input.action ||
@@ -2756,6 +2968,7 @@ function frame(now) {
     }
   }
   consumeEvents();
+  if (look && match.result) return holdLastLook(now);
   syncBroadcast();
   if (practice?.resetAt != null && match.state.elapsed >= practice.resetAt) {
     if (config.type === "heat" && practice.result) {
@@ -2775,7 +2988,7 @@ function frame(now) {
   }
   if (match.state.phase === "final") return beginClosing(now);
   if (friend?.side === 0 && now - friend.lastSnapshot >= 32) sendCourt(now);
-  if (drawRequested || match.state.shotPower != null || now - lastDraw >= 14) {
+  if (drawRequested || (!look?.ready && (match.state.shotPower != null || now - lastDraw >= 14))) {
     const releaseTarget = drawHud();
     const highlight = visibleHighlight(match.state, match.state.elapsed);
     showHighlight(highlight);
@@ -2786,9 +2999,10 @@ function frame(now) {
       home: config.home,
       away: config.away,
       venue: config.venue,
+      lastLook: look ? { ready: look.ready, need: config.need, won: null } : null,
       clearedShots: config.type === "heat" ? shotLog.recent : null,
       time: match.state.elapsed,
-      floorContact: audio.syncDribble(match.state),
+      floorContact: !look?.ready && audio.syncDribble(match.state),
       camera,
       reducedMotion: motion.matches,
     });
@@ -2798,6 +3012,11 @@ function frame(now) {
   requestDraw();
 }
 const actions = {
+  lastLook: () => beginLook(),
+  playbook: () => childDialog(openPlaybook),
+  lookRetry: () => beginLook(config.dateKey, look.target),
+  lookShare: shareLook,
+  rewind: rewindLook,
   heat: () => beginHeat(),
   heatRetry: () => beginHeat(practice.target),
   heatShare: shareHeat,
@@ -2918,6 +3137,7 @@ el("practiceSpot").addEventListener("change", () => {
   if (config?.type === "practice") {
     practice.feedback = "";
     respot(el("practiceSpot").value);
+    practiceAddress(practice.spot, config.difficulty);
     el("arena").focus({ preventScroll: true });
   }
 });
@@ -2941,7 +3161,7 @@ document.addEventListener("click", (event) => {
     if (screen === "hub" && !modal.open && b.closest(".cover, .mast")) homeEntry = b;
     if (screen === "hub" && sound && b.dataset.act !== "sound") {
       unlock();
-      audio.menu(b.dataset.act === "startToday" || b.dataset.act === "heat");
+      audio.menu(b.dataset.act === "lastLook" || b.dataset.act === "startToday" || b.dataset.act === "heat");
     }
     actions[b.dataset.act]?.();
   }
@@ -2980,14 +3200,18 @@ function refreshDatedMenus() {
     config = dailyFixture(undefined, TEAMS);
     updateHubCareers();
   }
-  if (modal.open) return;
+  if (modal.open) {
+    if (el("lookWeek") && el("lookWeek").dataset.weekEnding !== utcToday()) openPlaybook();
+    return;
+  }
   if (screen === "rivals" && el("rivalsView").dataset.renderDay !== utcToday()) {
     if (rivalsFollowToday && !readRivalsRound(rivalsDay)?.shots.length) selectRivalsDay();
     else renderRivals();
   }
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && closing) revealResults();
+  if (document.hidden && screen === "game" && look?.settled) finishLook();
+  else if (document.hidden && closing) revealResults();
   else if (document.hidden && screen === "game") pause();
   else {
     refreshDatedMenus();
@@ -3015,7 +3239,10 @@ window.addEventListener("online", () => {
   profileMenu?.loadBoard();
 });
 window.addEventListener("offline", () => profileMenu?.loadBoard());
-coarse.addEventListener("change", refreshPreferences);
+coarse.addEventListener("change", () => {
+  if (screen === "game" && look?.ready) showPlayCue();
+  refreshPreferences();
+});
 document.addEventListener("fullscreenchange", refreshPreferences);
 window.addEventListener("resize", () => {
   drawRequested = true;
@@ -3034,6 +3261,11 @@ motion.addEventListener("change", () => {
   requestDraw();
 });
 window.addEventListener("storage", (event) => {
+  if (el("lookWeek") && (!event.key || event.key.startsWith("rimwake.last-look.v1."))) {
+    const selectedDay = document.activeElement?.dataset?.day;
+    openPlaybook();
+    if (selectedDay) el("lookWeek").querySelector('[data-day="' + selectedDay + '"]')?.focus();
+  }
   const franchiseChange = !event.key || FRANCHISE_SAVE_KEYS.includes(event.key);
   if (franchiseChange && career && career.seed !== sessionOnlySeed && franchiseWasDeleted(storage)) {
     career = null;
@@ -3068,7 +3300,7 @@ window.addEventListener("storage", (event) => {
   if (event.key === PLAYER_CAREER_KEY && screen === "player") playerCareer.refresh();
   if (screen === "hub" && (event.key === PLAYER_CAREER_KEY || event.key === dailyLogKey ||
       event.key?.startsWith("rimwake.attendance.v1.comeback.") ||
-      event.key?.startsWith(HEAT_PREFIX) || event.key?.startsWith(PROFILE_PREFIX) || franchiseChange)) {
+      event.key?.startsWith("rimwake.last-look.v1.") || event.key?.startsWith(HEAT_PREFIX) || event.key?.startsWith(PROFILE_PREFIX) || franchiseChange)) {
     updateHubCareers();
   }
   if (
@@ -3106,7 +3338,12 @@ else if (location.hash.startsWith("#friend=")) {
   if (!offer)
     text(el("friendStatus"), "This invite is incomplete. Paste the full link from the host.");
 } else if (linkedDate) clutch(linkedDate === "today" ? undefined : linkedDate, true);
-else if (route.get("mode") === "heat") {
+else if (route.get("mode") === "playbook") openPlaybook();
+else if (route.get("mode") === "last-look") {
+  const { day, target, warning } = lookInvitation(route, utcToday());
+  beginLook(day, target);
+  if (warning) notify(warning);
+} else if (route.get("mode") === "heat") {
   const target = readHeatTarget(route);
   beginHeat(target);
   if (route.has("beat") && !target) notify("Couldn’t read that score. Starting a fresh Heat Check.");

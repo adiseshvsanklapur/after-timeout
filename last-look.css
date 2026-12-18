@@ -1,0 +1,380 @@
+/* The daily cover uses one date line, one scoreboard and a short menu. */
+.cover { --flame: #ff986c; }
+.rooftop::after {
+  background: linear-gradient(0deg,#06091dde,transparent 16%,transparent 76%,#070a20bc),
+    linear-gradient(90deg,#090d25bf,#11163d42 33%,transparent 56%);
+}
+.homeSelection { width: clamp(345px,37vw,610px); }
+@media (min-aspect-ratio: 1.01/1) and (min-height: 551px) {
+  .takeoff { left: 70%; width: min(96dvh,60vw); }
+  #hubModes .modeMain:not(.featuredMode) { margin-right: 6%; }
+}
+.homeSelection h1 { margin-bottom: clamp(18px,3.5svh,42px); }
+.modeMenu { width: min(92%,456px); container-type: inline-size; }
+.lookEdition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 6px;
+  margin-bottom: 11px;
+  color: #f4f6ff;
+  font: 700 clamp(.84rem,1.3vw,1.06rem)/1.2 var(--score);
+  text-transform: uppercase;
+  letter-spacing: .085em;
+  text-shadow: 0 2px 6px #0b1020;
+}
+.lookEdition b { color: #ffc19e; font-weight: 700; }
+.lookEdition::after {
+  order: 1;
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #b6befc66;
+}
+.lookEdition span { order: 2; }
+#hubModes .featuredMode {
+  background: none;
+  justify-content: start;
+  padding: 13px 18px;
+  gap: 13px;
+  margin-inline: 5px;
+  margin-bottom: 12px;
+}
+#hubModes .featuredMode::before {
+  border-radius: 5px;
+  background: linear-gradient(105deg,#ffa466,#ff8144 68%,#ff773a);
+  box-shadow: inset 0 2px #ffcf93,0 4px #a5472b,0 8px 22px #080b2261;
+}
+#hubModes .featuredMode:is(:hover,:focus-visible)::before { background: #ffac6d; }
+#hubModes .featuredMode svg { width: 24px; height: 24px; }
+#lookStart { font-size: clamp(1.38rem,7.26cqi,2.2rem); white-space: nowrap; line-height: .98; letter-spacing: -.018em; }
+#dailySituation { font: 700 clamp(.94rem,1.17vw,1.13rem)/1.2 var(--score); color: #291e2a; margin-top: 5px; }
+#lookSeconds {
+  font: italic 800 clamp(2.1rem,3.2vw,3rem)/1 Broadcast,var(--score);
+  margin-left: auto;
+  padding: 3px 3px 5px 14px;
+  border-left: 2px dotted #682d3466;
+  letter-spacing: -.02em;
+}
+#rankHint {
+  white-space: nowrap;
+  font: 700 clamp(.8rem,3.75cqi,.97rem)/1 var(--score);
+  letter-spacing: .025em;
+  color: #d2d9ff;
+  margin-left: auto;
+}
+#hubModes [data-act="playToday"]::after { margin-left: 0; }
+#hubModes .modeMain:not(.featuredMode) { min-height: clamp(48px,7svh,67px); }
+#hubModes .modeMain:not(.featuredMode) svg { color: #b3c1ff; }
+.homeFoot .todayBrief { gap: 9px; }
+.homeFoot .todayBrief > span { display: inline-block; }
+.homeFoot .todayBrief > #lookProgress { color: #ffb58d; }
+#lookProgress:empty { display: none !important; }
+#modalBody .modeLibrary h3 {
+  grid-column: 1 / -1;
+  margin: 14px 0 3px;
+  color: #ffab7e;
+  text-transform: uppercase;
+  letter-spacing: .11em;
+  font: 700 .94rem/1.1 var(--score);
+}
+#modalBody .modeLibrary h3:first-child { margin-top: 0; }
+#modalBody .modeLibrary a { min-height: 70px; padding-block: 9px; }
+#modal:has(.weekRows) { width: min(92vw,460px); background: linear-gradient(145deg,#1d2c55,#0c122a 75%); }
+.weekRows { display: grid; gap: 0; clear: both; padding: 0; margin: 12px 0 0; }
+#modalBody .weekGuide { color: #c2ceef; margin: 8px 0; }
+.playRow {
+  display: grid;
+  grid-template-columns: 3.25rem 1fr auto;
+  text-decoration: none;
+  border-top: 1px solid #485783;
+  color: #f4f6ff;
+  padding: 8px 4px;
+  min-height: clamp(52px,8dvh,78px);
+  gap: 3px 12px;
+  text-align: left;
+  align-content: center;
+}
+.playRow:hover, .playRow:focus-visible { background: #879aff26; }
+.playRow span, .playRow strong { grid-row: 1/3; align-self: center; font: 700 1rem/1 var(--score); color: #b9c9ff; }
+.playRow strong { grid-column: 3; }
+.playRow[aria-current] span,.playRow .won { color: #ffad80; }
+.playRow b { font: italic 800 1.34rem/1 Broadcast,var(--score); text-transform: uppercase; }
+.playRow small { color: #b5c2e3; font-size: .77rem; grid-column: 2; }
+.inLook #matchScore :is(.shotclock,.chemHud) { display: none; }
+.inLook .playing #modeLabel { color: #ffccae; background: #121a39; font-size: .84rem; }
+#readPlay {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 4%;
+  width: max-content;
+  max-width: 94%;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  transform: translateX(-50%);
+  padding: 11px 19px;
+  background: #0b1432f2;
+  color: white;
+  border-top: 3px solid #ff884a;
+  box-shadow: 0 8px 20px #08133639;
+  text-align: center;
+  pointer-events: none;
+}
+#readPlay b { font: italic 800 clamp(1.22rem,2.2vw,1.85rem)/1.02 Broadcast,var(--score); text-transform: uppercase; }
+#readPlay span { font: 700 1.08rem/1.2 var(--score); }
+#readPlay small { font: 650 .74rem/1.2 var(--display); color: #ffc09a; }
+#readPlay[hidden] { display: none; }
+body:has(#resultsView[data-mode="lastLook"]:not([hidden])) {
+  background: linear-gradient(115deg,#0a1027fa 15%,#10183cdc 70%,#182654d9),
+    url("media/skyline.webp") 85% center / cover fixed #090f25;
+}
+#resultsView[data-mode="lastLook"] {
+  max-width: 1080px;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  margin-inline: auto;
+  text-align: left;
+}
+.lookNav, .lookMore { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.lookNav { border-bottom: 1px solid #b1bfff38; padding: 7px 0; }
+.lookNav b { font: italic 800 1.4rem/1 Broadcast,var(--score); text-transform: uppercase; }
+.lookNav button, .lookMore button {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  padding: 0;
+  background: none;
+  color: #cbd5ff;
+  font: 700 1.2rem/1 var(--score);
+  border: 0;
+  min-height: 44px;
+}
+.lookNav button span { font-size: 1.5rem; margin-top: -3px; }
+.lookNav button:hover, .lookMore button:hover { color: #ffba92; }
+.lookFinish {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.08fr);
+  gap: 17px clamp(20px,5vw,84px);
+  align-items: center;
+  align-self: center;
+  padding-block: clamp(18px,5vh,44px);
+}
+#lookDiagram { grid-column: 2; grid-row: 1/4; min-width: 0; }
+.lookKicker {
+  font: 700 1.1rem/1.2 var(--score);
+  text-transform: uppercase;
+  letter-spacing: .095em;
+  color: #bdcbff;
+}
+.lookKicker b { font-weight: 700; }
+.lookFinish .lookVerdict h1 {
+  margin: 8px 0 16px;
+  text-align: left;
+  font: italic 800 clamp(3.9rem,7.3vw,6.72rem)/.88 Broadcast,var(--score);
+  text-transform: uppercase;
+  letter-spacing: -.024em;
+  overflow-wrap: anywhere;
+  color: #f4f6ff;
+}
+.lookFinish[data-win="true"] h1 { color: #ff9965; }
+.lookScore { display: flex; gap: 12px; align-items: center; font: 700 1.25rem/1 var(--score); color: #a9bcff; }
+.lookScore b { font: italic 800 2.45rem/1 Broadcast,var(--score); color: white; }
+.lookScore i { color: #798dbd; font-style: normal; }
+.lookVerdict p { font: 600 1.01rem/1.45 var(--display); color: #e0e5ff; margin: 15px 0 0; }
+.lookButtons { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+#resultsView .lookButtons button { min-height: 54px; border-radius: 7px; font: 700 1.28rem/1.05 var(--score); padding: 8px; }
+#resultsView .lookButtons .secondary { background: #243263; border: 1px solid #697cb5; color: white; }
+#resultsView .lookButtons .secondary:hover { background: #364981; }
+#lookLink { width: 100%; padding: 10px; }
+@media (prefers-reduced-motion:no-preference) {
+  .lookVerdict { animation: titleIn .3s ease-out; }
+  #readPlay { animation: readIn .22s ease-out; }
+  @keyframes readIn { from { opacity: 0; translate: 0 6px; } }
+}
+@media (max-width: 880px) {
+  .lookFinish { column-gap: 24px; }
+  #resultsView .lookButtons button { font-size: 1.13rem; }
+}
+@media (max-width: 740px) {
+  #resultsView[data-mode="lastLook"] { max-width: 500px; padding-inline: max(15px,env(safe-area-inset-left)) max(15px,env(safe-area-inset-right)); }
+  .lookFinish { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 17px 0 0; }
+  .lookVerdict { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px; }
+  .lookKicker, .lookVerdict p { grid-column: 1/-1; }
+  .lookKicker { font-size: .94rem; }
+  .lookVerdict p { margin: 0; font-size: .9rem; line-height: 1.28; }
+  .lookFinish .lookVerdict h1 { margin: 3px 0; font-size: clamp(2.36rem,10.8vw,3.3rem); }
+  .lookScore { display: grid; grid-template-columns: auto auto; gap: 1px 7px; font-size: .96rem; }
+  .lookScore i { display: none; }
+  .lookScore b { font-size: 1.48rem; }
+  .lookScore span:last-child { grid-row: 2; grid-column: 1; }
+  .lookNav { padding: 1px 0; }
+  .lookNav b { font-size: 1.16rem; }
+  .lookNav button, .lookMore button { font-size: 1rem; gap: 4px; }
+  #lookDiagram { grid-column: 1; grid-row: auto; }
+  #resultsView .lookButtons button { min-height: 46px; }
+  .lookMore { margin-top: -5px; }
+}
+@media (max-width: 705px) and (min-height: 551px), (max-aspect-ratio: 1/1) {
+  .homeSelection { width: min(calc(100% - 44px), 425px); }
+  .homeSelection h1 { margin-bottom: clamp(12px,1.96svh,22px); }
+  .modeMenu { width: 100%; }
+  .rooftop::after { background: linear-gradient(#060c22cc,transparent 23%,transparent 60%,#090e22 98%); }
+  #hubModes .featuredMode { padding: 10px 14px; gap: 9px; margin-bottom: 8px; }
+  #lookStart { font-size: clamp(1.42rem,7.45cqi,1.96rem); }
+  #lookSeconds { font-size: clamp(1.73rem,7.8vw,2.18rem); padding-left: 10px; }
+  #hubModes .modeMain:not(.featuredMode) { min-height: clamp(44px,6.16svh,63px); }
+  .lookEdition { margin-bottom: 8px; font-size: .84rem; }
+  .homeFoot .todayBrief { font-size: 1rem; gap: 5px; }
+}
+@media (max-width: 590px) {
+  #modalBody .modeLibrary a { min-height: 52px; padding-block: 6px; }
+  #modalBody .modeLibrary h3 { margin: 9px 0 1px; font-size: .83rem; }
+  #readPlay { bottom: 5%; gap: 4px; padding: 9px 10px; }
+  #readPlay b { font-size: 1.18rem; }
+  #readPlay span { font-size: .96rem; }
+  #readPlay small { font-size: .68rem; }
+}
+@media (pointer:coarse), (hover:none) {
+  #readPlay {
+    top: calc(max(8px,env(safe-area-inset-top)) + 65px);
+    bottom: auto;
+    gap: 3px;
+    padding: 8px 12px;
+    width: max-content;
+    max-width: min(92%,475px);
+    text-wrap: balance;
+    border-radius: 4px;
+  }
+}
+@media (max-height: 620px) {
+  .homeSelection h1 { margin-bottom: 7px; }
+  .lookEdition { margin-bottom: 6px; font-size: .77rem; }
+  #hubModes .featuredMode { padding-block: 7px; margin-bottom: 5px; }
+  #readPlay { padding: 5px 8px; gap: 2px; }
+}
+@media (max-height: 550px) and (orientation:landscape) {
+  .homeSelection { width: min(42vw,350px); }
+  .modeMenu { width: 100%; }
+  .rooftop::after { background: linear-gradient(90deg,#080c20ad,transparent 59%),linear-gradient(#0a0f2499,transparent 27%,transparent 76%,#0a0f24cd); }
+  #hubModes .modeMain:not(.featuredMode) { min-height: 40px; }
+  #hubModes .featuredMode { padding: 6px 12px; gap: 7px; }
+  #lookStart { font-size: clamp(1.1rem,7.1cqi,1.55rem); }
+  #lookSeconds { font-size: 1.6rem; padding-left: 7px; }
+  #dailySituation { font-size: .83rem; margin-top: 2px; }
+  #readPlay { top: auto; bottom: 3%; max-width: 44%; }
+  #readPlay b, #readPlay span { font-size: .94rem; }
+  #readPlay small { font-size: .68rem; }
+}
+@media (max-width: 359px), (max-height: 410px) and (orientation:landscape) {
+  #rankHint { font-size: .77rem; }
+  #hubModes .featuredMode svg { display: none; }
+  .homeFoot .todayBrief { font-size: .89rem; }
+  .homeFoot .todayBrief svg { display: none; }
+  .lookEdition { font-size: .73rem; }
+  .lookNav b { font-size: 1rem; }
+}
+@container (max-width: 360px) {
+  #hubModes .featuredMode { padding-inline: 12px; gap: 9px; }
+  #hubModes .modeMain:not(.featuredMode) { margin-right: 0; padding-inline: 10px; gap: 9px; }
+  #hubModes .modeMain:not(.featuredMode,.savedMode) b { font-size: clamp(1.07rem,6.15cqi,1.34rem); }
+  #lookSeconds { padding-left: 9px; font-size: 8.3cqi; }
+}
+@container (max-width: 310px) {
+  #hubModes .featuredMode svg { display: none; }
+  #rankHint { font-size: .78rem; }
+  #hubModes .modeMain:not(.featuredMode) { padding-inline: 7px; gap: 7px; }
+}
+@media (orientation:portrait) and (max-height:735px) {
+  .cover:has(.savedMode:not([hidden])) .homeSelection h1 { width: min(69%, 31svh); margin-bottom: 8px; }
+  .cover:has(.savedMode:not([hidden])) #hubModes .savedMode { padding-block: 3px; min-height: 44px; }
+}
+@media (orientation:landscape) and (max-height:550px) {
+  .cover:has(.savedMode:not([hidden])) .homeSelection h1 { width: min(83%, 42vh); }
+  .cover:has(.savedMode:not([hidden])) .homeSelection { width: 43%; }
+  .cover:has(.savedMode:not([hidden])) .rooftop { position: fixed; }
+}
+
+
+/* A compact read sits against the clock on short screens. Both thumbs, the
+   player and the target remain clear until a deliberate input starts play. */
+@media (orientation: portrait) and (max-height: 760px), (orientation: portrait) and (max-width: 360px) {
+  #readPlay {
+    inset: calc(max(8px,env(safe-area-inset-top)) + 56px) auto auto max(8px,env(safe-area-inset-left));
+    transform: none;
+    padding: 4px 8px;
+    text-align: left;
+    justify-items: start;
+    max-width: calc(100% - 75px);
+    border: 0;
+    border-left: 2px solid #ff995e;
+  }
+  #readPlay b { display: none; }
+  #readPlay span { font-size: .88rem; }
+  #readPlay small { font-size: .64rem; }
+}
+@media (max-height: 670px) and (orientation: landscape) {
+  #readPlay b { display: none; }
+  #readPlay { bottom: 2%; max-width: min(44%, 385px); }
+}
+@media (max-width: 380px) {
+  #modal:has(.weekRows) { padding-block: 10px 12px; }
+  #modal:has(.weekRows) h2 { font-size: 1.65rem; line-height: 44px; margin: 0; }
+  #modalBody .weekGuide { font-size: .83rem; margin: 0 0 4px; }
+  .weekRows { margin-top: 6px; }
+  .playRow { column-gap: 7px; padding-block: 6px; }
+}
+#modal:has(#rewind) { width: min(690px,94vw); padding: clamp(12px,2vw,23px); }
+#modal:has(#rewind) h2 { line-height: 44px; margin: 0 0 10px; }
+#rewind { clear: both; }
+.rewindPicture { position: relative; overflow: hidden; border-radius: 7px; }
+.rewindPicture canvas {
+  width: 100%;
+  height: clamp(172px, min(58dvh,95vw),510px);
+  display: block;
+}
+.rewindClock {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  color: #fdf9f2;
+  background: #10152df0;
+  padding: 4px 9px 6px;
+  font: italic 800 1.3rem/1 Broadcast, var(--score);
+  border-radius: 4px;
+}
+.rewindBar { display: flex; gap: 10px; align-items: center; padding-block: 6px; }
+.rewindBar input { flex: 1; min-width: 0; height: 36px; margin: 0; padding: 0; accent-color: #ff945d; cursor: pointer; }
+.rewindBar button {
+  padding: 0;
+  background: transparent;
+  color: #e1e8ff;
+  border: 0;
+  min-width: 48px;
+  min-height: 44px;
+  font: 700 1.18rem/1 var(--score);
+}
+#rewind p { font-size: .88rem; margin: 0 auto 12px; color: #bec9e9; text-align: center; text-wrap: balance; }
+#rewind .rewindTake { width: 100%; }
+@media (max-height: 500px) and (orientation: landscape) {
+  #rewind { display: grid; grid-template-columns: 1.45fr 1fr; align-items: center; gap: 6px 16px; }
+  .rewindPicture { grid-row: 1/4; }
+  #rewind p { font-size: .8rem; }
+  .rewindBar { gap: 3px; }
+  .rewindPicture canvas { height: max(195px,62dvh); }
+}
+@media (min-aspect-ratio: 1.01/1) and (min-height: 551px) and (max-height: 780px) {
+  .cover:has(.savedMode:not([hidden])) { padding-block: max(70px,env(safe-area-inset-top)) max(55px,env(safe-area-inset-bottom)); }
+  .cover:has(.savedMode:not([hidden])) .homeSelection { margin-block: 0; }
+  .cover:has(.savedMode:not([hidden])) .homeSelection h1 { width: min(94%, 52vh); margin-bottom: 12px; }
+  .cover:has(.savedMode:not([hidden])) #hubModes .modeMain:not(.featuredMode) { min-height: clamp(43px,6.2svh,52px); padding-block: 5px; }
+  .cover:has(.savedMode:not([hidden])) #hubModes .featuredMode { padding-block: 8px; min-height: 61px; margin-bottom: 8px; }
+  .cover:has(.savedMode:not([hidden])) .homeFoot { bottom: 5px; }
+}
+@media (min-height:551px) and (min-aspect-ratio: 1.01/1) and (max-width: 960px) {
+  .takeoff { left: 73.5%; width: min(90dvh,57vw); }
+  .homeSelection { margin-left: 5vw; }
+}

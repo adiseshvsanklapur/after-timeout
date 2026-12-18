@@ -6,13 +6,13 @@
     <meta name="theme-color" content="#0b1020" />
     <meta
       name="description"
-      content="Down three with 45 seconds left. Play today’s five-on-five basketball comeback, test your range in Heat Check, or build a career."
+      content="One possession to win. Take today’s Last Look, play five-on-five with a friend or build a career in Rimwake."
     />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Rimwake Basketball" />
     <meta
       property="og:description"
-      content="Down three. 45 seconds. Your ball. Play the same five-on-five basketball challenge as your friends, every day."
+      content="One shot to win. Play today’s defense, draw your route and challenge a friend to find a better way."
     />
     <meta
       property="og:image"
@@ -42,6 +42,8 @@
     <link rel="stylesheet" href="heat-check.css" />
     <link rel="stylesheet" href="daily-double.css" />
     <link rel="stylesheet" href="endgame.css" />
+    <link rel="stylesheet" href="last-look.css" />
+    <link rel="stylesheet" href="look-ticket.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -53,7 +55,7 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l4 4M4 20l5-1L21 7l-4-4L5 15Z"/></svg>
         </a>
         <nav aria-label="Player menu">
-          <a class="homeProfile" data-act="profile" href="?mode=leaderboard" aria-label="Leaderboard" title="Leaderboard">
+          <a class="homeProfile" data-act="profile" href="?mode=leaderboard" aria-label="Daily Comeback leaderboard" title="Daily Comeback leaderboard">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v4c0 5-2.5 9-6 9s-6-4-6-9ZM6 5H2c0 5 2 7 5.5 7M18 5h4c0 5-2 7-5.5 7M12 16v4m-4 1h8"/></svg>
             <span>Leaderboard</span>
           </a>
@@ -81,9 +83,11 @@
             <div class="homeSelection">
               <h1><img src="media/wordmark.webp" width="2055" height="546" alt="Rimwake" fetchpriority="high"></h1>
               <nav id="hubModes" class="modeMenu" aria-label="Game modes">
-                <a class="modeMain featuredMode" data-act="startToday" href="?mode=comeback">
-                  <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 3 25 14 5 25Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/></svg>
-                  <span><b>Daily Comeback</b><small id="dailySituation">Down 3. 45 seconds. Your ball.</small></span>
+                <div class="lookEdition"><b id="currentEdition">Daily play</b><span id="playName"></span></div>
+                <a class="modeMain featuredMode" data-act="lastLook" href="?mode=last-look">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3 21 12 5 21Z"/></svg>
+                  <span><b id="lookStart">Play Last Look</b><small id="dailySituation">One shot to win.</small></span>
+                  <strong id="lookSeconds" aria-label="Seconds left"></strong>
                 </a>
                 <a class="modeMain savedMode" data-act="franchise" href="?mode=franchise" hidden>
                   <span><b id="careerCardTitle">Continue Franchise</b><small id="careerCardText"></small></span>
@@ -91,9 +95,9 @@
                 <a class="modeMain savedMode" data-act="player" href="?mode=player" hidden>
                   <span><b id="playerCardTitle">Continue Player Career</b><small id="prospectCardText"></small></span>
                 </a>
-                <a class="modeMain" data-act="heat" href="?mode=heat">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21C1 18 4 11 7 8q-1 4 2 5c3-2 5-7 3-11 6 3 10 10 7 16a8 8 0 0 1-5 4c2-3 0-5-1-6 0 3-4 3-2 6Z"/></svg>
-                  <b>Heat Check</b><small id="heatPersonal"></small>
+                <a class="modeMain" data-act="playToday" href="?mode=comeback" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3.2 6.5 7.1 1-5.2 5 1.3 7-6.4-3.3-6.4 3.3 1.3-7-5.2-5 7.1-1Z"/></svg>
+                  <b>Daily Comeback</b><small id="rankHint">Ranked</small>
                 </a>
                 <a class="modeMain" data-act="quick" href="?mode=quick" aria-haspopup="dialog">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M5.3 5.3l13.4 13.4m-13.4 0L18.7 5.3M3 12a9 9 0 0 1 9 9M12 3a9 9 0 0 0 9 9"/></svg>
@@ -110,9 +114,9 @@
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6h6c3 0 5 1 6 7s-1 8-6 3H9c-5 5-7 3-6-3s3-7 6-7Z M8 9v4m-2-2h4M15 12h.2M17.5 10h.2"/></svg>
                 How to play
               </button>
-              <a href="?mode=comeback" data-act="playToday" class="todayBrief" aria-haspopup="dialog">
-                <span><small id="dailyBonus">Today’s matchup</small><b id="todayMatch"></b></span>
-                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.3"/></svg>
+              <a href="?mode=playbook" data-act="playbook" class="todayBrief" aria-haspopup="dialog">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM8 3v4m8-4v4M3 10h18m-14 4h1m3 0h1m3 0h1M7 17h1m3 0h1"/></svg>
+                <span>This week’s plays</span><span id="lookProgress"></span>
               </a>
             </div>
           </div>
@@ -149,6 +153,7 @@
             </div>
           </div>
           <div id="liveHud" hidden>
+            <div id="readPlay" hidden role="status"><b id="readTitle"></b><span id="readControl"></span><small id="readClock"></small></div>
             <div class="practiceHud" id="practiceHud" hidden>
               <div class="practiceTop">
                 <span id="practiceTitle">Shootaround</span

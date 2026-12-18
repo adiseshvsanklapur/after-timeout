@@ -436,6 +436,9 @@ export function createMatch({
   const openCourt = practice && practiceSpot.openCourt === true;
   const byId = new Map(players.map((p) => [p.id, p]));
   const halfCourtRun = type === "run" && !multiplayer && !practice;
+  const lastLook = type === "lastLook" && !multiplayer && !practice;
+  const lookPress = lastLook && start.formation?.press === true;
+  const preparedDefense = halfCourtRun || lookPress;
   const unassistedThrees = new Map();
   const prospect = !multiplayer && !practice && sides[0].find((p) => p.id === lockedPlayerId);
   const score = [
@@ -760,7 +763,8 @@ export function createMatch({
     possessionReceivers.clear();
     setPossession(team);
     const s = direction(team);
-    const offense = halfCourtRun ? CHECK_OFFENSE : opening
+    const set = lastLook && opening && start.formation;
+    const offense = set ? set.offense : halfCourtRun ? CHECK_OFFENSE : opening
       ? [
           [-1.5, 0],
           [1, -5.6],
@@ -775,7 +779,7 @@ export function createMatch({
           [-4.9, -2.0],
           [-4.0, 2.2],
         ];
-    const defense = halfCourtRun ? CHECK_DEFENSE : opening
+    const defense = set ? set.defense : halfCourtRun ? CHECK_DEFENSE : opening
       ? [
           [1.7, 0],
           [3.5, -4.7],
@@ -802,6 +806,10 @@ export function createMatch({
       p.vz = 0;
       p.moving = 0;
       p.heading = p.team === team ? (s === 1 ? 0 : Math.PI) : s === 1 ? Math.PI : 0;
+      if (set) {
+        const [x, z] = p.team === team ? [RIM_X, 0] : offense[p.slot];
+        p.heading = Math.atan2(z - p.z, x - p.x);
+      }
       p.anim = "idle";
       p.jump = 0;
       p.actionTimer = 0;
@@ -810,6 +818,7 @@ export function createMatch({
     }
     for (const side of humanTeams) select(side, sides[side][0].id);
     catchBall(sides[team][0]);
+    if (lookPress) setTightCoverage(sides[1][0], sides[0][0]);
     if (halfCourtRun && team === 0 && scouted(sides[0][0])) {
       setTightCoverage(sides[1][0], sides[0][0]);
       feedback(0, "Tight coverage on " + surn(sides[0][0]) + " · Drive or pass");
@@ -820,6 +829,7 @@ export function createMatch({
   }
 
   function inbound(team) {
+    if (lastLook) return finishPeriod();
     setPossession(team);
     nextPossession = team;
     lastPass = null;
@@ -838,6 +848,12 @@ export function createMatch({
     flight = null;
     state.ball.holder = null;
     state.bounceAt = null;
+    // A Last Look ends on one attempt, even on a tie. There is no inbound,
+    // overtime or regular game result for the match rewards to consume.
+    if (lastLook) {
+      state.phase = "lastLookResult";
+      return;
+    }
     if (state.quarter >= periodCount && score[0] !== score[1]) {
       state.phase = "final";
       const winner = score[0] > score[1] ? 0 : 1;
@@ -976,7 +992,7 @@ export function createMatch({
       ? 1 - clamp(quality.error / 2.2, 0, 1)
       : 1 - clamp(releaseError / 0.57, 0, 1);
     const skillCue = humanSkill ? skillReleaseCue(state, p, mode, power, guide, deepRules, heaveRules) : null;
-    if (halfCourtRun && skillCue?.blocked) {
+    if (preparedDefense && skillCue?.blocked) {
       const blocker = byId.get(skillCue.blocker);
       if (blocker.tightOn === p.id) actionAnim(blocker, "block", 0.57);
     }
@@ -1355,7 +1371,7 @@ export function createMatch({
       finishPractice(f);
       return;
     }
-    if (endPending || state.seconds <= 0) {
+    if (lastLook || endPending || state.seconds <= 0) {
       finishPeriod();
       return;
     }
@@ -1391,7 +1407,7 @@ export function createMatch({
     stat(defender, "steals");
     stat(holder, "turnovers");
     changeChemistry(holder.team, -8, "Turnover");
-    if (halfCourtRun) inbound(defender.team);
+    if (halfCourtRun || lastLook) inbound(defender.team);
     else {
       setPossession(defender.team);
       catchBall(defender);
@@ -1593,14 +1609,21 @@ export function createMatch({
     return (unassistedThrees.get(player.id) ?? 0) >= 2;
   }
 
+  function pressMatchup(p) {
+    // Last Look can start with a defender ready for the guard's jumper.
+    // The Run earns this attention only after two unassisted threes.
+    return lookPress ? p.slot === 0 && shotMode(p) === "jump" :
+      halfCourtRun && scouted(p) && shotValue(p) === 3;
+  }
+
   // A prepared defender can get a hand up without a running jump. This is a
   // visible physical stance on a specific matchup, released by a screen or
   // separation. The box, release and resulting block use this very same mark.
   function setTightCoverage(defender, holder) {
     const facingRim = holder && (defender.x - holder.x) * (RIM_X - holder.x) +
       (defender.z - holder.z) * -holder.z > 0;
-    if (holder?.team === 0 && holder.slot === defender.slot && scouted(holder) &&
-      shotValue(holder) === 3 && facingRim && distance(defender, holder) < CONTEST_REACH &&
+    if (holder?.team === 0 && holder.slot === defender.slot && pressMatchup(holder) &&
+      facingRim && distance(defender, holder) < CONTEST_REACH &&
       !screenSlows(defender) && defender.cooldown <= 0) {
       defender.tightOn = holder.id;
       if (defender.actionTimer <= 0) {
@@ -1621,7 +1644,7 @@ export function createMatch({
     const closeout = pressureEnabled
       ? 0.16 + (gathered > 0.7 && heldCharge === marked.id ? 0.42 : 0)
       : 0;
-    const tight = halfCourtRun && p.team === 1 && onBall && scouted(marked) && shotValue(marked) === 3;
+    const tight = preparedDefense && p.team === 1 && onBall && pressMatchup(marked);
     const cushion = tight ? 0.66 : onBall ? 1.28 + (94 - p.defense) * 0.014 - closeout : 1.65;
     let x = marked.x + (dx / len) * cushion,
       z = marked.z + (dz / len) * cushion;
@@ -2017,7 +2040,7 @@ export function createMatch({
       humanDefense(byId.get(selection(defenseTeam)), defenseInput);
     }
     const holder = byId.get(state.ball.holder);
-    if (halfCourtRun && holder?.team === 0) {
+    if (preparedDefense && holder?.team === 0) {
       // Evaluate a fast release against the position and screen at this tick,
       // before roster iteration lets the shooter move the ball into flight.
       setTightCoverage(sides[1][holder.slot], holder);
@@ -2060,7 +2083,7 @@ export function createMatch({
         const pace =
           4.4 + (p.defense - 55) * 0.034 + (pressureEnabled && holder?.slot === p.slot ? 0.22 : 0);
         moveTo(p, target.x, target.z, screened ? pace * 0.24 : pace);
-        if (halfCourtRun && p.team === 1) setTightCoverage(p, byId.get(state.ball.holder));
+        if (preparedDefense && p.team === 1) setTightCoverage(p, byId.get(state.ball.holder));
         if (
           !screened &&
           !p.tightOn &&
@@ -2139,7 +2162,7 @@ export function createMatch({
   }
 
   function update(dt, homeControls = {}, awayControls = {}) {
-    if (!Number.isFinite(dt) || dt <= 0 || state.phase === "final") return state;
+    if (!Number.isFinite(dt) || dt <= 0 || state.phase === "final" || state.phase === "lastLookResult") return state;
     const controls = [homeControls, awayControls];
     const continuous = humanTeams.map((team) => queueInput(controls[team], inputs[team]));
     // Long background-tab gaps pause the match instead of skipping possessions.
@@ -2159,6 +2182,7 @@ export function createMatch({
         input.previousAuto = !!commands[team].auto;
       }
       accumulator -= TICK;
+      if (state.phase === "lastLookResult") break;
     }
     for (const team of humanTeams) {
       playFor(team).available =
