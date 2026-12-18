@@ -1,5 +1,6 @@
 import { WALKOUT_PYRO_AT } from "./broadcast.js";
 import { crowdSample } from "./crowd-sample.js";
+import { SCUFFLE } from "./postgame.js";
 
 // Court sounds and the recorded audience share one gesture-unlocked mix.
 const MIX_LEVEL = 0.4;
@@ -226,12 +227,20 @@ export function createAudio() {
     breath("bandpass", 1890, 1.1, .04, .15);
   }
 
-  let outro = null, contact = false, breakUp = false;
+  function shoveSound(reply) {
+    // Cloth, the weight of contact, then rubber catching on the hardwood.
+    breath("bandpass", reply ? 1260 : 990, .8, .105, .57, { attack: .003, audience: true });
+    tone("triangle", reply ? 206 : 178, 77, .15, .32, { audience: true });
+    tone("sine", reply ? 1170 : 810, reply ? 930 : 1320, .135, .105,
+      { delay: .045, attack: .015, hold: .05, audience: true });
+  }
+
+  let outro = null, lastOutroAge = -Infinity;
   function syncPostgame(scene) {
     if (outro !== scene) {
       stopCrowd();
       outro = scene;
-      contact = breakUp = false;
+      lastOutroAge = -Infinity;
       if (scene && available() && scene.age < .25) {
         if (crowdBuffer && voices.size < VOICE_LIMIT) {
           const stands = ctx.createBufferSource();
@@ -243,18 +252,23 @@ export function createAudio() {
         }
       }
     }
-    if (!scene || !available()) return;
-    if (!contact && scene.age >= 1.24 && scene.age < 1.4) {
-      contact = true;
-      if (scene.heated) {
-        tone("sine", 810, 1260, .135, .12, { audience: true });
-      } else {
+    if (!scene) return;
+    // Advance even while muted. Unmuting or redrawing a frame should never
+    // replay contact, and a stalled tab skips any beats it missed.
+    const previous = lastOutroAge;
+    lastOutroAge = Math.max(previous, scene.age);
+    if (!available()) return;
+    const crossed = at => previous < at && scene.age >= at && scene.age < at + .16;
+    if (!scene.heated) {
+      if (crossed(1.24)) {
         breath("bandpass", 1700, .72, .12, .57, { audience: true });
         tone("triangle", 370, 140, .085, .19, { audience: true });
       }
+      return;
     }
-    if (scene.heated && !breakUp && scene.age >= 2.34 && scene.age < 2.5) {
-      breakUp = true;
+    if (crossed(SCUFFLE.shove)) shoveSound(false);
+    if (crossed(SCUFFLE.reply)) shoveSound(true);
+    if (crossed(SCUFFLE.whistle)) {
       tone("sine", 1810, 1980, .26, .115, { attack: .023, hold: .16, audience: true });
       tone("sine", 1860, 2010, .23, .075, { delay: .014, hold: .155, audience: true });
     }

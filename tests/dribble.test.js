@@ -5,6 +5,7 @@ import { WALKOUT_PYRO_AT } from "../src/broadcast.js";
 import { BALL_RADIUS, createMatch, viewForSide } from "../src/engine.js";
 import { applyCourt, courtPacket } from "../src/friend-match.js";
 import { TEAMS } from "../src/franchise.js";
+import { SCUFFLE } from "../src/postgame.js";
 
 const step = 1 / 60;
 const fixture = { home: TEAMS[0], away: TEAMS[1], multiplayer: true, seed: 104 };
@@ -237,19 +238,69 @@ test("countdown ticks respect mute and the postgame slap plays once at contact",
   scene.age = 1.24;
   audio.syncPostgame(scene);
   audio.syncPostgame(scene);
+  for (const age of [SCUFFLE.reply, SCUFFLE.whistle]) {
+    scene.age = age;
+    audio.syncPostgame(scene);
+  }
   assert.equal(sources.length, 5);
   audio.syncPostgame(null);
   assert.ok(sources.slice(2).every(s => s.stops.at(-1) < .08));
+});
+
+test("both shoves have a single impact and foot squeak before the separation whistle", t => {
+  const sources = recordAudioSources(t);
+  const audio = createAudio();
+  audio.unlock();
+  const scene = { age: 0, heated: true };
+  audio.syncPostgame(scene);
+  assert.equal(sources.length, 1, "only the crowd on entrance");
+  for (const beat of [SCUFFLE.shove, SCUFFLE.reply, SCUFFLE.whistle]) {
+    const count = sources.length;
+    scene.age = beat - .01;
+    audio.syncPostgame(scene);
+    assert.equal(sources.length, count, "no early cues");
+    scene.age = beat;
+    audio.syncPostgame(scene);
+    audio.syncPostgame(scene);
+    const notes = sources.slice(count);
+    if (beat === SCUFFLE.whistle) {
+      assert.deepEqual(notes.map(note => note.type), ["sine", "sine"]);
+    } else {
+      assert.deepEqual(notes.map(note => note.type), [undefined, "triangle", "sine"]);
+      assert.ok(notes[0].buffer);
+      assert.ok(notes[2].startedAt > notes[1].startedAt, "the shoe skids after contact");
+    }
+  }
+  audio.syncPostgame(null);
+  assert.ok(sources.every(s => s.stops.at(-1) < .08));
+});
+
+test("muted contact stays silent after unmuting, and skipping stops the reply", t => {
+  const sources = recordAudioSources(t);
+  const audio = createAudio();
+  audio.unlock();
+  audio.setEnabled(false);
+  const scene = { age: SCUFFLE.shove, heated: true };
+  audio.syncPostgame(scene);
+  audio.setEnabled(true);
+  scene.age += .01;
+  audio.syncPostgame(scene);
+  assert.equal(sources.length, 0);
+  scene.age = SCUFFLE.reply + .04;
+  audio.syncPostgame(scene);
+  assert.equal(sources.length, 3);
+  audio.syncPostgame(null);
+  assert.ok(sources.every(s => s.stops.at(-1) < .08));
 });
 
 test("a heated finish skips missed beats and whistles once at separation", t => {
   const sources = recordAudioSources(t);
   const audio = createAudio();
   audio.unlock();
-  const scene = { age: 2, heated: true };
+  const scene = { age: SCUFFLE.reply + .22, heated: true };
   audio.syncPostgame(scene);
   assert.equal(sources.length, 0);
-  scene.age = 2.4;
+  scene.age = SCUFFLE.whistle;
   audio.syncPostgame(scene);
   audio.syncPostgame(scene);
   assert.equal(sources.length, 2);

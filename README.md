@@ -22,7 +22,7 @@ The rooftop course always uses Medium. A personal best is saved for the current 
 
 A countdown marks the last five seconds of the shot clock and each quarter or overtime. The game clock takes priority when both are low. The horn sounds at zero. A shot already in the air still counts if it drops. Check **BLK** on the desktop stat sheet, under **Timeout → Player stats** or in the final box score.
 
-Winning teammates celebrate after the whistle. In a rivalry decided by three points or fewer, teammates separate the two sides instead. Tap **Results** or press Enter, Space or Escape to skip. Turn off **Postgame scenes** in game settings to go straight from the horn to the result. The game also honors reduced motion.
+Every team game decided by **one to three points** ends with a scuffle, including overtime. The losing side shoves first, the winners push back and teammates step in. Select **Watch scuffle** on the result to replay it, even if automatic scenes are off. Wins by four or more get a teammate celebration. Tap **Results** or press Enter, Space or Escape to skip. Turn off **Postgame scenes** in game settings to go straight from the horn to the result. The game also honors reduced motion.
 
 ## Fourth-quarter campaign · The Run
 

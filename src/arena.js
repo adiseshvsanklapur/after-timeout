@@ -1,6 +1,6 @@
 import { skinTones, tint, ellipse, headSprite } from "./appearance.js";
 import { broadcastCamera, entrancePose, highlightCamera, WALKOUT_JETS, WALKOUT_PYRO_AT } from "./broadcast.js";
-import { postgameArm, postgameCamera, postgamePose } from "./postgame.js";
+import { postgameArm, postgameCamera, postgamePose, SCUFFLE } from "./postgame.js";
 import { createCourtTexture, drawCourtLines } from "./court.js";
 import { BALL_RADIUS } from "./engine.js";
 import { recentScore, signatureTurn } from "./highlights.js";
@@ -544,11 +544,11 @@ function cameraFlash(ctx, point, radius) {
   ellipse(ctx, point.x, point.y, radius * .22, radius * .22, "#faffff");
 }
 
-// Flashbulbs in the stands pick out the clasp and the cheer, or the standoff
+// Flashbulbs in the stands pick out the clasp and the cheer, or the shove
 // and separation. Each light is pinned to its seat through the camera move.
 function paintPostgameCrowd(ctx, P, w, scene) {
-  const beat = scene.heated ? 2.42 : 3.23;
-  const time = scene.age - (scene.age < 2 ? 1.24 : beat);
+  const beat = scene.heated ? SCUFFLE.whistle : 3.23;
+  const time = scene.age - (scene.age < 2 ? (scene.heated ? SCUFFLE.shove : 1.24) : beat);
   if (time < -.31 || time > .8) return;
   for (let i = 0; i < 13; i++) {
     const pulse = 1 - Math.abs(time + .17 - (i * .273) % .81) / .13;
@@ -1045,7 +1045,9 @@ function athlete(
         // The trailing foot bears weight until the next toe-off. Only the
         // swinging leg rises, giving the procession a grounded walking gait.
         const swing = move ? Math.max(0,Math.cos(phase)*side) * (outro ? Math.min(move / 2.4, 1) : 1) : 0;
-        const step = stride*side;
+        // Brace one foot behind the body at impact, then release into the
+        // backpedal. Front foot is on the camera side for both captains.
+        const step = stride * side + (outro?.brace || 0) * side * (outro?.near || 0) * .32;
         return {
           side,
           hip: point(0,side*.135,.96),

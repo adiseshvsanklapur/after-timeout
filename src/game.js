@@ -20,7 +20,7 @@ import {
 import { createBroadcast, fixtureAtmosphere } from "./broadcast.js";
 import { createArena } from "./arena.js";
 import { createClockDisplay, periodName } from "./game-clock.js";
-import { createPostgame } from "./postgame.js";
+import { createPostgame, isCloseFinish, SCUFFLE } from "./postgame.js";
 import { recordDailyDouble, dailyDoubleMarkup } from "./daily-double.js";
 import { createGameFilm, mountFilmRoom } from "./film-room.js";
 import { createShotLog, createStatSheet, recordShot, shotAdvice, statComparison } from "./stat-sheet.js";
@@ -2072,9 +2072,7 @@ function releaseInstruction(cue, guide, pull) {
   return guide.aimError > 0 ? "Move left" : "Move right";
 }
 
-function drawHud() {
-  const s = match.state,
-    p = s.players.find((p) => p.id === s.controlled);
+function drawLiveStats(s) {
   if (desktopSheet.matches) {
     if (liveSheetState !== s) {
       liveStats = createStatSheet(el("liveStatSheet"), s, config, { id: "live-sheet", title: "Player stats", shotLog });
@@ -2083,6 +2081,11 @@ function drawHud() {
       liveStats.update();
     }
   }
+}
+function drawHud() {
+  const s = match.state,
+    p = s.players.find((p) => p.id === s.controlled);
+  drawLiveStats(s);
   text(el("homePts"), s.score[0]);
   text(el("awayPts"), s.score[1]);
   text(el("clock"), liveClock(s.seconds));
@@ -2468,6 +2471,7 @@ function finish() {
     (runResult ? '<section id="runReceipt" class="runBuzzer" aria-label="Court marks"></section>' : '') +
     '<div class="resultExtras">' +
     (runResult ? '<button data-act="runMap">Court map</button>' : '') +
+    (isCloseFinish(s) ? '<button data-act="replayScuffle">Watch scuffle</button>' : '') +
     (gameFilm?.available ? '<button data-act="film">Film Room</button>' : '') +
     '</div><details class="boxDisclosure"><summary>Scorebook &amp; box score</summary><div id="resultNotes">' +
     (decisive && !daily ? '<p class="gameDecider"><b>Go-ahead basket</b> ' + escapeHtml(decisive) + '</p>' : '') +
@@ -2528,7 +2532,19 @@ function beginClosing(now) {
   if (screen !== "game" || finalState?.state !== s) return;
   const recent = s.events.findLast(e => e.type === "score" && s.elapsed - e.time < .18);
   const hold = !motion.matches && (recent || visibleHighlight(s, s.elapsed)) ? .95 : .55;
-  closing = { start: now, hold, scene: null };
+  playClosing(now, hold, false);
+}
+
+// A replay goes straight to the cutscene, bypassing simulation, the final
+// network snapshot, the clock horn and all result/XP writes.
+function replayScuffle() {
+  if (screen !== "results" || !match || match.state !== finalState?.state || !isCloseFinish(match.state)) return;
+  showScreen("game");
+  drawLiveStats(match.state);
+  playClosing(performance.now(), 0, true);
+}
+function playClosing(now, hold, replay) {
+  closing = { start: now, hold, replay, scene: null };
   el("stage").classList.add("closing");
   for (const id of ["liveHud", "touchControls", "liveStatSheet", "arena"]) el(id).inert = true;
   drawClosing(now);
@@ -2552,7 +2568,7 @@ function showClosingScore(s, scene) {
   text(el("finalHomeScore"), s.score[0]);
   text(el("finalAwayScore"), s.score[1]);
   text(el("finalPeriod"), s.quarter > s.quarters ? "Final · " + periodName(s) : "Final");
-  text(el("closingLabel"), scene.heated ? config.rivalry + " · Tempers flare" :
+  text(el("closingLabel"), scene.heated ? margin + "-point game" :
     "Won by " + margin + (margin === 1 ? " point" : " points"));
   text(el("closingTitle"), winner.name + " wins");
   el("postgame").dataset.heated = String(scene.heated);
@@ -2570,14 +2586,18 @@ function drawClosing(now) {
       highlight = visibleHighlight(s, time);
       showHighlight(highlight);
     } else {
-      if (!postgameOn || motion.matches) return revealResults();
+      if (!closing.replay && (!postgameOn || motion.matches)) return revealResults();
       if (!closing.scene) {
-        closing.scene = createPostgame(s, config);
+        closing.scene = createPostgame(s);
         showClosingScore(s, closing.scene);
       }
       const scene = closing.scene;
       scene.age = age - closing.hold;
       if (scene.age >= scene.length) return revealResults();
+      if (scene.heated && scene.age >= SCUFFLE.shove) {
+        const loser = scene.loser ? config.away : config.home;
+        text(el("closingLabel"), loser.name + " shoves first");
+      }
       audio.syncPostgame(scene);
       el("closingProgress").style.transform = "scaleX(" + (1 - scene.age / scene.length) + ")";
     }
@@ -2801,6 +2821,7 @@ const actions = {
   settings: () => childDialog(() => gameSettings()),
   matchStats: () => childDialog(matchStats),
   film: () => childDialog(openFilmRoom),
+  replayScuffle,
   book: () => childDialog(openBook),
   practice: beginPractice,
   quick: () => childDialog(quickMenu),
