@@ -40,6 +40,8 @@
     <link rel="stylesheet" href="comeback.css" />
     <link rel="stylesheet" href="title.css" />
     <link rel="stylesheet" href="heat-check.css" />
+    <link rel="stylesheet" href="daily-double.css" />
+    <link rel="stylesheet" href="endgame.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -123,6 +125,24 @@
             <div id="highlightCaption" aria-hidden="true" hidden>
               <small id="highlightLens"></small><b id="highlightPlay"></b>
             </div>
+            <div id="countdown" role="timer" hidden>
+              <small id="countLabel"></small><b id="countDigit"></b><i><i id="countBar"></i></i>
+            </div>
+            <div id="periodBreak" role="status" hidden>
+              <b id="periodTitle"></b><small id="periodNext"></small>
+            </div>
+            <section id="postgame" aria-label="Final whistle" hidden>
+              <div class="finalStrip" role="status">
+                <span id="finalHome"></span><b id="finalHomeScore"></b>
+                <small id="finalPeriod">Final</small>
+                <b id="finalAwayScore"></b><span id="finalAway"></span>
+              </div>
+              <div class="closingLower">
+                <div class="closingStory"><small id="closingLabel"></small><b id="closingTitle"></b></div>
+                <button type="button" id="skipPostgame" aria-label="Skip to results">Results <span aria-hidden="true">›</span></button>
+              </div>
+              <i id="closingProgress"></i>
+            </section>
             <div id="broadcastOverlay" hidden>
               <div class="broadcastCaption"><small id="broadcastSub"></small><strong id="broadcastTitle"></strong></div>
               <button id="skipBroadcast" type="button">Skip</button>

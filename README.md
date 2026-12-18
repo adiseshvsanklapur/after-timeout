@@ -16,6 +16,14 @@ Six spots, three lives. Nico Lin starts at the elbow and steps back after every 
 
 The rooftop course always uses Medium. A personal best is saved for the current browser profile. **Challenge a friend** shares the order of your makes and misses. Your friend sees how you did on each attempt and gets a side-by-side comparison at the finish. More makes wins, then fewer misses. These links are self-reported and separate from ranked XP.
 
+**Daily Double** pairs a Comeback win with three or more makes in one finished Heat Check run on the same UTC day. The results show both goals, a shortcut to the other mode and the number of doubles completed over the past seven days. This is a personal challenge for each local profile, separate from ranked XP.
+
+## At the buzzer
+
+A countdown marks the last five seconds of the shot clock and each quarter or overtime. The game clock takes priority when both are low. The horn sounds at zero. A shot already in the air still counts if it drops. Check **BLK** on the desktop stat sheet, under **Timeout → Player stats** or in the final box score.
+
+Winning teammates celebrate after the whistle. In a rivalry decided by three points or fewer, teammates separate the two sides instead. Tap **Results** or press Enter, Space or Escape to skip. Turn off **Postgame scenes** in game settings to go straight from the horn to the result. The game also honors reduced motion.
+
 ## Fourth-quarter campaign · The Run
 
 You control Backspin for the closing minutes of six games. At Gate Court you have the ball against Crosscut, tied 58–58 with 36 seconds left. Win to open the next court. Your first briefing shows the teams, opening score, time left and optional bonus before you choose **Tip off**.

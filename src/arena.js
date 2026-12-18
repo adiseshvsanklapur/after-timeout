@@ -1,5 +1,6 @@
 import { skinTones, tint, ellipse, headSprite } from "./appearance.js";
 import { broadcastCamera, entrancePose, highlightCamera, WALKOUT_JETS, WALKOUT_PYRO_AT } from "./broadcast.js";
+import { postgameArm, postgameCamera, postgamePose } from "./postgame.js";
 import { createCourtTexture, drawCourtLines } from "./court.js";
 import { BALL_RADIUS } from "./engine.js";
 import { recentScore, signatureTurn } from "./highlights.js";
@@ -537,6 +538,27 @@ function texturePlane(ctx, image, columns, rows, w, h, project) {
   }
 }
 
+function cameraFlash(ctx, point, radius) {
+  ellipse(ctx, point.x, point.y, radius, radius, "#afcaff42");
+  ellipse(ctx, point.x, point.y, radius, radius * .14, "#c7dcffb0");
+  ellipse(ctx, point.x, point.y, radius * .22, radius * .22, "#faffff");
+}
+
+// Flashbulbs in the stands pick out the clasp and the cheer, or the standoff
+// and separation. Each light is pinned to its seat through the camera move.
+function paintPostgameCrowd(ctx, P, w, scene) {
+  const beat = scene.heated ? 2.42 : 3.23;
+  const time = scene.age - (scene.age < 2 ? 1.24 : beat);
+  if (time < -.31 || time > .8) return;
+  for (let i = 0; i < 13; i++) {
+    const pulse = 1 - Math.abs(time + .17 - (i * .273) % .81) / .13;
+    if (pulse <= 0) continue;
+    const point = P((i * 7.39) % 12 - 6, 2.45 + (i * 2.16) % 4.27, -10.99);
+    if (point.x < 0 || point.x > w || point.y < 0) continue;
+    cameraFlash(ctx, point, pulse * clamp(point.scale * .21, 5, 16));
+  }
+}
+
 function paintHighlightCourt(ctx, P, w, h, floor, wall, cut, time, skyline) {
   const side = Math.sign(P.forward.z), end = Math.sign(P.forward.x);
   if (skyline) {
@@ -545,11 +567,13 @@ function paintHighlightCourt(ctx, P, w, h, floor, wall, cut, time, skyline) {
     paintRoof(ctx, P, w, h);
     broadcastPolygon(ctx, P, [[-36,0,-29],[36,0,-29],[36,0,29],[-36,0,29]], "#10162e");
     texturePlane(ctx, wall, 11, 3, w, h, (u, v) => P(side * (18 - 36*u), 9 - 9*v, side * 11));
-    texturePlane(ctx, wall, 8, 3, w, h, (u, v) => P(end * 18, 9 - 9*v, end * (22*u - 11)));
+    if (cut) texturePlane(ctx, wall, 8, 3, w, h, (u, v) => P(end * 18, 9 - 9*v, end * (22*u - 11)));
   }
   broadcastPolygon(ctx, P, [[-14,0,-7.5],[14,0,-7.5],[14,0,7.5],[-14,0,7.5]], "#d7ae86");
-  texturePlane(ctx, floor, 8, 12, w, h, (u, v) => P(16 - 32*v, 0, 18*u - 9));
+  // The close camera sees the center logo at a particularly steep angle.
+  texturePlane(ctx, floor, cut ? 8 : 20, cut ? 12 : 16, w, h, (u, v) => P(16 - 32*v, 0, 18*u - 9));
   drawCourtLines(ctx, P);
+  if (!cut) return;
   if (cut.madeAt !== null && !cut.inset && !skyline) {
     // Sparse phone cameras blink in the seats as the score lands. Keep all
     // glints away from the rim. Reduced motion bypasses the cut altogether.
@@ -566,9 +590,7 @@ function paintHighlightCourt(ctx, P, w, h, floor, wall, cut, time, skyline) {
       if (point.depth < 2 || point.x < 0 || point.x > w || point.y < 0 || point.y > h) continue;
       if (Math.hypot(point.x - rim.x, point.y - rim.y) < Math.max(25, rim.scale)) continue;
       const radius = pulse * clamp(point.scale * .35, 3, 12);
-      ellipse(ctx, point.x, point.y, radius, radius, "#afcaff42");
-      ellipse(ctx, point.x, point.y, radius, radius * .14, "#c7dcffb0");
-      ellipse(ctx, point.x, point.y, radius * .22, radius * .22, "#faffff");
+      cameraFlash(ctx, point, radius);
     }
   }
   if (cut.featured && cut.madeAt !== null) {
@@ -965,15 +987,17 @@ function athlete(
         ? 0.055 + 0.075 * progress
         : 0.07 + stance;
   const h = 0.96 + (key % 13) / 100;
-  const point = (forward, side, up) => {
+  const outro = p.outro;
+  const point = (forward, side, up, world = false) => {
     // A planted guard sinks over bent knees. Keep the head and both feet
     // tied to the existing stride and vertical lift during a finish.
     forward += stance * clamp((up - .85) * 1.75, 0, 1.6);
-    return P(
-      p.x + forward * wx - side * wz,
-      (up - crouch * Math.min(1, up / 0.8) + Math.abs(stride) * 0.035 * (walkOn ? Math.min(1,up) : 1)) * h + jump,
-      p.z + forward * wz + side * wx,
-    );
+    if (outro) forward += (outro.lean || 0) * clamp((up - .85) * 1.52, 0, 1.45);
+    const x = p.x + forward * wx - side * wz;
+    const z = p.z + forward * wz + side * wx;
+    const y = (up - (crouch + (outro?.bend || 0)) * Math.min(1, up / 0.8)
+      + Math.abs(stride) * 0.035 * (walkOn ? Math.min(1,up) : 1)) * h + jump;
+    return world ? [x, y, z] : P(x, y, z);
   };
   const root = P(p.x, 0, p.z),
     s = root.scale * h;
@@ -1020,7 +1044,7 @@ function athlete(
       if (walkOn) {
         // The trailing foot bears weight until the next toe-off. Only the
         // swinging leg rises, giving the procession a grounded walking gait.
-        const swing = move ? Math.max(0,Math.cos(phase)*side) : 0;
+        const swing = move ? Math.max(0,Math.cos(phase)*side) * (outro ? Math.min(move / 2.4, 1) : 1) : 0;
         const step = stride*side;
         return {
           side,
@@ -1127,12 +1151,19 @@ function athlete(
   const arms = [-1, 1]
     .map((side) => {
       const strong = side === shootingSide;
-      let elbow = point(0.035 - stride * side * 0.26, side * 0.31, 1.225);
+      const shoulder = point(.06, side * .244, 1.48, !!outro);
+      let elbow = point(0.035 - stride * side * 0.26, side * 0.31, 1.225, !!outro);
       let hand = point(
         0.16 - stride * side * 0.34,
         side * 0.285,
         1.06 + Math.max(0, -stride * side) * 0.18,
+        !!outro,
       );
+      if (outro) {
+        const pose = postgameArm(p, side, shoulder, elbow, hand);
+        return { shoulder: P(...shoulder), elbow: P(...(pose?.elbow ?? elbow)),
+          hand: P(...(pose?.hand ?? hand)), side };
+      }
       if (gathering) {
         const rise = power * 0.67;
         elbow = point(0.11 + rise * 0.09, side * (strong ? 0.29 : 0.31), 1.05 + rise);
@@ -1219,7 +1250,7 @@ function athlete(
         elbow = point(0.04, side * 0.31, 1.23 + 0.055 * ball.y);
         hand = P(ball.x, .70 + .50 * ball.y, ball.z);
       }
-      return { shoulder: point(0.06, side * 0.244, 1.48), elbow, hand, side };
+      return { shoulder, elbow, hand, side };
     })
     .sort((a, b) => b.shoulder.depth - a.shoulder.depth);
   function arm(a) {
@@ -1349,7 +1380,21 @@ function athlete(
   ctx.save();
   ctx.translate(head.x,head.y);
   if (cs < 0) ctx.scale(-1, 1);
+  if (outro) ctx.rotate(outro.tilt || 0);
   ctx.drawImage(headSprite(key, faceAngle, p.appearance), -hr * 1.5, -hr * 1.82, hr * 3, hr * 3.56);
+  if (outro && faceAngle < 3 && hr > 11) {
+    const lip = [-.09, .19, .47][faceAngle] * hr;
+    if (outro.smile) {
+      ctx.beginPath();
+      ctx.moveTo(lip - hr * .32, hr * .52);
+      ctx.quadraticCurveTo(lip, hr * .64, lip + hr * .25, hr * .53);
+      ctx.quadraticCurveTo(lip + hr * .04, hr * .8, lip - hr * .32, hr * .52);
+      ctx.fillStyle = "#fff5e8";
+      ctx.fill();
+    } else if (outro.argue) {
+      ellipse(ctx, lip, hr * .59, hr * .21, hr * (.045 + outro.argue * outro.gesture * .12), "#301a24");
+    }
+  }
   ctx.restore();
   return { x: head.x, y: head.y - hr * 1.52, hr, p };
 }
@@ -1700,6 +1745,23 @@ export function arenaPixelRatio(width, height, deviceRatio = 1) {
   return Math.min(Math.max(1, deviceRatio), 3, Math.sqrt(3_000_000 / (width * height)));
 }
 
+export function presentationBall(state, time, floorContact = false) {
+  const { ball, phase, events } = state;
+  // A buzzer make skips the inbound that normally advances the net drop.
+  // Use the scoring tick, even after the celebration fades, so the ball
+  // stays on the floor for the entire break without changing the replay.
+  if (ball && (phase === "final" || phase === "period")) {
+    const horn = events?.at(-1), score = events?.at(-2);
+    if (horn?.type === phase && score?.type === "score" && score.time === horn.time && time >= score.time) {
+      const age = time - score.time;
+      return { ...ball, y: Math.max(.13, 3.05 - 1.3 * age - 4.9 * age ** 2) };
+    }
+  }
+  // Give the handler and ball the contact pose on the audible frame even
+  // if a phone or peer skipped the tick at the bottom of a dribble.
+  return floorContact ? { ...ball, y: BALL_RADIUS } : ball;
+}
+
 export function createArena(canvas) {
   if (!canvas || typeof canvas.getContext !== "function") throw new Error("A canvas is required");
   const ctx = canvas.getContext("2d", { alpha: false });
@@ -1742,9 +1804,7 @@ export function createArena(canvas) {
     }
     ctx.setTransform(pixelWidth / w, 0, 0, pixelHeight / h, 0, 0);
     const time = options.time ?? state.elapsed ?? 0;
-    // A phone or peer can skip the exact physics tick at the bottom of the bounce.
-    // Give the ball and the handler's hand that contact pose on the audible frame.
-    const ball = options.floorContact ? { ...state.ball, y: BALL_RADIUS } : state.ball;
+    const ball = presentationBall(state, time, options.floorContact);
     const high = camera === "high" || camera === "wide";
     const focus = trackPossession(
       state,
@@ -1756,7 +1816,8 @@ export function createArena(canvas) {
     previous = focus;
     lastState = state;
     lastTime = time;
-    if (scene) state = entrancePose(state, scene);
+    const postgame = scene?.kind === "postgame";
+    if (scene) state = postgame ? postgamePose(state, scene) : entrancePose(state, scene);
     const cut = !scene && !attract && !reducedMotion && state.ball ? highlight : null;
     if (cut !== filmedShot) {
       filmedShot = cut;
@@ -1783,7 +1844,8 @@ export function createArena(canvas) {
     }
     const optionsForView = { scene, attract, time, ball, reducedMotion, releaseTarget, rooftop, clearedShots: options.clearedShots };
     const mainCut = cut?.inset ? null : cut;
-    const P = scene ? broadcastCamera(w, h, scene)
+    const P = postgame ? postgameCamera(w, h, scene)
+      : scene ? broadcastCamera(w, h, scene)
       : mainCut ? highlightCamera(w, h, mainCut, ball)
         : createCourtCamera(w, h, focus, focus.direction, high, state.openCourt);
     drawView(state, optionsForView, P, w, h, mainCut);
@@ -1814,7 +1876,11 @@ export function createArena(canvas) {
   function drawView(state, view, P, w, h, cut) {
     const { scene, attract, time, ball, reducedMotion, releaseTarget, rooftop } = view;
     const dir = P.direction;
-    if (scene) paintBroadcastCourt(ctx, P, w, h, scene, wall);
+    const postgame = scene?.kind === "postgame";
+    if (postgame) {
+      paintHighlightCourt(ctx, P, w, h, floor, wall, null, scene.age);
+      paintPostgameCrowd(ctx, P, w, scene);
+    } else if (scene) paintBroadcastCourt(ctx, P, w, h, scene, wall);
     else if (cut) paintHighlightCourt(ctx, P, w, h, floor, wall, cut, time, rooftop ? skyline : null);
     else paintScenery(ctx, P, w, h, floor, wall, rooftop ? skyline : null);
     if (view.clearedShots) paintClearedShots(ctx, P, view.clearedShots, time, reducedMotion);
@@ -1833,7 +1899,7 @@ export function createArena(canvas) {
     for (const { p, pos } of players) {
       const s = pos.scale,
         lightness = 1 - (p.jump || 0) * 0.43;
-      if (s > 38 && !scene) {
+      if (s > 38 && (!scene || postgame)) {
         // A faint wash of uniform color falls on the varnish below the feet.
         // Project the reflection in court space so it follows the low camera.
         const reflected = P(p.x, -1.18 - (p.jump || 0), p.z);

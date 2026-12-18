@@ -218,3 +218,41 @@ test("title sounds wait for a gesture, debounce navigation and respect mute", (t
   audio.menu(false);
   assert.equal(sources.length, 4);
 });
+
+test("countdown ticks respect mute and the postgame slap plays once at contact", async t => {
+  const sample = {};
+  const sources = recordAudioSources(t, async () => sample);
+  const audio = createAudio();
+  audio.unlock();
+  await Promise.resolve();
+  audio.clockTick("game", 5);
+  assert.equal(sources.length, 2);
+  audio.setEnabled(false);
+  audio.clockTick("shot", 2);
+  assert.equal(sources.length, 2);
+  audio.setEnabled(true);
+  const scene = { age: 0, heated: false };
+  audio.syncPostgame(scene);
+  assert.equal(sources.at(-1).buffer, sample);
+  scene.age = 1.24;
+  audio.syncPostgame(scene);
+  audio.syncPostgame(scene);
+  assert.equal(sources.length, 5);
+  audio.syncPostgame(null);
+  assert.ok(sources.slice(2).every(s => s.stops.at(-1) < .08));
+});
+
+test("a heated finish skips missed beats and whistles once at separation", t => {
+  const sources = recordAudioSources(t);
+  const audio = createAudio();
+  audio.unlock();
+  const scene = { age: 2, heated: true };
+  audio.syncPostgame(scene);
+  assert.equal(sources.length, 0);
+  scene.age = 2.4;
+  audio.syncPostgame(scene);
+  audio.syncPostgame(scene);
+  assert.equal(sources.length, 2);
+  audio.syncPostgame(null);
+  assert.ok(sources.every(s => s.stops.at(-1) < .08));
+});

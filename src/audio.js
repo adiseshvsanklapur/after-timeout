@@ -219,6 +219,47 @@ export function createAudio() {
     }
   }
 
+  function clockTick(kind, digit) {
+    if (!available() || voices.size > VOICE_LIMIT - 5) return;
+    const hz = (kind === "game" ? 610 : 860) + (5 - digit) * 60;
+    tone("sine", hz, hz * .97, digit === 1 ? .17 : .095, .21);
+    breath("bandpass", 1890, 1.1, .04, .15);
+  }
+
+  let outro = null, contact = false, breakUp = false;
+  function syncPostgame(scene) {
+    if (outro !== scene) {
+      stopCrowd();
+      outro = scene;
+      contact = breakUp = false;
+      if (scene && available() && scene.age < .25) {
+        if (crowdBuffer && voices.size < VOICE_LIMIT) {
+          const stands = ctx.createBufferSource();
+          stands.buffer = crowdBuffer;
+          play(stands, 3.35, scene.heated ? .94 : .7,
+            { offset: .7, attack: .26, hold: 2.45, audience: true });
+        } else {
+          breath("bandpass", 830, .8, .66, .25, { attack: .25, audience: true });
+        }
+      }
+    }
+    if (!scene || !available()) return;
+    if (!contact && scene.age >= 1.24 && scene.age < 1.4) {
+      contact = true;
+      if (scene.heated) {
+        tone("sine", 810, 1260, .135, .12, { audience: true });
+      } else {
+        breath("bandpass", 1700, .72, .12, .57, { audience: true });
+        tone("triangle", 370, 140, .085, .19, { audience: true });
+      }
+    }
+    if (scene.heated && !breakUp && scene.age >= 2.34 && scene.age < 2.5) {
+      breakUp = true;
+      tone("sine", 1810, 1980, .26, .115, { attack: .023, hold: .16, audience: true });
+      tone("sine", 1860, 2010, .23, .075, { delay: .014, hold: .155, audience: true });
+    }
+  }
+
   function resetDribble() {
     dribbleCatch = -1;
     lastFrameAt = -Infinity;
@@ -332,6 +373,7 @@ export function createAudio() {
 
   function destroy() {
     syncWalkout(null);
+    syncPostgame(null);
     for (const source of voices) {
       try {
         source.stop();
@@ -347,5 +389,5 @@ export function createAudio() {
     ctx = master = noise = crowdBuffer = null;
     resetDribble();
   }
-  return { unlock, setEnabled, menu, event, syncDribble, syncWalkout, resetDribble, stopCrowd, destroy };
+  return { unlock, setEnabled, menu, event, clockTick, syncPostgame, syncDribble, syncWalkout, resetDribble, stopCrowd, destroy };
 }

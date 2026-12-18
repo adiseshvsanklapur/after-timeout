@@ -7,7 +7,29 @@ const BOX = [
   ["rebounds", "REB", "Rebounds"],
   ["assists", "AST", "Assists"],
   ["steals", "STL", "Steals"],
+  ["blocks", "BLK", "Blocks"],
 ];
+
+// Use the players on this device's side of the court. A guest receives
+// player lines but no separate live team counters. Old snapshots omit BLK.
+function playerTotal(players, key) {
+  let total = 0;
+  for (const player of players) {
+    if (!Number.isFinite(player[key])) return null;
+    total += player[key];
+  }
+  return total;
+}
+
+export function statComparison(state) {
+  const sides = [0, 1].map(side => state.players.filter(player => player.team === side));
+  return [
+    ["Points", ...state.score],
+    ...BOX.slice(1).map(([key, , label]) => [
+      label, ...sides.map(players => playerTotal(players, key) ?? "—"),
+    ]),
+  ];
+}
 
 function setText(cell, value) {
   const text = value == null ? "—" : String(value);
@@ -228,7 +250,8 @@ export function createStatSheet(root, state, config, { title, id, final = false,
   detailCell.colSpan = BOX.length + 2;
   let profileFields;
   if (title) content.append(node(doc, "h2", title));
-  if (config.start?.homeScore || config.start?.awayScore) {
+  const closingStretch = config.start?.homeScore || config.start?.awayScore;
+  if (closingStretch) {
     content.append(node(doc, "p", "Player stats cover this closing stretch.", "sheetSpanNote"));
   }
   const chart = shotLog && shotChart(doc, shotLog, practice);
@@ -250,10 +273,11 @@ export function createStatSheet(root, state, config, { title, id, final = false,
     if (!selected) return;
     const { player } = selected;
     const totals = practice && shotLog ? shotLog : player;
-    const { fields, shooting } = profileFields;
+    const { fields, shooting, percentage } = profileFields;
     const inFlight = !practice && shotLog?.pending?.playerId === player.id;
     const attempts = totals.fga == null ? null : Math.max(0, totals.fga - Number(inFlight));
     setText(shooting, totals.fgm == null || attempts == null ? null : totals.fgm + "/" + attempts);
+    setText(percentage, totals.fgm != null && attempts ? Math.round(100 * totals.fgm / attempts) + "%" : null);
     for (const key of Object.keys(fields)) setText(fields[key], totals[key] ?? player[key]);
   }
   function select(row) {
@@ -279,11 +303,10 @@ export function createStatSheet(root, state, config, { title, id, final = false,
     info.append(heading, node(doc, "span", position));
     const skills = detailLine(Object.entries(SCOUT_RATINGS), "scoutSkills");
     const extras = detailLine([
-      ["fg", "FGM/A"], ["threes", "3PM"], ["blocks", "BLK"], ["turnovers", "TO"],
+      ["fg", "FGM/A"], ["percentage", "FG%"], ["threes", "3PM"], ["turnovers", "TO"],
     ], "scoutExtra");
-    // Compact older peer packets only carry PTS/REB/AST/STL.
-    const { fg: shooting, ...fields } = extras.values;
-    profileFields = { fields, shooting };
+    const { fg: shooting, percentage, ...fields } = extras.values;
+    profileFields = { fields, shooting, percentage };
     for (const [key, value] of Object.entries(report.ratings)) setText(skills.values[key], value);
     const strategy = node(doc, "p", role.cue);
     panel.replaceChildren(info, scoutIdentity(doc, player), strategy, skills.line, extras.line);
@@ -308,6 +331,7 @@ export function createStatSheet(root, state, config, { title, id, final = false,
       const th = node(doc, "th", label);
       th.scope = "col";
       th.title = help;
+      th.setAttribute("aria-label", help);
       head.append(th);
     }
     const body = table.createTBody();
@@ -336,11 +360,18 @@ export function createStatSheet(root, state, config, { title, id, final = false,
       button.addEventListener("click", () => select(row));
     }
     group.append(band, table);
+    let totals;
     if (!practice) {
+      const footer = table.createTFoot().insertRow();
+      const label = node(doc, "th", closingStretch ? "This stretch" : "Team total");
+      label.scope = "row";
+      label.colSpan = 2;
+      footer.append(label);
+      totals = BOX.map(() => footer.insertCell());
       const reserves = reserveList(doc, team, players);
       if (reserves) group.append(reserves);
     }
-    groups.push({ side: index, score });
+    groups.push({ side: index, score, players, totals });
     content.append(group);
   }
   content.append(panel);
@@ -353,7 +384,10 @@ export function createStatSheet(root, state, config, { title, id, final = false,
   function update() {
     const event = state.lastEvent?.id ?? 0;
     if (lastEvent === event && lastControlled === state.controlled) return;
-    for (const { side, score } of groups) setText(score, state.score[side]);
+    for (const { side, score, players, totals } of groups) {
+      setText(score, state.score[side]);
+      if (totals) BOX.forEach(([key], index) => setText(totals[index], playerTotal(players, key)));
+    }
     for (const { player, counts, line } of rows) {
       line.classList.toggle("controlled", !final && player.id === state.controlled);
       BOX.forEach(([key], index) => setText(counts[index], practice && shotLog && key === "points" ? shotLog.points : player[key]));

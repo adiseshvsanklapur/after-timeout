@@ -152,7 +152,7 @@ export function highlightCamera(w, h, cut, ball) {
     [[bx, by, bz], [rimX, 3.05, 0], [rearX, by * follow, rearZ]]);
 }
 
-function courtsideLens(w, h, fromX, fromY, fromZ, toX, toY, toZ, focal, direction, subjects = []) {
+export function courtsideLens(w, h, fromX, fromY, fromZ, toX, toY, toZ, focal, direction, subjects = []) {
   const dx = toX - fromX,
     dz = toZ - fromZ,
     range = Math.hypot(dx, dz);

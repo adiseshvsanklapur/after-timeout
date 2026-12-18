@@ -19,8 +19,11 @@ import {
 } from "./friend-match.js";
 import { createBroadcast, fixtureAtmosphere } from "./broadcast.js";
 import { createArena } from "./arena.js";
+import { createClockDisplay, periodName } from "./game-clock.js";
+import { createPostgame } from "./postgame.js";
+import { recordDailyDouble, dailyDoubleMarkup } from "./daily-double.js";
 import { createGameFilm, mountFilmRoom } from "./film-room.js";
-import { createShotLog, createStatSheet, recordShot, shotAdvice } from "./stat-sheet.js";
+import { createShotLog, createStatSheet, recordShot, shotAdvice, statComparison } from "./stat-sheet.js";
 import {
   HEAT_COURSE, HEAT_PREFIX, createHeatStore, heatHint, heatLives, heatPace, heatRecap,
   heatRun, heatScore, heatSlip, readHeatTarget,
@@ -220,7 +223,9 @@ let toastTimer = 0,
   practice = null;
 let friend = null;
 let lastCall = null;
-let finalPoseStart = null;
+let closing = null;
+let postgameOn = readSetting("rimwake.postgame", true) !== false;
+let dailyAttempt = null;
 let cancelRestoredGather = false;
 const dunkCalls = new Map([
   ["power", "TWO HANDS!"],
@@ -287,6 +292,10 @@ const friendLobby = createFriendLobby({
     if (friend !== room) return;
     stopFriend();
     if (screen !== "game") return;
+    if (match?.state.phase === "final") {
+      requestDraw();
+      return;
+    }
     hub();
     dialog(
       '<h2>Game ended</h2><p id="friendDisconnect"></p><div class="buttons"><button class="primary" data-act="friend">Play a friend</button><button class="secondary" data-act="resume">Game menu</button></div>',
@@ -296,6 +305,7 @@ const friendLobby = createFriendLobby({
 });
 const motion = matchMedia("(prefers-reduced-motion:reduce)"),
   coarse = matchMedia("(pointer: coarse), (hover: none)");
+const clocks = createClockDisplay(el, audio, motion);
 const inputs = createInputs({
   stick: el("stick"),
   knob: el("stickKnob"),
@@ -327,7 +337,7 @@ const inputs = createInputs({
     const s = match?.state;
     return shotTiming(s?.players.find(p => p.id === s.controlled), mode);
   },
-  isActive: () => screen === "game" && !modal.open && !document.hidden && !friend?.remotePaused,
+  isActive: () => screen === "game" && !closing && match?.state.phase !== "final" && !modal.open && !document.hidden && !friend?.remotePaused,
   onPause: () => pause(),
   getPossession: () => match?.state.possession ?? 0,
 });
@@ -363,14 +373,14 @@ function setLocalTimeout(value) {
   room.guestSender?.clear();
   clearTimeout(room.pauseRetry);
   function send() {
-    if (friend !== room) return;
+    if (friend !== room || match?.state.phase === "final") return;
     if (!room.link.send({ t: "pause", value: room.localPaused }))
       room.pauseRetry = setTimeout(send, 100);
   }
   send();
 }
 function receiveFriend(room, message) {
-  if (room !== friend || screen !== "game") return;
+  if (room !== friend || screen !== "game" || match?.state.phase === "final") return;
   if (message.t === "pause" && typeof message.value === "boolean") {
     room.remotePaused = message.value;
     if (message.value) interruptHighlight();
@@ -509,6 +519,8 @@ function updatePracticeControls() {
   el("playKeys").hidden = onCourt && !openCourt;
 }
 function showScreen(next) {
+  if (closing) clearClosing();
+  if (next !== "game") clocks.reset();
   endBroadcast();
   highlights.reset();
   if (next !== "results") audio.stopCrowd();
@@ -716,7 +728,7 @@ function startGame(game) {
     config = { ...config, home: game.away, away: game.home };
   }
   matchNumber++;
-  finalPoseStart = null;
+  clocks.reset();
   participated = false;
   if (!["practice", "combine", "rivals", "heat"].includes(game.type)) practice = null;
   tape = null;
@@ -735,7 +747,8 @@ function startGame(game) {
     tape = newTape(config, { revision: 0 });
   }
   rankedMatch = tape ? trackRankedMatch(world, config, tape, utcToday()) : null;
-  comeback = game.type === "daily" ? createComeback(config, profile.publicProfile().id) : null;
+  dailyAttempt = game.type === "daily" ? { id: profile.publicProfile().id, startedAt: Date.now() } : null;
+  comeback = dailyAttempt ? createComeback(config, dailyAttempt.id, dailyAttempt.startedAt) : null;
   lastEvent = match.state.lastEvent?.id ?? 0;
   shotLog = createShotLog(match.state.events);
   gameFilm = practice ? null : createGameFilm(match.state);
@@ -1123,7 +1136,7 @@ function beginHeat(target = null) {
   if (!target) replaceAddress(menuAddress("heat"));
   practice = {
     spot: "heat", makes: 0, attempts: 0, resetAt: null, feedback: "",
-    owner: profile.publicProfile().id, target, result: null,
+    owner: profile.publicProfile().id, startedAt: Date.now(), target, result: null,
   };
   startGame(HEAT_COURSE[0]);
 }
@@ -1147,6 +1160,7 @@ function finishHeat() {
   showScreen("results");
   el("resultsView").dataset.mode = "heat";
   el("resultsView").innerHTML = heatRecap(practice.result, practice.target);
+  el("resultsView").querySelector(".heatButtons").insertAdjacentHTML("afterend", dailyDoubleMarkup(practice.double));
   createStatSheet(el("heatPlayers"), match.state, config, { id: "heat-sheet", final: true, shotLog });
 }
 async function shareHeat() {
@@ -1608,6 +1622,7 @@ function confirmFranchiseDeletion(selected) {
   ));
 }
 function gameSettings(onRestart, trigger) {
+  if (closing) return;
   const selected = screen === "office" && onRestart ? career : null;
   const onCourt = screen === "game";
   if (onCourt) checkpoint();
@@ -1639,6 +1654,7 @@ function gameSettings(onRestart, trigger) {
       row("highlightCamera", "Highlight camera", "highlightSetting") +
       row("sound", "Sound", "soundSetting") +
       row("broadcast", "Player entrances", "broadcastSetting") +
+      row("postgame", "Postgame scenes", "postgameSetting") +
       (document.fullscreenEnabled
         ? row("fullscreen", "Fullscreen", "fullscreenSetting")
         : "") +
@@ -1750,12 +1766,9 @@ function liveClock(seconds) {
   if (seconds > 10) return gameClock(seconds);
   return (Math.ceil(seconds * 10 - 1e-7) / 10).toFixed(1);
 }
-function periodName({ quarter, quarters }) {
-  return quarter > quarters ? "OT" + (quarter - quarters) : "Q" + quarter;
-}
 
 function pause() {
-  if (screen !== "game" || modal.open) return;
+  if (screen !== "game" || modal.open || match?.state.phase === "final") return;
   checkpoint();
   const s = match.state;
   const { type } = config;
@@ -1850,18 +1863,7 @@ function matchStats() {
   const mount = () => createStatSheet(el("timeoutPlayers"), s, config, { id: "timeout-sheet", shotLog });
   if (practice) return dialog(sheet, mount);
   const teams = [config.home, config.away];
-  const players = teams.map((_, side) => s.players.filter((player) => player.team === side));
-  const comparison = [
-    ["Points", ...s.score],
-    ...[
-      ["Assists", "assists"],
-      ["Rebounds", "rebounds"],
-      ["Steals", "steals"],
-    ].map(([name, key]) => [
-      name,
-      ...players.map((roster) => roster.reduce((total, player) => total + player[key], 0)),
-    ]),
-  ];
+  const comparison = statComparison(s);
   const prospect =
     config.type === "playerGame" && s.players.find((player) => player.id === config.lockedPlayerId);
   const line = prospect
@@ -1873,7 +1875,7 @@ function matchStats() {
       prospect.assists +
       " AST · " +
       prospect.rebounds +
-      " REB</p><p>" +
+      " REB · " + prospect.steals + " STL · " + prospect.blocks + " BLK</p><p>" +
       escapeHtml(config.goal) +
       " for +3 career XP.</p></section>"
     : "";
@@ -1927,7 +1929,7 @@ function refreshPreferences() {
   el("touchControls").classList.toggle("leftHanded", leftHanded);
   el("liveHud").classList.toggle("leftHanded", leftHanded);
   if (el("cameraSetting")) text(el("cameraSetting"), camera === "high" ? "High" : "Follow");
-  for (const [id, enabled] of [["broadcastSetting", broadcastOn], ["highlightSetting", highlightCamera]]) {
+  for (const [id, enabled] of [["broadcastSetting", broadcastOn], ["postgameSetting", postgameOn], ["highlightSetting", highlightCamera]]) {
     const value = el(id);
     if (!value) continue;
     text(value, motion.matches ? "Reduced motion" : enabled ? "On" : "Off");
@@ -1967,6 +1969,7 @@ function leaveCourt(target) {
 }
 
 function leaveDialog(target = "hub") {
+  if (closing) return;
   const { type } = config;
   const lostCombineShot = type === "combine" && !!shotLog.pending;
   if (type === "career" && checkpoint()) {
@@ -2084,14 +2087,12 @@ function drawHud() {
   text(el("awayPts"), s.score[1]);
   text(el("clock"), liveClock(s.seconds));
   text(el("period"), periodName(s));
-  text(el("shotClock"), Math.ceil(Math.max(0, s.shotClock) - 1e-7));
+  if (!practice) clocks.update(s);
   const score = el("matchScore");
   if (score.dataset.possession !== String(s.possession)) {
     score.dataset.possession = String(s.possession);
     text(el("possessionStatus"), s.possession === 0 ? "Your possession" : "Opponent possession");
   }
-  el("clock").classList.toggle("clockUrgent", s.seconds <= 10);
-  el("shotClock").classList.toggle("clockUrgent", s.shotClock <= 5 && s.shotClock < s.seconds);
   drawChemistry(s);
   text(el("athleteName"), p ? "#" + p.number + " " + p.name : "—");
   const offense = s.possession === 0;
@@ -2261,7 +2262,9 @@ function consumeEvents() {
       if (event.id <= lastEvent) continue;
       recordShot(shotLog, event);
       const bigPlay = highlights.observe(event, s, config);
-      audio.event(event, { highlight: !!bigPlay, rivalry: config.featuredAtmosphere });
+      // The horn belongs to the clock at zero. A legal shot can land later.
+      if (event.type !== "period" && event.type !== "final")
+        audio.event(event, { highlight: !!bigPlay, rivalry: config.featuredAtmosphere });
       if (comeback && config.type === "daily") {
         if (event.type === "score") comeback.basket(event);
         if (event.team === 0 && ["score", "steal", "block"].includes(event.type))
@@ -2296,6 +2299,9 @@ function consumeEvents() {
           practice.makes = shotLog.fgm;
           if (config.type === "heat") {
             practice.result = heatStore.record(practice.owner, shotLog);
+            if (practice.result) practice.double = recordDailyDouble({
+              attendance, id: practice.owner, startedAt: practice.startedAt, heat: practice.result,
+            });
             drawHeatStation();
           }
           if (config.type === "combine")
@@ -2312,7 +2318,6 @@ function consumeEvents() {
           "steal",
           "block",
           "violation",
-          "period",
           "rebound",
           "playcall",
           "screen",
@@ -2379,11 +2384,13 @@ function finish() {
   const ranked = rankedMatch;
   const canRank = ranked && eligible && (config.type !== "playerGame" || !!appearance);
   const daily = config.type === "daily";
-  if (daily) finalState.comeback = comeback.finish(s, participated, attendance);
+  if (daily) {
+    finalState.comeback = comeback.finish(s, participated, attendance);
+    finalState.double = recordDailyDouble({ ...dailyAttempt, attendance, fixture: config, state: s, participated });
+  }
   const savedBest = daily && dailyBest(dailyRecords(), config.dateKey, config.difficulty);
   const closingCall =
     lastCall?.team === (won ? 0 : 1) && s.elapsed - lastCall.time < 0.85 ? lastCall.phrase : "";
-  showScreen("results");
   if (runResult) {
     const address = menuAddress("courts");
     address.searchParams.set("circuit", config.circuit);
@@ -2444,7 +2451,7 @@ function finish() {
         appearance.assists +
         " AST · " +
         appearance.rebounds +
-        " REB</p><p>" +
+        " REB · " + appearance.steals + " STL · " + appearance.blocks + " BLK</p><p>" +
         (appearance.promoted ? "Promoted to " : "") +
         escapeHtml(appearance.rank) +
         " · +" +
@@ -2457,7 +2464,7 @@ function finish() {
     (daily ? '<div id="comebackRecap"></div>' : '') +
     '<div class="buttons">' +
     primary +
-    '</div></header>' +
+    '</div>' + (daily ? dailyDoubleMarkup(finalState.double) : "") + '</header>' +
     (runResult ? '<section id="runReceipt" class="runBuzzer" aria-label="Court marks"></section>' : '') +
     '<div class="resultExtras">' +
     (runResult ? '<button data-act="runMap">Court map</button>' : '') +
@@ -2498,42 +2505,91 @@ function finish() {
     else el("resultNotes").append(line);
   }
 }
-function showFinalPose(now) {
+// The last legal shot has resolved. Commit once, before showing any scene.
+// Presentation time must never advance a replay, XP or another possession.
+function beginClosing(now) {
   const s = match.state;
-  const cut = visibleHighlight(s, s.elapsed);
-  if (finalPoseStart === null) {
-    const score = s.events.findLast(
-      (event) => event.type === "score" && s.elapsed - event.time < 0.18,
-    );
-    if (!cut && !score?.celebration && !score?.highlight) {
-      finish();
-      return;
+  if (friend?.side === 0 && !sendCourt(now)) {
+    // Brief backpressure is recoverable. A broken peer cannot hold the host
+    // at zero forever, even when the transport never reports a disconnect.
+    if (friend.retryUntil == null) {
+      friend.retryUntil = now + 1500;
+      drawHud();
     }
-    finalPoseStart = now;
+    if (now < friend.retryUntil) return requestDraw();
+    stopFriend();
+    notify("Connection lost. Your friend may not have received the final score.");
   }
-  const elapsed = (now - finalPoseStart) / 1000;
-  if (elapsed >= 0.9) {
-    finish();
-    return;
-  }
-  const time = s.elapsed + elapsed;
-  const highlight = visibleHighlight(s, time);
-  if (cut && !highlight) {
-    finish();
-    return;
-  }
-  showHighlight(highlight);
+  endBroadcast();
+  inputs.clear();
+  el("friendWait").hidden = true;
   drawHud();
-  arena.render(s, {
-    home: config.home,
-    away: config.away,
-    venue: config.venue,
-    time,
-    highlight,
-    camera,
-    reducedMotion: motion.matches,
-  });
-  requestDraw();
+  finish();
+  if (screen !== "game" || finalState?.state !== s) return;
+  const recent = s.events.findLast(e => e.type === "score" && s.elapsed - e.time < .18);
+  const hold = !motion.matches && (recent || visibleHighlight(s, s.elapsed)) ? .95 : .55;
+  closing = { start: now, hold, scene: null };
+  el("stage").classList.add("closing");
+  for (const id of ["liveHud", "touchControls", "liveStatSheet", "arena"]) el(id).inert = true;
+  drawClosing(now);
+}
+function clearClosing() {
+  closing = null;
+  audio.syncPostgame(null);
+  el("stage").classList.remove("closing", "postgame");
+  el("postgame").hidden = true;
+  for (const id of ["liveHud", "touchControls", "liveStatSheet", "arena"]) el(id).inert = false;
+}
+function revealResults() {
+  if (closing) showScreen("results");
+}
+function showClosingScore(s, scene) {
+  showHighlight(null);
+  const winner = scene.winner ? config.away : config.home;
+  const margin = Math.abs(s.score[0] - s.score[1]);
+  text(el("finalHome"), config.home.short);
+  text(el("finalAway"), config.away.short);
+  text(el("finalHomeScore"), s.score[0]);
+  text(el("finalAwayScore"), s.score[1]);
+  text(el("finalPeriod"), s.quarter > s.quarters ? "Final · " + periodName(s) : "Final");
+  text(el("closingLabel"), scene.heated ? config.rivalry + " · Tempers flare" :
+    "Won by " + margin + (margin === 1 ? " point" : " points"));
+  text(el("closingTitle"), winner.name + " wins");
+  el("postgame").dataset.heated = String(scene.heated);
+  el("stage").classList.add("postgame");
+  el("postgame").hidden = false;
+  el("skipPostgame").focus({ preventScroll: true });
+}
+function drawClosing(now) {
+  const s = match.state;
+  const age = (now - closing.start) / 1000;
+  const time = s.elapsed + age;
+  try {
+    let highlight = null;
+    if (age < closing.hold) {
+      highlight = visibleHighlight(s, time);
+      showHighlight(highlight);
+    } else {
+      if (!postgameOn || motion.matches) return revealResults();
+      if (!closing.scene) {
+        closing.scene = createPostgame(s, config);
+        showClosingScore(s, closing.scene);
+      }
+      const scene = closing.scene;
+      scene.age = age - closing.hold;
+      if (scene.age >= scene.length) return revealResults();
+      audio.syncPostgame(scene);
+      el("closingProgress").style.transform = "scaleX(" + (1 - scene.age / scene.length) + ")";
+    }
+    arena.render(s, {
+      home: config.home, away: config.away, venue: config.venue, camera,
+      scene: closing.scene, highlight, time, reducedMotion: motion.matches,
+    });
+    requestDraw();
+  } catch (error) {
+    console.warn("Postgame scene unavailable", error);
+    revealResults();
+  }
 }
 function requestDraw() {
   if (framePending || document.hidden || modal.open || screen !== "game") return;
@@ -2581,7 +2637,14 @@ window.addEventListener("pointerdown", (event) => {
   if (broadcast.scene && !event.target.closest?.("#skipBroadcast")) endBroadcast();
   if (screen === "game" && !modal.open && event.target.closest?.("#arena, #touchControls")) highlights.dismiss();
 }, {capture: true, passive: true});
+el("skipPostgame").addEventListener("click", revealResults);
 window.addEventListener("keydown", (event) => {
+  if (closing && ["Escape", "Enter", " "].includes(event.key)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) revealResults();
+    return;
+  }
   if (screen === "game" && !modal.open && !event.repeat &&
       /^(?:Arrow(?:Up|Down|Left|Right)|Key[WASDJKLQ]|Space)$/.test(event.code)) highlights.dismiss();
   if (!broadcast.scene || event.repeat || ["Tab","Shift","Control","Alt","Meta"].includes(event.key)) return;
@@ -2601,11 +2664,12 @@ function frame(now) {
   const dt = lastFrame ? Math.max(0, Math.min(0.15, (now - lastFrame) / 1000)) : STEP;
   lastFrame = now;
   if (!match || document.hidden || modal.open || screen !== "game") return;
-  if (friend?.remotePaused && match.state.phase !== "final") return;
-  if (finalPoseStart !== null) {
-    showFinalPose(now);
-    return;
+  if (closing) return drawClosing(now);
+  if (match.state.phase === "final") {
+    consumeEvents();
+    return beginClosing(now);
   }
+  if (friend?.remotePaused) return;
   const pace = !friend && highlightCamera && !motion.matches ? highlights.speed(match.state) : 1;
   accumulator += broadcast.playTime(dt) * pace;
   if (accumulator >= STEP) {
@@ -2689,16 +2753,8 @@ function frame(now) {
     }
     respot(practice.spot);
   }
-  if (friend?.side === 0 && (match.state.phase === "final" || now - friend.lastSnapshot >= 32)) {
-    if (!sendCourt(now) && match.state.phase === "final") {
-      requestDraw();
-      return;
-    }
-  }
-  if (match.state.phase === "final") {
-    showFinalPose(now);
-    return;
-  }
+  if (match.state.phase === "final") return beginClosing(now);
+  if (friend?.side === 0 && now - friend.lastSnapshot >= 32) sendCourt(now);
   if (drawRequested || match.state.shotPower != null || now - lastDraw >= 14) {
     const releaseTarget = drawHud();
     const highlight = visibleHighlight(match.state, match.state.elapsed);
@@ -2784,6 +2840,11 @@ const actions = {
     syncBroadcast();
     refreshPreferences();
   },
+  postgame: () => {
+    postgameOn = !postgameOn;
+    saveSetting("rimwake.postgame", postgameOn);
+    refreshPreferences();
+  },
   thumbs: () => {
     leftHanded = !leftHanded;
     saveSetting("rimwake.left-handed", leftHanded);
@@ -2848,6 +2909,7 @@ for (const type of ["pointerup", "keydown"])
     { capture: true, passive: true },
   );
 document.addEventListener("click", (event) => {
+  if (closing) return;
   const b = event.target.closest("[data-act]");
   if (b?.matches("a[href]")) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0)
@@ -2904,7 +2966,8 @@ function refreshDatedMenus() {
   }
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && screen === "game") pause();
+  if (document.hidden && closing) revealResults();
+  else if (document.hidden && screen === "game") pause();
   else {
     refreshDatedMenus();
     lastFrame = 0;
@@ -2940,6 +3003,7 @@ window.addEventListener("resize", () => {
 motion.addEventListener("change", () => {
   if (!broadcastOn || motion.matches) endBroadcast();
   if (motion.matches) {
+    if (closing) revealResults();
     highlights.dismiss();
     showHighlight(null);
   }

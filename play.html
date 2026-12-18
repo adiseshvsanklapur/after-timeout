@@ -4615,7 +4615,7 @@ dialog .runBriefBonus { margin: 0 0 15px; font-size: .88rem; }
   letter-spacing: -.01em;
   color: var(--sheet-ink);
 }
-.playerSheet .sheetTeam { min-width: 0; margin-top: 12px; }
+.playerSheet .sheetTeam { min-width: 0; margin-top: 12px; container-type: inline-size; }
 .sheetTeamHead {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -4646,7 +4646,7 @@ dialog .runBriefBonus { margin: 0 0 15px; font-size: .88rem; }
   table-layout: fixed;
   background: transparent;
   color: var(--sheet-ink);
-  font: 600 .83rem/1.2 var(--display);
+  font: 700 1rem/1.15 var(--score);
 }
 .playerSheet .sheetTable th, .playerSheet .sheetTable td {
   border: 0;
@@ -4656,6 +4656,7 @@ dialog .runBriefBonus { margin: 0 0 15px; font-size: .88rem; }
   color: inherit;
   padding: 2px 0;
   background: transparent;
+  overflow-wrap: anywhere;
 }
 .playerSheet .sheetTable thead th {
   height: 24px;
@@ -4663,12 +4664,25 @@ dialog .runBriefBonus { margin: 0 0 15px; font-size: .88rem; }
   font: 700 .79rem/1 var(--score);
   letter-spacing: 0;
 }
+.playerSheet .sheetTable thead th:first-child {
+  /* Fixed-layout tables can ignore mixed percentage/length calculations.
+     Keep the number columns at least 24px wide on a 250px sheet. */
+  width: 42%;
+}
 .playerSheet .sheetTable th:first-child {
-  width: 49%;
   text-align: left;
   padding-left: 3px;
 }
-.playerSheet .sheetTable .sheetRating { color: var(--sheet-accent); font-weight: 800; }
+.playerSheet .sheetTable .sheetRating { color: var(--sheet-accent); }
+.playerSheet .sheetTable tfoot :is(th,td) {
+  height: 27px;
+  background: #1b2544;
+  color: #d1daff;
+}
+.playerSheet .sheetTable tfoot th {
+  font: 700 .8rem/1 var(--score);
+  letter-spacing: .03em;
+}
 .playerSheet .sheetTable .controlled {
   background: #27345d;
   box-shadow: inset 2px 0 #94aaff;
@@ -4701,6 +4715,16 @@ dialog .runBriefBonus { margin: 0 0 15px; font-size: .88rem; }
   vertical-align: middle;
 }
 .scoutPlayer > .archetypeIcon { color: var(--sheet-accent); }
+@container (min-width: 290px) {
+  .playerSheet .sheetTable thead th:first-child { width: 47%; }
+}
+@container (max-width: 289px) {
+  .playerSheet .sheetTable thead th { font-size: .74rem; }
+  .playerSheet .scoutPlayer { gap: 4px; }
+  .playerSheet .scoutPlayer b { font-size: .91rem; }
+  .playerSheet .scoutPlayer small { font: 700 .77rem/1.12 var(--score); }
+  .scoutPlayer > .archetypeIcon { width: 16px; height: 16px; }
+}
 .scoutIdentity { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: .76rem; }
 .scoutOverall { font-size: .73rem; font-variant-numeric: tabular-nums; }
 .playerSheet .sheetTable .scoutExpansion > td { padding: 0; text-align: left; }
@@ -5867,6 +5891,231 @@ body:has(#cover:not([hidden])) {
   @keyframes foil { from { transform: translateX(-75%); } to { transform: translateX(80%); } }
 }
 </style>
+    <style>
+.dailyDouble {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 14px;
+  padding-block: 10px;
+  border-top: 1px solid #344167;
+  color: #d5deff;
+  font: 700 1rem/1.15 var(--score);
+}
+.dailyDouble div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.dailyDouble strong { font-size: 1.14rem; color: #f4f6ff; }
+.dailyDouble small { font: 550 .76rem/1.2 var(--display); color: #bac5e3; }
+.dailyDouble b { font: 700 .9rem/1 var(--display); color: #bac5e3; }
+.dailyDouble b.done { color: #ff9966; }
+.dailyDouble button {
+  grid-area: 1 / 2 / 3 / 3;
+  min-height: 44px;
+  padding: 0 5px;
+  background: transparent;
+  border: 0;
+  color: #b8c7ff;
+  font-size: 1.07rem;
+}
+.dailyDouble button:is(:hover, :focus-visible) { color: #fff; }
+.dailyDouble + .heatReview { margin-top: 0; }
+@media (max-width: 440px) {
+  .dailyDouble { padding-top: 4px; }
+  .dailyDouble button { grid-row: 1; }
+  .dailyDouble div:last-of-type { grid-column: 1 / -1; }
+}
+</style>
+    <style>
+/* Keep the lane and the release target clear. Anchor the extra clock under
+   the pause controls, inside the court even in letterboxed landscape play. */
+#countdown, #periodBreak, #postgame {
+  position: absolute;
+  z-index: 3;
+  color: var(--paper);
+  pointer-events: none;
+}
+#countdown {
+  --signal: #ff9864;
+  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
+  right: max(14px, env(safe-area-inset-right));
+  width: clamp(60px, 8vw, 82px);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 5px 0 0;
+  background: #0b1020f5;
+  border: 1px solid color-mix(in srgb, var(--signal) 65%, transparent);
+  border-radius: 9px;
+  box-shadow: 0 4px 15px #0006;
+  overflow: hidden;
+}
+[data-clock="shot"] #countdown { --signal: #c1cfff; }
+#countLabel {
+  font: 700 .92rem/1 var(--score);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+#countDigit {
+  font: 700 clamp(3.25rem, 7vw, 4.7rem)/.93 var(--score);
+  color: var(--signal);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--signal) 36%, transparent);
+  padding-bottom: 5px;
+}
+#countdown i {
+  display: block;
+  width: 100%;
+  height: 4px;
+  background: #ffffff26;
+}
+#countdown #countBar { transform-origin: left; background: var(--signal); }
+#stage[data-clock="shot"] #shotClock { color: #c1cfff; }
+#stage[data-horn="true"] #countdown { --signal: #fff; background: #af351a; }
+#stage[data-horn="true"]:not(.postgame) #courtWindow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 4px #ff783b, inset 0 0 36px #ff642c7d;
+}
+#periodBreak {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: max-content;
+  max-width: 90%;
+  background: #0b1020f5;
+  border-block: 2px solid var(--accent);
+  padding: 12px clamp(24px, 6vw, 84px) 15px;
+  box-shadow: 0 5px 26px #0005;
+}
+#periodBreak b {
+  display: block;
+  font: italic 800 clamp(2rem, 6vw, 4.2rem)/1 Broadcast, var(--score);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+#periodBreak small { color: #c4d0ff; font: 700 1.08rem/1.1 var(--score); }
+#stage.broadcasting #countdown,
+#stage.closing + #touchControls,
+#stage.closing :is(.courtTools, .feedback),
+#stage.postgame :is(#liveHud, #countdown) { visibility: hidden; }
+#postgame {
+  inset: 0;
+  --edge: var(--accent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right))
+    max(24px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+  background: linear-gradient(#080f25bd,transparent 24%,transparent 67%,#070c1a8a 81%,#070c1af7);
+}
+#postgame[data-heated="true"] { --edge: #ff9864; }
+.finalStrip {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  background: #0b1020f7;
+  border: 1px solid #7c8bbc88;
+  border-radius: 9px;
+  box-shadow: 0 6px 22px #0006;
+  font: 700 clamp(1.12rem, 2.25vw, 1.6rem)/1 var(--score);
+  overflow: hidden;
+}
+.finalStrip :is(span, b) { padding: 8px 10px; }
+.finalStrip span { color: #c6d2ff; }
+.finalStrip b {
+  padding-inline: 2px;
+  font: italic 800 clamp(1.72rem, 3.6vw, 2.7rem)/1 Broadcast, var(--score);
+}
+#finalPeriod {
+  color: var(--ink);
+  background: var(--edge);
+  padding: 5px 9px;
+  margin: 0 10px;
+  border-radius: 4px;
+  font: 700 1rem/1 var(--score);
+  text-transform: uppercase;
+  letter-spacing: .035em;
+  white-space: nowrap;
+}
+.closingLower {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+}
+.closingStory {
+  display: grid;
+  gap: 4px;
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--edge);
+  text-shadow: 0 2px 7px #050917de;
+}
+#closingLabel {
+  color: var(--edge);
+  font: 700 clamp(.88rem, 1.7vw, 1.16rem)/1.08 var(--score);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+}
+#closingTitle { font: italic 800 clamp(1.84rem, 5vw, 4.4rem)/.95 Broadcast, var(--score); }
+#skipPostgame {
+  pointer-events: auto;
+  background: #121930de;
+  border: 1px solid #bfcbf7a8;
+  color: white;
+  padding: 8px 15px;
+  min-height: 44px;
+  flex: none;
+  border-radius: 50px;
+  font: 700 1.15rem/1 var(--score);
+}
+#skipPostgame span { margin-left: 5px; color: var(--edge); }
+#skipPostgame:is(:hover, :active) { background: #374780; }
+#skipPostgame:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+#closingProgress {
+  height: 3px;
+  position: absolute;
+  inset: auto 0 0;
+  transform-origin: left;
+  background: var(--edge);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #periodBreak, .finalStrip, .closingLower { animation: close-in .26s ease-out both; }
+  .closingLower { animation-delay: .12s; }
+}
+@keyframes close-in {
+  from { opacity: 0; translate: 0 9px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (max-width: 480px) {
+  #countdown { right: max(8px, env(safe-area-inset-right)); }
+  #postgame { padding-inline: 12px; }
+  #closingTitle { text-wrap: balance; }
+  .closingStory { padding-inline-start: 8px; }
+  .closingLower { gap: 6px; }
+  #skipPostgame { padding-inline: 12px; }
+  .finalStrip :is(span, b) { padding: 6px; }
+  #finalPeriod { padding-inline: 6px; margin: 0 4px; font-size: .9rem; }
+}
+@media (max-width: 370px) {
+  #countdown { top: calc(max(8px, env(safe-area-inset-top)) + 100px); width: 54px; }
+  #closingTitle { font-size: 1.65rem; }
+  .finalStrip :is(span, b) { padding-inline: 4px; }
+}
+@media (max-height: 500px) {
+  #countdown { width: 52px; }
+  #countDigit { font-size: 2.5rem; }
+  #postgame { padding-block: 9px max(10px, env(safe-area-inset-bottom)); }
+  #closingTitle { font-size: 1.7rem; }
+  .finalStrip :is(span, b) { padding-block: 5px; }
+}
+</style>
   </head>
   <body>
     <a class="skip" href="#main">Skip to game</a>
@@ -5950,6 +6199,24 @@ body:has(#cover:not([hidden])) {
             <div id="highlightCaption" aria-hidden="true" hidden>
               <small id="highlightLens"></small><b id="highlightPlay"></b>
             </div>
+            <div id="countdown" role="timer" hidden>
+              <small id="countLabel"></small><b id="countDigit"></b><i><i id="countBar"></i></i>
+            </div>
+            <div id="periodBreak" role="status" hidden>
+              <b id="periodTitle"></b><small id="periodNext"></small>
+            </div>
+            <section id="postgame" aria-label="Final whistle" hidden>
+              <div class="finalStrip" role="status">
+                <span id="finalHome"></span><b id="finalHomeScore"></b>
+                <small id="finalPeriod">Final</small>
+                <b id="finalAwayScore"></b><span id="finalAway"></span>
+              </div>
+              <div class="closingLower">
+                <div class="closingStory"><small id="closingLabel"></small><b id="closingTitle"></b></div>
+                <button type="button" id="skipPostgame" aria-label="Skip to results">Results <span aria-hidden="true">›</span></button>
+              </div>
+              <i id="closingProgress"></i>
+            </section>
             <div id="broadcastOverlay" hidden>
               <div class="broadcastCaption"><small id="broadcastSub"></small><strong id="broadcastTitle"></strong></div>
               <button id="skipBroadcast" type="button">Skip</button>
@@ -6087,6 +6354,6 @@ body:has(#cover:not([hidden])) {
     </div>
     <div id="toast" role="status"></div>
     <noscript><p class="notice">Enable JavaScript to play Rimwake.</p></noscript>
-    <script src="dist/local-game.js?v=43b7b7ebccebe7f2"></script>
+    <script src="dist/local-game.js?v=cf71131b2768ebe8"></script>
   </body>
 </html>

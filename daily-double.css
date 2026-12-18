@@ -1,0 +1,37 @@
+.dailyDouble {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 14px;
+  padding-block: 10px;
+  border-top: 1px solid #344167;
+  color: #d5deff;
+  font: 700 1rem/1.15 var(--score);
+}
+.dailyDouble div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
+.dailyDouble strong { font-size: 1.14rem; color: #f4f6ff; }
+.dailyDouble small { font: 550 .76rem/1.2 var(--display); color: #bac5e3; }
+.dailyDouble b { font: 700 .9rem/1 var(--display); color: #bac5e3; }
+.dailyDouble b.done { color: #ff9966; }
+.dailyDouble button {
+  grid-area: 1 / 2 / 3 / 3;
+  min-height: 44px;
+  padding: 0 5px;
+  background: transparent;
+  border: 0;
+  color: #b8c7ff;
+  font-size: 1.07rem;
+}
+.dailyDouble button:is(:hover, :focus-visible) { color: #fff; }
+.dailyDouble + .heatReview { margin-top: 0; }
+@media (max-width: 440px) {
+  .dailyDouble { padding-top: 4px; }
+  .dailyDouble button { grid-row: 1; }
+  .dailyDouble div:last-of-type { grid-column: 1 / -1; }
+}
